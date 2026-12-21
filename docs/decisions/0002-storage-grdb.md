@@ -21,3 +21,11 @@ All data lives in one SQLite file at `~/Library/Application Support/Margin/margi
 - We write the schema and queries ourselves. Models stay in `MarginKit` as plain structs; `MarginStore` maps them to records.
 - Every row has a UUID, `createdAt`, `updatedAt` and a soft-delete `deletedAt`, which keeps undo and future iCloud sync simple.
 - Ordering uses fractional `sortKey` strings so a drag rewrites one row.
+
+## Details settled in GGS-96
+
+- **IDs** are 16-byte blobs. Today has the same fixed id on every Mac, and the database refuses to delete or archive it.
+- **Search** is one FTS5 table over notes and items. `searchDocument` gives each row a stable number to index by. Triggers keep it in step, and soft-deleted rows leave the index until they're restored.
+- **Names** (tags, template commands, setting keys) are unique among rows that aren't deleted, so deleting `/release` doesn't block a new one.
+- **Up next** skips tasks due after today, even in the Today list, as the manual says. They appear on the day they're due.
+- **Live streams** only see changes made in the same process. The MCP server runs inside the app, so its changes show up; a separate process writing to the file directly would not.
