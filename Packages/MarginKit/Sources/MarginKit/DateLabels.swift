@@ -14,6 +14,13 @@ public enum DateLabels {
         return day + " " + format(due.date, style(calendar, locale).hour().minute())
     }
 
+    /// "Fri, Dec 11", or "Mon, Dec 7, 9:00 AM".
+    public static func full(_ due: DueDate, calendar: Calendar, locale: Locale) -> String {
+        let day = style(calendar, locale).weekday(.abbreviated).month(.abbreviated).day()
+        let label = format(due.date, day)
+        return due.hasTime ? label + ", " + format(due.date, style(calendar, locale).hour().minute()) : label
+    }
+
     /// How long ago, as small as it goes: "now", "2m", "1h", "Sun", "Dec 1".
     public static func age(_ date: Date, now: Date, calendar: Calendar, locale: Locale) -> String {
         let seconds = now.timeIntervalSince(date)

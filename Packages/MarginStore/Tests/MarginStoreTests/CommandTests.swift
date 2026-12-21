@@ -178,6 +178,22 @@ struct CommandTests {
         #expect(try await liveItems().isEmpty)
     }
 
+    @Test func dueDatesCanBeSetRemovedAndUndone() async throws {
+        let id = UUID()
+        let due = DueDate(date: testNow, hasTime: true)
+        try await log.perform(.add(NewItem(id: id, text: "call"), to: Placement()))
+        try await log.perform(.setDue(item: id, due))
+        #expect(try await liveItems().map(\.due) == [due])
+        try await log.perform(.setDue(item: id, nil))
+        #expect(try await liveItems().map(\.due) == [nil])
+        try await log.undo()
+        #expect(try await liveItems().map(\.due) == [due])
+
+        let section = UUID()
+        try await log.perform(.add(NewItem(id: section, kind: .section, text: "Build"), to: Placement()))
+        await #expect(throws: CommandError.notATask) { try await log.perform(.setDue(item: section, due)) }
+    }
+
     @Test func sectionsCannotBeChecked() async throws {
         let section = UUID()
         try await log.perform(.add(NewItem(id: section, kind: .section, text: "Build"), to: Placement()))

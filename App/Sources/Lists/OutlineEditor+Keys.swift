@@ -7,6 +7,11 @@ extension OutlineEditor {
     func handle(_ event: NSEvent, in field: NSTextView?) -> Bool {
         guard let focus, focus != .title, let field, !field.hasMarkedText() else { return false }
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        if focus == .due {
+            guard modifiers.isEmpty, [KeyCode.upArrow, KeyCode.downArrow].contains(event.keyCode) else { return false }
+            moveDueSelection(by: event.keyCode == KeyCode.upArrow ? -1 : 1)
+            return true
+        }
         switch (event.keyCode, modifiers) {
         case (KeyCode.tab, []), (KeyCode.tab, .shift):
             nestFocused(out: modifiers == .shift)
@@ -121,7 +126,7 @@ extension OutlineEditor {
                     editor.focus = .row(last.id)
                 }
             }
-        case .title, nil:
+        case .title, .due, nil:
             return false
         }
         return true

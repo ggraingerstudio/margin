@@ -35,13 +35,18 @@ struct CommandRunner {
             try indent(item(id))
         case let .outdent(id):
             try outdent(item(id))
-        case .makeSection, .addSection, .addList, .renameList, .deleteList:
-            try runOnSectionOrList(command)
+        case .setDue, .makeSection, .addSection, .addList, .renameList, .deleteList:
+            try runOther(command)
         }
     }
 
-    private mutating func runOnSectionOrList(_ command: Command) throws {
+    /// The rest of `run`, which would be too long in one piece.
+    private mutating func runOther(_ command: Command) throws {
         switch command {
+        case let .setDue(id, due):
+            let item = try item(id)
+            guard item.kind == .task else { throw CommandError.notATask }
+            try update(item) { $0.due = due }
         case let .makeSection(id, title):
             try makeSection(item(id), title: title)
         case let .addSection(new, placement):

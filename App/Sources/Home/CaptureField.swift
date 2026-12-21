@@ -2,9 +2,10 @@ import MarginDesign
 import SwiftUI
 
 /// Where every to-do starts (Figma 24:1839). Has the keyboard whenever Home opens.
-/// Chips and ⇧↵ for a note come with GGS-109.
+/// Words that set a date, list or priority light up as you type. ⇧↵ for a note comes with GGS-109.
 struct CaptureField: View {
     @Binding var text: String
+    let preview: CapturePreview
     let onSubmit: () -> Void
     @FocusState private var isFocused: Bool
 
@@ -24,6 +25,7 @@ struct CaptureField: View {
             .foregroundStyle(Color.Margin.textPrimary)
             .tint(Color.Margin.accentHighlighter)
             .focused($isFocused)
+            .highlightsCapture(preview, in: text, isFocused: isFocused)
             .onSubmit {
                 onSubmit()
                 // Ready for the next thought.

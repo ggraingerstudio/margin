@@ -146,7 +146,7 @@ struct TaskLine: View {
                         .accessibilityHidden(true)
                 }
             } else {
-                TaskMeta(item: item)
+                TaskMeta(item: item) { editor.editDue(of: item) }
             }
             if let count {
                 Text("\(count.done)/\(count.total)")
@@ -191,6 +191,8 @@ struct TaskCheckbox: View {
 /// Who added a task, and when it's due or that it was skipped.
 struct TaskMeta: View {
     let item: Item
+    /// Clicking the date changes it.
+    let onEditDue: () -> Void
 
     var body: some View {
         if item.state == .skipped {
@@ -200,20 +202,28 @@ struct TaskMeta: View {
                 SourceBadge(app: app)
             }
             if let due = item.due {
-                if due.isOverdue(now: Date(), calendar: .autoupdatingCurrent) {
-                    label("overdue", Color.Margin.statusOverdue)
-                } else {
-                    label(
-                        DateLabels.due(
-                            due,
-                            now: Date(),
-                            calendar: .autoupdatingCurrent,
-                            locale: .autoupdatingCurrent
-                        ),
-                        Color.Margin.textDim
-                    )
-                }
+                Button(action: onEditDue) { dueLabel(due) }
+                    .buttonStyle(.plain)
+                    .help("Change due date")
+                    .accessibilityHint("Changes the due date")
             }
+        }
+    }
+
+    @ViewBuilder
+    private func dueLabel(_ due: DueDate) -> some View {
+        if due.isOverdue(now: Date(), calendar: .autoupdatingCurrent) {
+            label("overdue", Color.Margin.statusOverdue)
+        } else {
+            label(
+                DateLabels.due(
+                    due,
+                    now: Date(),
+                    calendar: .autoupdatingCurrent,
+                    locale: .autoupdatingCurrent
+                ),
+                Color.Margin.textDim
+            )
         }
     }
 
@@ -232,6 +242,10 @@ struct RowMenu: View {
     var body: some View {
         Menu {
             if item.kind == .task {
+                if item.state == .open {
+                    Button(item.due == nil ? "Add Due Date…" : "Change Due Date…") { editor.editDue(of: item) }
+                    Divider()
+                }
                 Button(item.state == .skipped ? "Don't Skip" : "Skip") { editor.skip(item) }
                 Button("Nest") { editor.nest(item.id) }
                 Button("Un-nest") { editor.unnest(item.id) }
