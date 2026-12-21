@@ -107,17 +107,7 @@ final class HomeModel {
     /// (the end of Today when nil) unless it names another list. Says where it went, except when
     /// it's in `place`, where you can see it arrive. False if it couldn't be saved.
     func add(_ text: String, id: UUID = UUID(), at place: Placement? = nil) async -> Bool {
-        let lists = contents?.lists.map(\.list) ?? []
-        let capture = CaptureParser.parse(
-            text,
-            now: Date(),
-            calendar: .autoupdatingCurrent,
-            locale: .autoupdatingCurrent,
-            lists: lists.map(\.title)
-        )
-        let named = capture.listToken
-            .flatMap { ListMatcher.bestMatch(for: $0, in: lists.map(\.title)) }
-            .map { lists[$0] }
+        let (capture, named) = read(text)
         let item = NewItem(id: id, text: capture.title, due: capture.due, priority: capture.priority)
         var destination = place ?? Placement()
         if let named, named.id != destination.listID {
@@ -134,6 +124,27 @@ final class HomeModel {
             report(error)
             return false
         }
+    }
+
+    /// What `text` would become, to show while it's being typed.
+    func preview(_ text: String) -> CapturePreview {
+        let (capture, list) = read(text)
+        return CapturePreview(due: capture.due, list: list, priority: capture.priority, chips: capture.chips)
+    }
+
+    private func read(_ text: String) -> (capture: CaptureResult, list: TaskList?) {
+        let lists = contents?.lists.map(\.list) ?? []
+        let capture = CaptureParser.parse(
+            text,
+            now: Date(),
+            calendar: .autoupdatingCurrent,
+            locale: .autoupdatingCurrent,
+            lists: lists.map(\.title)
+        )
+        let list = capture.listToken
+            .flatMap { ListMatcher.bestMatch(for: $0, in: lists.map(\.title)) }
+            .map { lists[$0] }
+        return (capture, list)
     }
 
     func complete(_ item: Item) {

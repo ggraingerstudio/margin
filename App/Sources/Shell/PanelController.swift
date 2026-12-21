@@ -263,6 +263,8 @@ final class PanelController {
                 lists.closeMenu()
             } else if lists.renaming != nil {
                 lists.renaming = nil
+            } else if lists.editor.dueDraft != nil {
+                lists.editor.closeDue()
             } else if lists.editor.focus == .insertion {
                 lists.editor.insertion = nil
                 lists.editor.focus = nil

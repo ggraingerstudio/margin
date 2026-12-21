@@ -11,7 +11,12 @@ struct HomeView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             header
-            CaptureField(text: $model.draft, onSubmit: model.addDraft)
+            let preview = model.preview(model.draft)
+            CaptureField(text: $model.draft, preview: preview, onSubmit: model.addDraft)
+            if !preview.chips.isEmpty {
+                CaptureChips(preview: preview)
+                    .transition(.opacity)
+            }
             if let contents = model.contents {
                 UpNextCard(
                     dots: model.dots.dots,

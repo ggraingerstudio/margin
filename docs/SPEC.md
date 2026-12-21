@@ -172,6 +172,11 @@ A list is a title and lines; Tab makes a hierarchy and ` ## ` makes a section. F
 | L5 · Task details | Click, → on a selected row, or ⌘↓ while editing expands a row inline (never a modal): notes, due date in natural language, priority, links. Pasting a ticket URL makes a chip with the ID (MRG-51). | [L5.1–L5.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=50-4773) |
 | L6 · Share (post-1.0) | Share sheet, shared header with avatars and sync state, live toasts. Shared tasks don't affect your dots unless assigned to you. | [L6.1–L6.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=50-5506) |
 
+**Due dates**
+
+- Words that set a date, list or priority turn yellow as you type them (high priority turns red-orange). Home shows chips for them under the field; a list shows the result at the end of the line.
+- A task's ••• has "Add Due Date…", and its date label can be clicked. Either opens a due box under the task: pick a suggestion or type a date. "No date" removes it.
+
 **Tracking and the ••• menu**
 
 - One list is tracked at a time, and its tasks are the notch dots. It is Today until you pick another. A yellow dot marks it on the Lists page.

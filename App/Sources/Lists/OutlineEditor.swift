@@ -19,6 +19,8 @@ final class OutlineEditor {
         case insertion
         /// "Add a task", always last.
         case newTask
+        /// The due date under a task.
+        case due
     }
 
     struct Insertion: Equatable {
@@ -48,6 +50,8 @@ final class OutlineEditor {
     /// Tasks just checked off, which stay put for a beat.
     var finishing: Set<UUID> = []
     var drag: OutlineDrag?
+    /// Open under a task while its due date is being set.
+    var dueDraft: DueDraft?
 
     @ObservationIgnored let database: MarginDatabase
     @ObservationIgnored private let commands: CommandLog
@@ -103,6 +107,7 @@ final class OutlineEditor {
         contents = nil
         insertion = nil
         drag = nil
+        dueDraft = nil
         newTaskDepth = 0
     }
 
@@ -122,6 +127,11 @@ final class OutlineEditor {
     }
 
     // MARK: - Typing
+
+    /// What a new line would become. Sections don't have dates.
+    func preview(_ text: String) -> CapturePreview {
+        OutlineText.sectionTitle(text) == nil ? home.preview(text) : CapturePreview()
+    }
 
     func text(of item: Item) -> String {
         edits[item.id] ?? item.text
@@ -144,6 +154,8 @@ final class OutlineEditor {
             if let text = Self.trimmed(line.text) {
                 step { await $0.add(text, after: $0.index(of: line.after), depth: line.depth) }
             }
+        case .due:
+            closeDue()
         case .title, .newTask, nil:
             break
         }
@@ -281,7 +293,7 @@ final class OutlineEditor {
             depth = insertion.depth
         case .newTask:
             break
-        case .title, nil:
+        case .title, .due, nil:
             return nil
         }
         return (index, hasSections ? 0 : depth)

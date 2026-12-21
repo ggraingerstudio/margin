@@ -179,6 +179,16 @@ struct ListDetailView: View {
     }
 
     private func row(_ row: OutlineRow, in rows: [OutlineRow], count: (done: Int, total: Int)?) -> some View {
+        VStack(spacing: 0) {
+            line(row, in: rows, count: count)
+            if let draft = editor.dueDraft, draft.item.id == row.id {
+                DueEditor(draft: draft, editor: editor, focus: $focus)
+                    .transition(.opacity)
+            }
+        }
+    }
+
+    private func line(_ row: OutlineRow, in rows: [OutlineRow], count: (done: Int, total: Int)?) -> some View {
         OutlineLine(row: row, editor: editor, isEditing: focus == .row(row.id)) { isHovered in
             if row.item.kind == .section {
                 SectionLine(
@@ -205,6 +215,7 @@ struct ListDetailView: View {
     private func insertionField(_ insertion: OutlineEditor.Insertion) -> some View {
         AddTaskField(
             text: Binding { insertion.text } set: { editor.insertion?.text = $0 },
+            preview: editor.preview(insertion.text),
             depth: insertion.depth,
             isFocused: focus == .insertion,
             focus: $focus,
@@ -231,6 +242,7 @@ struct ListDetailView: View {
         case let .row(id): scroller.scrollTo(ListLine.LineID.item(id))
         case .insertion: scroller.scrollTo(ListLine.LineID.insertion)
         case .newTask: scroller.scrollTo(NotchView.screenID, anchor: .bottom)
+        case .due: editor.dueDraft.map { scroller.scrollTo(ListLine.LineID.item($0.item.id)) }
         case .title, nil: break
         }
     }
@@ -267,6 +279,7 @@ struct ListDetailView: View {
     private var addField: some View {
         AddTaskField(
             text: Binding { editor.newTasks[id] ?? "" } set: { editor.newTasks[id] = $0 },
+            preview: editor.preview(editor.newTasks[id] ?? ""),
             depth: contents == nil ? 0 : editor.fittedNewTaskDepth,
             isFocused: focus == .newTask,
             focus: $focus,
@@ -381,6 +394,7 @@ private struct EmptyList: View {
 /// and the one ↵ opens between two rows.
 private struct AddTaskField: View {
     @Binding var text: String
+    let preview: CapturePreview
     let depth: Int
     let isFocused: Bool
     var focus: FocusState<OutlineEditor.Focus?>.Binding
@@ -400,7 +414,7 @@ private struct AddTaskField: View {
             TextField(
                 "Add a task",
                 text: $text,
-                prompt: Text(isFocused ? "Add a task · tab to nest · ## for a section" : "Add a task…")
+                prompt: Text(isFocused ? "Add a task · try “call mom fri” · tab to nest" : "Add a task…")
                     .foregroundStyle(Color.Margin.textDim)
             )
             .textFieldStyle(.plain)
@@ -408,7 +422,15 @@ private struct AddTaskField: View {
             .foregroundStyle(Color.Margin.textPrimary)
             .tint(Color.Margin.accentHighlighter)
             .focused(focus, equals: field)
+            .highlightsCapture(preview, in: text, isFocused: isFocused)
             .onSubmit(onSubmit)
+            if let summary = preview.summary {
+                Text(summary)
+                    .marginText(.monoMeta)
+                    .foregroundStyle(Color.Margin.accentHighlighter)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
             if isFocused, !text.isEmpty {
                 Text("↵ add")
                     .marginText(.monoMeta)

@@ -8,6 +8,8 @@ public enum Command: Hashable, Sendable {
     case editText(item: UUID, text: String)
     /// Check, skip or reopen a task. Its children are left alone.
     case setState(item: UUID, Item.State)
+    /// Sets a task's due date, or removes it with nil.
+    case setDue(item: UUID, DueDate?)
     /// Deletes the item and everything nested under it.
     case delete(item: UUID)
     /// Moves the item and everything nested under it.
@@ -111,7 +113,7 @@ public enum CommandError: Error, Equatable {
     case tooDeep
     /// An item can't be moved inside itself.
     case insideItself
-    /// Only tasks can be checked or skipped, not section headings.
+    /// Only tasks can be checked, skipped or due, not section headings.
     case notATask
     /// Today is built in: it can't be renamed or deleted.
     case builtInList
