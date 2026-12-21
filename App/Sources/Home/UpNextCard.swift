@@ -13,8 +13,11 @@ struct UpNextCard: View {
     let onComplete: (Item) -> Void
     let onOpenList: () -> Void
 
-    private var isToday: Bool {
-        list?.id ?? TaskList.todayID == TaskList.todayID
+    private var emptyHint: String {
+        guard let list, list.id != TaskList.todayID else {
+            return "Type anything above and press ↵. That's a todo."
+        }
+        return "Nothing left in \(list.title)."
     }
 
     var body: some View {
@@ -25,9 +28,7 @@ struct UpNextCard: View {
                 .accessibilityLabel("Open \(list?.title ?? "Today")")
         } content: {
             if dots.isEmpty {
-                HomeHint(text: isToday
-                    ? "Type anything above and press ↵. That's a todo."
-                    : "Nothing left in \(list?.title ?? "this list").")
+                HomeHint(text: emptyHint)
             }
             ForEach(dots) { dot in
                 TodoRow(dot: dot, isBlocking: refusals.blockers.contains(dot.id)) { onComplete(dot.item) }
