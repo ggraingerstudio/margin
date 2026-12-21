@@ -9,6 +9,12 @@ import SwiftUI
 final class NotchModel {
     var geometry: NotchGeometry
     var isOpen = false
+    /// Quick actions float under the chin (closed panel only).
+    var showsQuickActions = false
+    /// Keyboard focus in Quick actions when they came from ⌥↓; nil when hover showed them.
+    var quickActionFocus: PanelScreen?
+    /// The page the panel shows; also where a click on the notch reopens it.
+    var screen: PanelScreen = .home
     /// Height of the open panel's content. Screens set this once the router lands (GGS-104).
     var openHeight: CGFloat = 320
     /// Chin width: the logo width until the dots arrive (GGS-106).
@@ -25,7 +31,8 @@ final class NotchModel {
 /// itself switches between the closed and open frames.
 struct NotchView: View {
     let model: NotchModel
-    let onTapClosed: () -> Void
+    let onTapNotch: () -> Void
+    let onPick: (PanelScreen) -> Void
 
     private var notch: CGRect {
         model.geometry.notch
@@ -49,20 +56,33 @@ struct NotchView: View {
                 .frame(width: model.chinWidth, height: metrics.chinHeight)
                 .offset(y: notch.height)
 
+            // The click target for the closed notch and chin, above the shapes.
+            Color.clear
+                .frame(width: max(notch.width, model.chinWidth), height: notch.height + metrics.chinHeight)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    if !model.isOpen {
+                        onTapNotch()
+                    }
+                }
+
+            if model.showsQuickActions, !model.isOpen {
+                QuickActionsRow(focus: model.quickActionFocus, onPick: onPick)
+                    .offset(y: notch.height + metrics.chinHeight + QuickActionsMetrics.gap)
+                    .transition(.asymmetric(
+                        insertion: .scale(scale: 0.6, anchor: .top).combined(with: .opacity),
+                        removal: .opacity
+                    ))
+            }
+
             if model.isOpen {
-                PanelPlaceholder()
+                PanelPlaceholder(screen: model.screen)
                     .padding(.top, notch.height + metrics.chinHeight)
                     .frame(height: model.openHeight, alignment: .top)
                     .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            if !model.isOpen {
-                onTapClosed()
-            }
-        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Margin")
         .accessibilityAddTraits(model.isOpen ? [] : .isButton)
@@ -71,10 +91,12 @@ struct NotchView: View {
 
 /// Stand-in content until the global nav (GGS-105) and Home (GGS-108) exist.
 private struct PanelPlaceholder: View {
+    let screen: PanelScreen
+
     var body: some View {
         VStack(spacing: 8) {
             Spacer().frame(height: Size.navRowHeight)
-            Text("Home")
+            Text(screen.title)
                 .marginText(.heading)
                 .foregroundStyle(Color.Margin.textPrimary)
             Text("Screens arrive with the router. Esc or click outside to close.")

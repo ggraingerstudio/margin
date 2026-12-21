@@ -1,15 +1,19 @@
 import AppKit
+import KeyboardShortcuts
 import MarginDesign
 import MarginKit
 import SwiftUI
 
-/// Owns the notch panel: where it sits, opening and closing it, and closing it on Esc or a
-/// click outside. See spec § Notch shell & global nav and GGS-91.
+/// Owns the notch panel: where it sits, and moving it between closed, Quick actions and
+/// open. See spec § Notch shell & global nav, GGS-91, GGS-92 and docs/decisions/0005.
 @MainActor
 final class PanelController {
-    private let panel: NotchPanel
-    private let model: NotchModel
-    private var eventMonitors: [Any] = []
+    let panel: NotchPanel
+    let model: NotchModel
+    /// Event monitors for the current state; replaced on every state change.
+    var eventMonitors: [Any] = []
+    var hoverTask: Task<Void, Never>?
+    var dismissTask: Task<Void, Never>?
     private var screenObserver: NSObjectProtocol?
     private var isOpening = false
 
@@ -22,11 +26,16 @@ final class PanelController {
         model = NotchModel(geometry: geometry)
         panel = NotchPanel(contentRect: geometry.closedFrame)
 
-        let hosting = FirstClickHostingView(rootView: NotchView(model: model, onTapClosed: { [weak self] in
-            self?.open()
-        }))
+        let hosting = NotchHostingView(rootView: NotchView(model: model, onTapNotch: {}, onPick: { _ in }))
         hosting.sizingOptions = []
         panel.contentView = hosting
+        // Wired after init so the closures can capture self.
+        hosting.rootView = NotchView(
+            model: model,
+            onTapNotch: { [weak self] in self?.open() },
+            onPick: { [weak self] screen in self?.open(on: screen) }
+        )
+        hosting.onHoverChange = { [weak self] inside in self?.pointerMoved(inside: inside) }
 
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
@@ -35,6 +44,7 @@ final class PanelController {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.screensChanged() }
         }
+        registerHotkeys()
     }
 
     /// Shows the closed notch and chin. Call once at launch.
@@ -43,20 +53,15 @@ final class PanelController {
         panel.orderFrontRegardless()
     }
 
-    func toggle() {
-        if model.isOpen {
-            close()
-        } else {
-            open()
-        }
-    }
-
-    func open() {
+    /// Opens the panel on `screen`, or on the last screen when nil (Home on first open).
+    func open(on screen: PanelScreen? = nil) {
         guard !model.isOpen, !isOpening else { return }
         isOpening = true
-        // Grow the window first and let SwiftUI lay out the closed shape at the new size
-        // before the spring starts. Otherwise the resize lands inside the animation and the
-        // shape slides in from the window's corner instead of growing out of the notch.
+        cancelHoverTimers()
+        removeMonitors()
+        KeyboardShortcuts.disable(.quickActions)
+        // Grow the window first and let SwiftUI lay out at the new size before the spring
+        // starts, so the shape grows out of the notch instead of sliding in from a corner.
         panel.setFrame(model.geometry.openFrame(height: model.openHeight), display: true)
         panel.contentView?.layoutSubtreeIfNeeded()
         panel.orderFrontRegardless()
@@ -64,15 +69,22 @@ final class PanelController {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             isOpening = false
-            withAnimation(Self.animation) { self.model.isOpen = true }
-            installMonitors()
+            withAnimation(Self.panelAnimation) {
+                if let screen {
+                    self.model.screen = screen
+                }
+                self.model.showsQuickActions = false
+                self.model.quickActionFocus = nil
+                self.model.isOpen = true
+            }
+            installOpenMonitors()
         }
     }
 
     func close() {
         guard model.isOpen else { return }
         removeMonitors()
-        withAnimation(Self.animation, completionCriteria: .logicallyComplete) {
+        withAnimation(Self.panelAnimation, completionCriteria: .logicallyComplete) {
             model.isOpen = false
         } completion: { [weak self] in
             self?.settleClosed()
@@ -84,27 +96,59 @@ final class PanelController {
         open()
     }
 
-    // MARK: - Private
+    // MARK: - Shared with PanelController+QuickActions
 
     /// The panel spring, or no animation when Reduce Motion is on.
-    private static var animation: Animation? {
-        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : Motion.panel
+    static var panelAnimation: Animation? {
+        reduceMotion ? nil : Motion.panel
     }
 
-    /// Shrinks the window back to the notch once the close spring has finished, and hands
-    /// key focus back to the app the user was in.
-    private func settleClosed() {
-        guard !model.isOpen else { return }
+    static var reduceMotion: Bool {
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    }
+
+    /// Shrinks the window back to the notch once everything has animated away, hands key
+    /// focus back to the app the user was in, and re-registers ⌥↓.
+    func settleClosed() {
+        guard !model.isOpen, !model.showsQuickActions, !isOpening else { return }
         panel.orderOut(nil)
         panel.setFrame(model.geometry.closedFrame, display: false)
         panel.orderFrontRegardless()
+        KeyboardShortcuts.enable(.quickActions)
     }
 
-    private func installMonitors() {
+    func removeMonitors() {
+        eventMonitors.forEach(NSEvent.removeMonitor)
+        eventMonitors = []
+    }
+
+    // MARK: - Private
+
+    private func registerHotkeys() {
+        KeyboardShortcuts.onKeyDown(for: .openHome) { [weak self] in
+            MainActor.assumeIsolated { self?.openHomeShortcut() }
+        }
+        KeyboardShortcuts.onKeyDown(for: .quickActions) { [weak self] in
+            MainActor.assumeIsolated { self?.quickActionsShortcut() }
+        }
+    }
+
+    /// ⌥Space: straight to Home, or close if open. The capture field to focus arrives with
+    /// Home (GGS-108).
+    private func openHomeShortcut() {
+        if model.isOpen {
+            close()
+        } else {
+            open(on: .home)
+        }
+    }
+
+    private func installOpenMonitors() {
         let outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             MainActor.assumeIsolated { self?.close() }
         }
         let escape = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            // Collapsing an open detail first comes with task details (GGS-111).
             guard event.keyCode == KeyCode.escape else { return event }
             MainActor.assumeIsolated { self?.close() }
             return nil
@@ -112,16 +156,15 @@ final class PanelController {
         eventMonitors = [outside, escape].compactMap(\.self)
     }
 
-    private func removeMonitors() {
-        eventMonitors.forEach(NSEvent.removeMonitor)
-        eventMonitors = []
-    }
-
     private func screensChanged() {
         model.geometry = Self.currentGeometry()
-        let frame = model.isOpen
-            ? model.geometry.openFrame(height: model.openHeight)
-            : model.geometry.closedFrame
+        let frame = if model.isOpen {
+            model.geometry.openFrame(height: model.openHeight)
+        } else if model.showsQuickActions {
+            model.geometry.quickActionsFrame(rowSize: QuickActionsMetrics.rowSize, gap: QuickActionsMetrics.gap)
+        } else {
+            model.geometry.closedFrame
+        }
         panel.setFrame(frame, display: true)
     }
 
@@ -147,13 +190,49 @@ final class PanelController {
     }
 }
 
-private enum KeyCode {
+enum KeyCode {
     static let escape: UInt16 = 53
+    static let returnKey: UInt16 = 36
+    static let keypadEnter: UInt16 = 76
+    static let leftArrow: UInt16 = 123
+    static let rightArrow: UInt16 = 124
 }
 
-/// Lets the first click on the closed notch open Margin even though another app is active.
-private final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
+/// Hosts the notch view. Accepts the first click even though another app is active, and
+/// reports when the pointer enters or leaves the window, whether or not Margin is active.
+final class NotchHostingView<Content: View>: NSHostingView<Content> {
+    var onHoverChange: ((Bool) -> Void)?
+    private var hoverArea: NSTrackingArea?
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
         true
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let hoverArea {
+            removeTrackingArea(hoverArea)
+        }
+        let area = NSTrackingArea(
+            rect: .zero,
+            options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+            owner: self
+        )
+        addTrackingArea(area)
+        hoverArea = area
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        super.mouseEntered(with: event)
+        if event.trackingArea === hoverArea {
+            onHoverChange?(true)
+        }
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        if event.trackingArea === hoverArea {
+            onHoverChange?(false)
+        }
     }
 }
