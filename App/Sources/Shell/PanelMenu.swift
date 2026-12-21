@@ -46,6 +46,9 @@ final class MenuModel {
         if let entry = entries.first(where: { $0.shortcut == shortcut }), entry.isEnabled {
             close()
             entry.action()
+        } else if shortcut == .details {
+            // Only → in a menu without details: it closes the menu, like ←.
+            return false
         } else {
             NSSound.beep()
         }

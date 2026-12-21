@@ -6,6 +6,8 @@ import MarginKit
 public struct ListContents: Hashable, Sendable {
     public var list: TaskList
     public var rows: [OutlineRow]
+    /// The tickets its tasks point to, by task.
+    public var links: [UUID: ItemLink]
 }
 
 /// A note as an index shows it: no full body, so thousands stay cheap.
@@ -84,7 +86,8 @@ extension MarginDatabase {
 
     static func fetchContents(_ db: Database, ofList id: UUID) throws -> ListContents? {
         guard let list = try TaskList.fetchOne(db, id: id), list.record.deletedAt == nil else { return nil }
-        return try ListContents(list: list, rows: Outline.rows(fetchItems(db, inList: id)))
+        let items = try fetchItems(db, inList: id)
+        return try ListContents(list: list, rows: Outline.rows(items), links: fetchLinks(db, of: items.map(\.id)))
     }
 
     static func fetchNotesIndex(_ db: Database) throws -> NotesIndex {
@@ -98,6 +101,14 @@ extension MarginDatabase {
         WHERE deletedAt IS NULL AND pinned = ?
         ORDER BY \(pinned ? "sortKey" : "updatedAt DESC"), id LIMIT ?
         """, arguments: [pinned, limit])
+    }
+
+    static func fetchLinks(_ db: Database, of items: [UUID]) throws -> [UUID: ItemLink] {
+        // Every link, not `IN (items)`: SQLite caps how many values that can have.
+        let wanted = Set(items)
+        return try ItemLink.filter(Column("deletedAt") == nil).fetchAll(db)
+            .filter { wanted.contains($0.itemID) }
+            .reduce(into: [:]) { $0[$1.itemID] = $1 }
     }
 
     static func fetchItems(_ db: Database, inList id: UUID) throws -> [Item] {

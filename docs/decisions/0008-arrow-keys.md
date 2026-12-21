@@ -9,5 +9,5 @@ Arrow keys used to work only while a task's text was being edited. Now they work
 3. **Text fields keep the keys they need.** ↑ and ↓ leave Home's field and a list's lines. ← and → stay with the text, except → in Home's empty field, which goes to the list's name. Names and due dates being typed keep every key.
 4. **← goes back** when there's nothing to the left.
 5. **An open menu takes the keys.** ↑ ↓ and ↵ pick; deleting still takes holding ↵, like holding the mouse.
-6. **→ on a task goes to its ••• for now.** Task details (GGS-114) are meant to open with →, so that issue decides how the two share it.
+6. **→ opens a task's details, and → again goes to its •••** (GGS-114). ← undoes each step: from ••• or a field back to the row, then it closes the details, then it leaves the list.
 7. **The ••• menu teaches its keys** (GGS-178). Each option shows its key on the right, from `RowShortcut`, so the label and the key can't differ. − + and D are plain keys because a selected task isn't being typed in; while typing they're just text. ⇧↑ ⇧↓ move a task, and ⌥↑ ⌥↓ still do too.

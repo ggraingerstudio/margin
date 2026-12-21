@@ -17,6 +17,9 @@ enum KeyTarget: Hashable {
     case task(UUID)
     case row(UUID)
     case rowMenu(UUID)
+    /// A line of the open task details, and the ticket's chip in one.
+    case detail(DetailField)
+    case ticketLink
     case done(UUID)
     case newTask
     case list(UUID)

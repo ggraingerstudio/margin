@@ -5,6 +5,8 @@ import SwiftUI
 /// The top five tasks, the same ones as the notch dots, in the same order and colors.
 struct UpNextCard: View {
     let dots: [ShownDot]
+    /// The tickets they point to, by task.
+    let links: [UUID: ItemLink]
     let refusals: RefusalModel
     /// Every task in Up next, including the ones past the top five.
     let total: Int
@@ -38,7 +40,11 @@ struct UpNextCard: View {
                 HomeHint(text: emptyHint)
             }
             ForEach(dots) { dot in
-                TodoRow(dot: dot, isBlocking: refusals.blockers.contains(dot.id)) { onComplete(dot.item) }
+                TodoRow(
+                    dot: dot,
+                    link: links[dot.id],
+                    isBlocking: refusals.blockers.contains(dot.id)
+                ) { onComplete(dot.item) }
                     .keyTarget(.task(dot.id)) { onOpen(dot.item) }
                     .shakes(refusals.counts[dot.id] ?? 0)
                     // Gone before the row below slides over it.
@@ -55,6 +61,7 @@ struct UpNextCard: View {
 /// Checked off, it's struck through until its dot has popped.
 struct TodoRow: View {
     let dot: ShownDot
+    let link: ItemLink?
     /// In the way of the task above it, which was just refused.
     let isBlocking: Bool
     let onComplete: () -> Void
@@ -84,6 +91,9 @@ struct TodoRow: View {
             Spacer(minLength: 0)
             if case let .mcp(app) = item.source {
                 SourceBadge(app: app)
+            }
+            if let link {
+                TicketChip(link: link)
             }
             if dot.tint == .ranked(.overdue) {
                 Text("overdue")

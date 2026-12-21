@@ -25,6 +25,9 @@ extension OutlineEditor {
         guard let start = rows.firstIndex(where: { $0.id == id }) else { return }
         if drag == nil {
             focus = nil
+            if detailsID == id {
+                closeDetails()
+            }
         }
         drag = OutlineDrag(
             id: id,
@@ -50,7 +53,10 @@ extension OutlineEditor {
         in rows: [OutlineRow]
     ) -> OutlineDrag.Target? {
         // Where each gap is, gap 0 being above the first row.
-        let gaps = rows.reduce(into: [CGFloat(0)]) { $0.append($0[$0.count - 1] + ListMetrics.height(of: $1.item)) }
+        let gaps = rows.reduce(into: [CGFloat(0)]) { gaps, row in
+            let details = row.id == detailsID ? detailsHeight : 0
+            gaps.append(gaps[gaps.count - 1] + ListMetrics.height(of: row.item) + details)
+        }
         var gap = gaps.indices.min { abs(gaps[$0] - pointerY) < abs(gaps[$1] - pointerY) } ?? 0
         if moving.contains(gap) || gap == moving.upperBound {
             gap = moving.lowerBound

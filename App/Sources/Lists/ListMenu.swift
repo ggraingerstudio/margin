@@ -7,6 +7,9 @@ extension ListsModel {
     /// What the open ••• menu offers, for a list or for a row in one. Nil when none is open.
     var menuContent: MenuContent? {
         guard let id = menu.openID else { return nil }
+        if id == OutlineEditor.priorityMenuID {
+            return editor.priorityMenu
+        }
         if let list = index.first(where: { $0.id == id })?.list {
             return menuContent(for: list)
         }
@@ -59,6 +62,12 @@ extension OutlineEditor {
             let title = item.due == nil ? "Add due date…" : "Change due date…"
             state.insert(.init(title: title, shortcut: .due) { self.editDue(of: item) }, at: 0)
         }
+        let isOpen = detailsID == id
+        let details = MenuContent.Entry(
+            title: isOpen ? "Close details" : "Open details",
+            shortcut: isOpen ? nil : .details
+        ) { self.toggleDetails(id) }
+        state.insert(details, at: 0)
         let nest: [MenuContent.Entry] = [
             .init(title: "Nest", shortcut: .nest, isEnabled: Outline.nesting(id, in: rows) != nil) { self.nest(id) },
             .init(title: "Un-nest", shortcut: .unnest, isEnabled: item.parentID != nil) { self.unnest(id) },

@@ -70,6 +70,18 @@ struct SearchTests {
         #expect(leftovers == 0)
     }
 
+    @Test func findsTasksByTheirNotes() async throws {
+        let database = try MarginDatabase.inMemory()
+        let log = CommandLog(database, now: { testNow })
+        let item = NewItem(text: "Installer")
+        try await log.perform(.add(item, to: Placement()))
+        try await log.perform(.setNotes(item: item.id, "clean virtual machine"))
+        #expect(try await database.search("virtual").items.map(\.id) == [item.id])
+        try await log.undo()
+        #expect(try await database.search("virtual").items.isEmpty)
+        #expect(try await database.search("install").items.count == 1)
+    }
+
     @Test func itemsInADeletedListAreNotFound() async throws {
         let database = try MarginDatabase.inMemory()
         var list = makeList("Old")

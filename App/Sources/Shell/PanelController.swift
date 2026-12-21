@@ -279,7 +279,8 @@ final class PanelController {
         lists.menu.openID == HomeModel.destinationMenuID ? home.destinationMenu : lists.menuContent
     }
 
-    /// Closes the panel, or first an open menu, a name being typed, the due box or a row's text.
+    /// Closes the panel, or first an open menu, a name being typed, the due box, a row's
+    /// text or a task's details.
     private func handleEscape() {
         if openMenu != nil {
             lists.menu.close()
@@ -294,7 +295,7 @@ final class PanelController {
             lists.editor.insertion = nil
             lists.editor.focus = nil
             model.keys.select(row.map(KeyTarget.row), byKey: true)
-        } else if !leaveRow() {
+        } else if !leaveRow(), !leaveDetails() {
             close()
         }
     }
@@ -303,7 +304,6 @@ final class PanelController {
     /// redo; ⌘N makes a list (on Notes it will make a note); ⌘1 ⌘2 ⌘3 ⌘F ⌘, move around the nav
     /// row. Returns true when handled.
     private func handlePanelKey(_ event: NSEvent) -> Bool {
-        // Collapsing an open detail first comes with task details (GGS-114).
         if event.keyCode == KeyCode.escape {
             handleEscape()
             return true

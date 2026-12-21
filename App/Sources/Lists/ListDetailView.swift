@@ -63,6 +63,8 @@ struct ListDetailView: View {
             case let .row(id): keys?.select(.row(id), byKey: keys?.usesKeys ?? false)
             case .newTask: keys?.select(.newTask, byKey: keys?.usesKeys ?? false)
             case .insertion: keys?.select(nil, byKey: keys?.usesKeys ?? false)
+            case .notes: keys?.select(.detail(.notes), byKey: keys?.usesKeys ?? false)
+            case .ticket: keys?.select(.detail(.ticket), byKey: keys?.usesKeys ?? false)
             default: break
             }
             if focus != new {
@@ -70,7 +72,10 @@ struct ListDetailView: View {
                 // Arriving by key selects the whole line, and typing would replace it.
                 DispatchQueue.main.async {
                     guard let text = NSApp.keyWindow?.firstResponder as? NSTextView else { return }
-                    text.setSelectedRange(NSRange(location: text.string.utf16.count, length: 0))
+                    // A new ticket link does replace the old one.
+                    if new != .ticket {
+                        text.setSelectedRange(NSRange(location: text.string.utf16.count, length: 0))
+                    }
                 }
             }
             scroll(to: new)
@@ -85,6 +90,14 @@ struct ListDetailView: View {
                         editor.focus = nil
                     }
                 }
+            }
+        }
+        .onChange(of: editor.detailsID) { _, new in
+            guard let new else { return }
+            // Once the panel has grown to fit them, or as much as it can.
+            Task {
+                try? await Task.sleep(for: .milliseconds(300))
+                withAnimation(Motion.hover) { scroller.scrollTo(ListLine.LineID.item(new)) }
             }
         }
         .onChange(of: model.renaming == nil) { _, hasEnded in
@@ -196,8 +209,14 @@ struct ListDetailView: View {
         VStack(spacing: 0) {
             line(row, in: rows, count: count)
                 .shakes(editor.refusals.counts[row.id] ?? 0)
-            if let draft = editor.dueDraft, draft.item.id == row.id {
+            if editor.detailsID == row.id {
+                details(row)
+            } else if let draft = editor.dueDraft, draft.item.id == row.id {
                 DueEditor(draft: draft, editor: editor, focus: $focus)
+                    .padding(.leading, 41)
+                    .padding(.trailing, 13)
+                    .padding(.top, 4)
+                    .padding(.bottom, 8)
                     .transition(.opacity)
             }
         }
@@ -216,6 +235,7 @@ struct ListDetailView: View {
             } else {
                 TaskLine(
                     item: row.item,
+                    link: editor.link(of: row.id),
                     editor: editor,
                     dot: dots.first { $0.id == row.id },
                     count: count,
@@ -258,7 +278,8 @@ struct ListDetailView: View {
         case .insertion: scroller.scrollTo(ListLine.LineID.insertion)
         case .newTask: scroller.scrollTo(NotchView.screenID, anchor: .bottom)
         case .due: editor.dueDraft.map { scroller.scrollTo(ListLine.LineID.item($0.item.id)) }
-        case .title, nil: break
+        // The arrow keys' selection is already in view.
+        case .title, .notes, .ticket, nil: break
         }
     }
 
@@ -316,6 +337,20 @@ struct ListDetailView: View {
                 scroll(to: .newTask)
             }
         }
+    }
+}
+
+private extension ListDetailView {
+    func details(_ row: OutlineRow) -> some View {
+        TaskDetails(
+            item: row.item,
+            link: editor.link(of: row.id),
+            editor: editor,
+            depth: row.depth,
+            focus: $focus
+        )
+        .onGeometryChange(for: CGFloat.self, of: \.size.height) { editor.detailsHeight = $0 }
+        .transition(.opacity)
     }
 }
 
@@ -403,65 +438,5 @@ private struct EmptyList: View {
             RoundedRectangle(cornerRadius: NotchMetrics.cardRadius)
                 .strokeBorder(Color.Margin.borderRule, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
         }
-    }
-}
-
-/// A line to type a new task in: always the last one (Figma 49:2059, and 49:2259 while typing),
-/// and the one ↵ opens between two rows.
-private struct AddTaskField: View {
-    @Binding var text: String
-    let preview: CapturePreview
-    let depth: Int
-    let isFocused: Bool
-    var focus: FocusState<OutlineEditor.Focus?>.Binding
-    let field: OutlineEditor.Focus
-    let onSubmit: () -> Void
-
-    private var isInsertion: Bool {
-        field == .insertion
-    }
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: isInsertion ? Size.radiusMd : NotchMetrics.cardRadius)
-        HStack(spacing: isInsertion ? 10 : 8) {
-            Image("icon-plus")
-                .foregroundStyle(Color.Margin.textMuted)
-                .accessibilityHidden(true)
-            TextField(
-                "Add a task",
-                text: $text,
-                prompt: Text(isFocused ? "Add a task · try “call mom fri” · tab to nest" : "Add a task…")
-                    .foregroundStyle(Color.Margin.textDim)
-            )
-            .textFieldStyle(.plain)
-            .marginText(.body)
-            .foregroundStyle(Color.Margin.textPrimary)
-            .tint(Color.Margin.accentHighlighter)
-            .focused(focus, equals: field)
-            .highlightsCapture(preview, in: text, isFocused: isFocused)
-            .onSubmit(onSubmit)
-            if let summary = preview.summary {
-                Text(summary)
-                    .marginText(.monoMeta)
-                    .foregroundStyle(Color.Margin.accentHighlighter)
-                    .lineLimit(1)
-                    .fixedSize()
-            }
-            if isFocused, !text.isEmpty {
-                Text("↵ add")
-                    .marginText(.monoMeta)
-                    .foregroundStyle(Color.Margin.textDim)
-                    .accessibilityHidden(true)
-            }
-        }
-        .padding(.horizontal, isInsertion ? 8 : 13)
-        .frame(height: isInsertion ? ListMetrics.taskHeight : 40)
-        .background(Color.Margin.bgPanel, in: shape)
-        .overlay(shape.strokeBorder(isFocused ? Color.Margin.accentHighlighter : Color.Margin.borderRule))
-        .contentShape(shape)
-        .onTapGesture { focus.wrappedValue = field }
-        .padding(.leading, CGFloat(depth) * ListMetrics.indent)
-        .background(alignment: .leading) { NestLines(depth: depth) }
-        .animation(ListsMotion.rows, value: depth)
     }
 }

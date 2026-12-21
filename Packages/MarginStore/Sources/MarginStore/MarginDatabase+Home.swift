@@ -22,6 +22,8 @@ public struct ListProgress: Identifiable, Hashable, Sendable {
 public struct HomeContents: Hashable, Sendable {
     /// Open tasks in Up next order, all of them. The first five are the notch dots.
     public var upNext: [Item]
+    /// The tickets those point to, by task.
+    public var links: [UUID: ItemLink]
     /// The list the dots come from. Today unless the user tracks another.
     public var trackedListID: UUID
     /// What's planned for today, whichever list is tracked. The same as `upNext` for Today.
@@ -54,8 +56,12 @@ extension MarginDatabase {
         """, arguments: [calendar.startOfDay(for: now), UpNext.startOfTomorrow(now: now, calendar: calendar)])
         let today = try fetchUpNext(db, now: now, calendar: calendar)
         let tracked = try fetchTrackedList(db)
+        let upNext = try tracked == TaskList.todayID
+            ? today
+            : UpNext.tasks(tracked: fetchItems(db, inList: tracked))
         return try HomeContents(
-            upNext: tracked == TaskList.todayID ? today : UpNext.tasks(tracked: fetchItems(db, inList: tracked)),
+            upNext: upNext,
+            links: fetchLinks(db, of: upNext.map(\.id)),
             trackedListID: tracked,
             today: today,
             doneToday: doneToday,

@@ -24,6 +24,11 @@ struct OutlineLine<Content: View>: View {
         return (isHovered && editor.drag == nil) || isDragging || isSelected
     }
 
+    /// Its details are showing under it.
+    private var isOpen: Bool {
+        editor.detailsID == row.id
+    }
+
     /// The arrow keys are on it, or on its •••.
     private var isSelected: Bool {
         keys?.selected == .row(row.id) || keys?.selected == .rowMenu(row.id)
@@ -43,7 +48,7 @@ struct OutlineLine<Content: View>: View {
             .keyTarget(.row(row.id), showsRing: !isEditing) { editor.focus = .row(row.id) }
             .background {
                 shape
-                    .fill(isDragging ? Color.Margin.bgRaised : isLit ? Color.Margin.bgPanel : .clear)
+                    .fill(isDragging ? Color.Margin.bgRaised : isLit || isOpen ? Color.Margin.bgPanel : .clear)
                     .shadow(color: .black.opacity(isDragging ? 0.5 : 0), radius: 20, y: 16)
                     .padding(.leading, isLit ? -ListMetrics.handleSpace : 0)
             }
@@ -71,6 +76,11 @@ struct OutlineLine<Content: View>: View {
             .accessibilityElement(children: .contain)
             .accessibilityAction(named: "Move up") { editor.shift(row.id, down: false) }
             .accessibilityAction(named: "Move down") { editor.shift(row.id, down: true) }
+            .accessibilityActions {
+                if row.item.kind == .task {
+                    Button(isOpen ? "Close details" : "Open details") { editor.toggleDetails(row.id) }
+                }
+            }
     }
 
     private func select() {
@@ -153,6 +163,7 @@ struct LineText: View {
 /// A task: checkbox, its notch dot if it has one, text, and what there is to know about it.
 struct TaskLine: View {
     let item: Item
+    let link: ItemLink?
     let editor: OutlineEditor
     /// Nil when the task isn't in the top five.
     let dot: ShownDot?
@@ -188,7 +199,7 @@ struct TaskLine: View {
                         .accessibilityHidden(true)
                 }
             } else {
-                TaskMeta(item: item) { editor.editDue(of: item) }
+                TaskMeta(item: item, link: link) { editor.editDue(of: item) }
             }
             if let count {
                 Text("\(count.done)/\(count.total)")
@@ -232,19 +243,23 @@ struct TaskCheckbox: View {
     }
 }
 
-/// Who added a task, and when it's due or that it was skipped.
+/// Who added a task, its ticket, and when it's due or that it was skipped.
 struct TaskMeta: View {
     let item: Item
+    let link: ItemLink?
     /// Clicking the date changes it.
     let onEditDue: () -> Void
 
     var body: some View {
+        if item.state == .open, case let .mcp(app) = item.source {
+            SourceBadge(app: app)
+        }
+        if let link {
+            TicketChip(link: link)
+        }
         if item.state == .skipped {
             label("skipped", Color.Margin.textDim)
         } else if item.state == .open {
-            if case let .mcp(app) = item.source {
-                SourceBadge(app: app)
-            }
             if let due = item.due {
                 Button(action: onEditDue) { dueLabel(due) }
                     .buttonStyle(.plain)

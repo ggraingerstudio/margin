@@ -39,6 +39,29 @@ struct MarginStoreTests {
         }
     }
 
+    @Test func updatingAddsNotesAndKeepsWhatWasThere() async throws {
+        let queue = try DatabaseQueue()
+        try Schema.migrator.migrate(queue, upTo: "v2-folded-sections")
+        let id = UUID()
+        try await queue.write { db in
+            try db.execute(sql: """
+            INSERT INTO item (id, createdAt, updatedAt, listId, kind, text, sortKey, state, source)
+                VALUES (?, ?, ?, ?, 'task', 'Installer', 'a0', 'open', 'user')
+            """, arguments: [id, testNow, testNow, TaskList.todayID])
+        }
+        try Schema.migrator.migrate(queue)
+        try await queue.write { db in
+            var item = try #require(try Item.fetchOne(db, id: id))
+            #expect(item.text == "Installer")
+            #expect(item.notes.isEmpty)
+            #expect(try MarginDatabase.fetchSearch(db, text: "inst", limit: 5).items.count == 1)
+            item.notes = "virtual machine"
+            try item.update(db)
+            #expect(try MarginDatabase.fetchSearch(db, text: "virtual", limit: 5).items.count == 1)
+            #expect(try MarginDatabase.fetchSearch(db, text: "inst", limit: 5).items.count == 1)
+        }
+    }
+
     @Test func everyTableHasTheSharedFields() async throws {
         let tables = ["list", "item", "itemLink", "note", "tag", "noteTag", "template", "mcpClient", "setting"]
         let database = try MarginDatabase.inMemory()

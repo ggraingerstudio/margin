@@ -88,7 +88,7 @@ All data lives in one local SQLite file (GRDB) at `~/Library/Application Support
 | Table | Key fields | Notes |
 | --- | --- | --- |
 | `list` | id, title, emoji?, dueAt?, templateId?, sortKey, archivedAt? | "Today" is a built-in list that always exists. |
-| `item` | id, listId, parentId?, kind (`task` / `section`), text, sortKey, state (`open` / `done` / `skipped`), dueAt?, dueHasTime, priority (0–3), completedAt?, source (`user` / `mcp:<app>`), noteId?, noteLineId? | One table for tasks and ` ## ` sections. `parentId` + `sortKey` give the outline. |
+| `item` | id, listId, parentId?, kind (`task` / `section`), text, notes, sortKey, state (`open` / `done` / `skipped`), dueAt?, dueHasTime, priority (0–3), completedAt?, source (`user` / `mcp:<app>`), noteId?, noteLineId? | One table for tasks and ` ## ` sections. `parentId` + `sortKey` give the outline. |
 | `itemLink` | id, itemId, url, provider?, externalId?, title?, status?, fetchedAt? | Ticket links. v1 stores the URL and parses the ID; lookups come later. |
 | `note` | id, title, body (Markdown), pinned, sortKey | Body is plain Markdown so export is trivial. |
 | `tag` / `noteTag` | name; noteId, tagId | `#tag` in a note body syncs into these. |
@@ -170,7 +170,7 @@ A list is a title and lines; Tab makes a hierarchy and ` ## ` makes a section. F
 | L2 · Nest & structure | Tab / Shift-Tab indent and outdent (max depth 4). A line starting ` ## ` becomes a section with a done count ("Build 3/3"). Click a section's chevron (or press ⌘.) to fold; folding is remembered. | [L2.1–L2.4](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=49-2490) |
 | L3 · Complete, skip, reorder | Hover shows row actions. Check: the row strikes through and its dot turns green and pulses; after about 600 ms it slides into "Done today". − skips (strikethrough, "skipped" label) with Undo. Drag to reorder; list order is dot order. Checking a parent does not auto-check children, and it can't be checked while any task under it is open: the row shakes, the open tasks' checkboxes turn red-orange for a moment, and a toast says to finish them first. Skipped tasks don't count. | [L3.1–L3.5](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=49-3337) |
 | L4 · Templates | Type `/` on an empty line for an inline picker; → previews; ↵ stamps it, resolving relative dates ("+2d", "Fri before due"). More → "Save as template" asks for a `/command`. | [L4.1–L4.4](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=50-3857) |
-| L5 · Task details | Click, → on a selected row, or ⌘↓ while editing expands a row inline (never a modal): notes, due date in natural language, priority, links. Pasting a ticket URL makes a chip with the ID (MRG-51). | [L5.1–L5.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=50-4773) |
+| L5 · Task details | → on a selected row, ⌘↓ while editing, or the ••• menu expands a row inline (never a modal): notes, due date in natural language, priority and one ticket. A click selects or edits, so it doesn't expand. One task is open at a time; ← or Esc closes it. Pasting a Linear, GitHub or Jira URL makes a chip with the ID (MRG-51, or #42 on GitHub) that opens it, here and on Home. | [L5.1–L5.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=50-4773) |
 | L6 · Share (post-1.0) | Share sheet, shared header with avatars and sync state, live toasts. Shared tasks don't affect your dots unless assigned to you. | [L6.1–L6.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=50-5506) |
 
 **Due dates**
@@ -182,7 +182,7 @@ A list is a title and lines; Tab makes a hierarchy and ` ## ` makes a section. F
 
 - One list is tracked at a time, and its tasks are the notch dots. It is Today until you pick another. A yellow dot marks it on the Lists page.
 - Hovering a list's count ("10/12") shows •••, with Track in notch, Rename and, apart from them, Hold to delete. The list's own page has the same menu.
-- Every ••• opens the same kind of menu, drawn by Margin. A task's has its due date, Skip, Nest, Un-nest, Move up, Move down and, apart from them, Hold to delete. A section's has Move up, Move down and Hold to delete section. A short panel grows to fit an open menu.
+- Every ••• opens the same kind of menu, drawn by Margin. A task's has its details, due date, Skip, Nest, Un-nest, Move up, Move down and, apart from them, Hold to delete. A section's has Move up, Move down and Hold to delete section. A short panel grows to fit an open menu.
 - Deleting takes a press of about a second, and the toast can undo it. Today can only be tracked.
 
 **Row rules**
@@ -291,7 +291,10 @@ Everything can be done from the keyboard; the mouse is optional.
 | ↑ ↓ ← → | Anywhere in the panel | Move the selection to the nearest thing that way; ← goes back when nothing is to the left |
 | ↵ / Space | Selected task in a list | Edit it / check it off |
 | Space or ⌘↵ | Selected task | Check off |
-| → / ⌘↓ | Selected task / while editing | Open details inline |
+| → / ⌘↓ | Selected task / while editing | Open details inline; → again goes to the ••• |
+| ← | Task with open details | Close them |
+| ⌘V | Task, with a ticket's address copied | Link the ticket |
+| ↵ / ⌘↵ | Notes in the details | New line / done |
 | − / + | Selected task | Skip, with Undo / bring it back (⌘⌫ while typing in it) |
 | D | Selected task | Add or change the due date |
 | Tab / ⇧Tab | Task line | Nest / un-nest |

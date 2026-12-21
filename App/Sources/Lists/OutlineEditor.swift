@@ -21,6 +21,9 @@ final class OutlineEditor {
         case newTask
         /// The due date under a task.
         case due
+        /// The notes in a task's details, and the address of its ticket.
+        case notes(UUID)
+        case ticket
     }
 
     struct Insertion: Equatable {
@@ -52,6 +55,14 @@ final class OutlineEditor {
     var drag: OutlineDrag?
     /// Open under a task while its due date is being set.
     var dueDraft: DueDraft?
+    /// The task whose details are open.
+    var detailsID: UUID?
+    /// How tall they are, for dragging rows past them.
+    @ObservationIgnored var detailsHeight: CGFloat = 0
+    /// Notes with typing that isn't saved yet.
+    var noteEdits: [UUID: String] = [:]
+    /// Open in the details while a ticket is being linked.
+    var ticketDraft: TicketDraft?
 
     /// The open ••• menu.
     let menu: MenuModel
@@ -117,6 +128,8 @@ final class OutlineEditor {
         insertion = nil
         drag = nil
         dueDraft = nil
+        detailsID = nil
+        ticketDraft = nil
         newTaskDepth = 0
     }
 
@@ -165,6 +178,10 @@ final class OutlineEditor {
             }
         case .due:
             closeDue()
+        case .ticket:
+            closeTicket()
+        case let .notes(id):
+            step { await $0.saveNotes(id) }
         case .title, .newTask, nil:
             break
         }
@@ -302,7 +319,7 @@ final class OutlineEditor {
             depth = insertion.depth
         case .newTask:
             break
-        case .title, .due, nil:
+        case .title, .due, .notes, .ticket, nil:
             return nil
         }
         return (index, hasSections ? 0 : depth)

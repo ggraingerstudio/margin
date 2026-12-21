@@ -112,6 +112,8 @@ public struct Item: Identifiable, Hashable, Codable, Sendable {
     public var parentID: UUID?
     public var kind: Kind
     public var text: String
+    /// Plain text, shown in the task's details. Not a `Note`.
+    public var notes: String
     public var sortKey: String
     public var state: State
     public var due: DueDate?
@@ -129,6 +131,7 @@ public struct Item: Identifiable, Hashable, Codable, Sendable {
         parentID: UUID? = nil,
         kind: Kind = .task,
         text: String,
+        notes: String = "",
         sortKey: String,
         state: State = .open,
         due: DueDate? = nil,
@@ -144,6 +147,7 @@ public struct Item: Identifiable, Hashable, Codable, Sendable {
         self.parentID = parentID
         self.kind = kind
         self.text = text
+        self.notes = notes
         self.sortKey = sortKey
         self.state = state
         self.due = due
@@ -174,6 +178,44 @@ extension Item.Source: RawRepresentable, Codable {
         case .user: "user"
         case let .mcp(app): Self.mcpPrefix + app
         }
+    }
+}
+
+/// The ticket a task points to.
+public struct ItemLink: Identifiable, Hashable, Codable, Sendable {
+    public var id: UUID
+    public var itemID: UUID
+    public var url: String
+    public var provider: TicketLink.Provider?
+    /// `MRG-51`, or `#42` on GitHub.
+    public var ticketID: String
+    public var record: RecordInfo
+
+    public init(id: UUID = UUID(), itemID: UUID, ticket: TicketLink, record: RecordInfo) {
+        self.init(
+            id: id,
+            itemID: itemID,
+            url: ticket.url.absoluteString,
+            provider: ticket.provider,
+            ticketID: ticket.ticketID,
+            record: record
+        )
+    }
+
+    public init(
+        id: UUID,
+        itemID: UUID,
+        url: String,
+        provider: TicketLink.Provider?,
+        ticketID: String,
+        record: RecordInfo
+    ) {
+        self.id = id
+        self.itemID = itemID
+        self.url = url
+        self.provider = provider
+        self.ticketID = ticketID
+        self.record = record
     }
 }
 

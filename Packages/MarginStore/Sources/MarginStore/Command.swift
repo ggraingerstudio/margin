@@ -11,6 +11,11 @@ public enum Command: Hashable, Sendable {
     case setState(item: UUID, Item.State)
     /// Sets a task's due date, or removes it with nil.
     case setDue(item: UUID, DueDate?)
+    case setPriority(item: UUID, Priority)
+    /// The plain text in a task's details.
+    case setNotes(item: UUID, String)
+    /// Points a task to a ticket, in place of the one it had. Nil takes it away.
+    case setLink(item: UUID, TicketLink?)
     /// Deletes the item and everything nested under it.
     case delete(item: UUID)
     /// Moves the item and everything nested under it.
@@ -114,7 +119,7 @@ public enum CommandError: Error, Equatable {
     case tooDeep
     /// An item can't be moved inside itself.
     case insideItself
-    /// Only tasks can be checked, skipped or due, not section headings.
+    /// Only tasks can be checked or skipped, or have details, not section headings.
     case notATask
     /// A task can't be finished before the ones under it. Has the ones still open.
     case openSubtasks(of: UUID, [UUID])

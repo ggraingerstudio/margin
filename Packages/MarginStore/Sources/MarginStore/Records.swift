@@ -57,6 +57,7 @@ extension Item: @retroactive FetchableRecord, @retroactive MutablePersistableRec
             parentID: row.decode(forColumn: "parentId"),
             kind: row.decodeRaw(forColumn: "kind"),
             text: row.decode(forColumn: "text"),
+            notes: row.decode(forColumn: "notes"),
             sortKey: row.decode(forColumn: "sortKey"),
             state: row.decodeRaw(forColumn: "state"),
             due: dueAt.map { DueDate(date: $0, hasTime: hasTime) },
@@ -75,6 +76,7 @@ extension Item: @retroactive FetchableRecord, @retroactive MutablePersistableRec
         container["parentId"] = parentID
         container["kind"] = kind.rawValue
         container["text"] = text
+        container["notes"] = notes
         container["sortKey"] = sortKey
         container["state"] = state.rawValue
         container["dueAt"] = due?.date
@@ -85,6 +87,36 @@ extension Item: @retroactive FetchableRecord, @retroactive MutablePersistableRec
         container["noteId"] = noteLine?.noteID
         container["noteLineId"] = noteLine?.lineID
         container["folded"] = isFolded
+        record.encode(to: &container)
+    }
+}
+
+extension ItemLink: @retroactive TableRecord {}
+extension ItemLink: @retroactive FetchableRecord, @retroactive MutablePersistableRecord,
+    @retroactive PersistableRecord
+{
+    public static let databaseTableName = "itemLink"
+
+    public init(row: Row) throws {
+        let provider: String? = try row.decode(forColumn: "provider")
+        let ticketID: String? = try row.decode(forColumn: "externalId")
+        try self.init(
+            id: row.decode(forColumn: "id"),
+            itemID: row.decode(forColumn: "itemId"),
+            url: row.decode(forColumn: "url"),
+            // One a later version knows is still a link.
+            provider: provider.flatMap(TicketLink.Provider.init),
+            ticketID: ticketID ?? "link",
+            record: RecordInfo(row: row)
+        )
+    }
+
+    public func encode(to container: inout PersistenceContainer) throws {
+        container["id"] = id
+        container["itemId"] = itemID
+        container["url"] = url
+        container["provider"] = provider?.rawValue
+        container["externalId"] = ticketID
         record.encode(to: &container)
     }
 }

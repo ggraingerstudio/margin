@@ -3,6 +3,7 @@ import AppKit
 /// The keys on the right of a task's ••• menu. They work on the selected row, and on the menu's
 /// row while it's open.
 enum RowShortcut {
+    case details
     case due
     case skip
     case unskip
@@ -17,6 +18,7 @@ enum RowShortcut {
         guard modifiers.isEmpty || modifiers == .shift else { return nil }
         let isShifted = modifiers == .shift
         switch event.keyCode {
+        case KeyCode.rightArrow where !isShifted: self = .details
         case KeyCode.tab: self = isShifted ? .unnest : .nest
         case KeyCode.upArrow where isShifted: self = .moveUp
         case KeyCode.downArrow where isShifted: self = .moveDown
@@ -36,6 +38,7 @@ enum RowShortcut {
 
     var label: String {
         switch self {
+        case .details: "→"
         case .due: "D"
         case .skip: "−"
         case .unskip: "+"
@@ -59,6 +62,7 @@ extension OutlineEditor {
     func perform(_ shortcut: RowShortcut, on id: UUID) {
         guard let item = row(id)?.item else { return }
         switch shortcut {
+        case .details: openDetails(id)
         case .due:
             if item.kind == .task, item.state == .open {
                 editDue(of: item)
