@@ -185,6 +185,42 @@ struct CommandTests {
     // MARK: - Helpers
 
     @discardableResult
+    @Test func listsCanBeAddedRenamedAndDeleted() async throws {
+        let id = UUID()
+        try await log.perform(.addList(id: id, title: "Groceries"))
+        #expect(try await listTitles() == ["Today", "Groceries"])
+        let milk = try await add("milk", at: Placement(list: id))
+        try await log.perform(.renameList(id, title: "Food"))
+        try await log.perform(.deleteList(id))
+        #expect(try await listTitles() == ["Today"])
+        await #expect(throws: CommandError.notFound(id)) {
+            try await log.perform(.add(NewItem(text: "eggs"), to: Placement(list: id)))
+        }
+
+        try await log.undo()
+        #expect(try await listTitles() == ["Today", "Food"])
+        #expect(try await liveItems().map(\.id) == [milk])
+        try await log.undo()
+        #expect(try await listTitles() == ["Today", "Groceries"])
+        try await log.undo()
+        try await log.undo()
+        #expect(try await listTitles() == ["Today"])
+        try await log.redo()
+        #expect(try await listTitles() == ["Today", "Groceries"])
+    }
+
+    @Test func todayCannotBeRenamedOrDeleted() async throws {
+        for command in [Command.renameList(TaskList.todayID, title: "Now"), .deleteList(TaskList.todayID)] {
+            await #expect(throws: CommandError.builtInList) { try await log.perform(command) }
+        }
+        #expect(try await listTitles() == ["Today"])
+    }
+
+    private func listTitles() async throws -> [String] {
+        var stream = database.home(calendar: utcCalendar, now: { testNow }).makeAsyncIterator()
+        return try #require(try await stream.next()).lists.map(\.list.title)
+    }
+
     private func add(_ text: String, at placement: Placement = Placement()) async throws -> UUID {
         let item = NewItem(text: text)
         try await log.perform(.add(item, to: placement))

@@ -94,6 +94,19 @@ final class HomeModel {
     func addDraft() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
+        draft = ""
+        add(text) { [weak self] in
+            // Give the text back rather than lose it.
+            if self?.draft.isEmpty == true {
+                self?.draft = text
+            }
+        }
+    }
+
+    /// Adds a task from typed text, with any date, priority or `#list` in it. It goes to `page`
+    /// (Today when nil) unless it names another list. Says where it went, except on the page
+    /// where you can see it arrive.
+    func add(_ text: String, toList page: UUID? = nil, onFailure: @escaping () -> Void) {
         let lists = contents?.lists.map(\.list) ?? []
         let capture = CaptureParser.parse(
             text,
@@ -102,20 +115,20 @@ final class HomeModel {
             locale: .autoupdatingCurrent,
             lists: lists.map(\.title)
         )
-        let list = capture.listToken
+        let named = capture.listToken
             .flatMap { ListMatcher.bestMatch(for: $0, in: lists.map(\.title)) }
             .map { lists[$0] }
+        let destination = named?.id ?? page ?? TaskList.todayID
         let item = NewItem(text: capture.title, due: capture.due, priority: capture.priority)
-        draft = ""
         Task {
             do {
-                let entry = try await commands.perform(.add(item, to: Placement(list: list?.id ?? TaskList.todayID)))
-                toasts.show(Self.confirmation(list: list?.title ?? "Today", due: capture.due), undoes: entry?.id)
-            } catch {
-                // Give the text back rather than lose it.
-                if draft.isEmpty {
-                    draft = text
+                let entry = try await commands.perform(.add(item, to: Placement(list: destination)))
+                if destination != page {
+                    let message = Self.confirmation(list: named?.title ?? "Today", due: capture.due)
+                    toasts.show(message, undoes: entry?.id)
                 }
+            } catch {
+                onFailure()
                 report(error)
             }
         }

@@ -2,11 +2,16 @@ import Foundation
 import GRDB
 import MarginKit
 
-/// A list and how much of it is done. Skipped tasks and headings don't count.
+/// A list and how much of it is done. Skipped tasks and headings don't count, and neither do
+/// tasks in Today that were finished before today.
 public struct ListProgress: Identifiable, Hashable, Sendable {
     public var list: TaskList
     public var done: Int
     public var total: Int
+    /// Open tasks past their due time.
+    public var overdue: Int
+    /// Any open task has a due date.
+    public var hasDates: Bool
 
     public var id: UUID {
         list.id
@@ -48,26 +53,38 @@ extension MarginDatabase {
             doneToday: doneToday,
             pinnedNotes: fetchNotes(db, pinned: true),
             recentNotes: fetchNotes(db, pinned: false, limit: 3),
-            lists: fetchListProgress(db)
+            lists: fetchListProgress(db, now: now, calendar: calendar)
         )
     }
 
-    private static func fetchListProgress(_ db: Database) throws -> [ListProgress] {
+    private static func fetchListProgress(
+        _ db: Database,
+        now: Date,
+        calendar: Calendar
+    ) throws -> [ListProgress] {
+        let startOfDay = calendar.startOfDay(for: now)
         let rows = try Row.fetchAll(db, sql: """
         SELECT list.*,
             count(item.id) FILTER (WHERE item.state = 'done') AS doneCount,
-            count(item.id) FILTER (WHERE item.state <> 'skipped') AS totalCount
+            count(item.id) FILTER (WHERE item.state <> 'skipped') AS totalCount,
+            count(item.id) FILTER (
+                WHERE item.state = 'open' AND item.dueAt < iif(item.dueHasTime, :now, :startOfDay)
+            ) AS overdueCount,
+            count(item.dueAt) FILTER (WHERE item.state = 'open') AS datedCount
         FROM list
             LEFT JOIN item ON item.listId = list.id AND item.deletedAt IS NULL AND item.kind = 'task'
+                AND NOT (list.id = :today AND item.state = 'done' AND item.completedAt < :startOfDay)
         WHERE list.deletedAt IS NULL AND list.archivedAt IS NULL
         GROUP BY list.id
-        ORDER BY list.id <> ?, list.sortKey, list.id
-        """, arguments: [TaskList.todayID])
+        ORDER BY list.id <> :today, list.sortKey, list.id
+        """, arguments: ["today": TaskList.todayID, "now": now, "startOfDay": startOfDay])
         return try rows.map { row in
             try ListProgress(
                 list: TaskList(row: row),
                 done: row.decode(forColumn: "doneCount"),
-                total: row.decode(forColumn: "totalCount")
+                total: row.decode(forColumn: "totalCount"),
+                overdue: row.decode(forColumn: "overdueCount"),
+                hasDates: row.decode(Int.self, forColumn: "datedCount") > 0
             )
         }
     }

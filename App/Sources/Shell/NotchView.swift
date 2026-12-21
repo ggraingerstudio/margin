@@ -44,6 +44,7 @@ final class NotchModel {
 struct NotchView: View {
     let model: NotchModel
     let home: HomeModel
+    let lists: ListsModel
     /// Clicking the notch or chin: opens the closed panel, closes the open one.
     let onTapNotch: () -> Void
     let onPick: (PanelSection) -> Void
@@ -165,14 +166,17 @@ struct NotchView: View {
                         NavRow(selected: model.router.current.section, glyphSpace: glyphSpace) {
                             model.router.go(to: PanelRoute($0))
                         }
-                        ScrollView(.vertical) {
-                            screen
-                                .onGeometryChange(for: CGFloat.self, of: \.size.height, action: onScreenHeight)
-                                .id(model.router.current)
-                                .transition(.opacity)
+                        ScrollViewReader { scroller in
+                            ScrollView(.vertical) {
+                                screen { scroller.scrollTo(Self.screenID, anchor: .bottom) }
+                                    .onGeometryChange(for: CGFloat.self, of: \.size.height, action: onScreenHeight)
+                                    .id(model.router.current)
+                                    .transition(.opacity)
+                                    .id(Self.screenID)
+                            }
+                            .scrollBounceBehavior(.basedOnSize)
+                            .scrollIndicators(.never)
                         }
-                        .scrollBounceBehavior(.basedOnSize)
-                        .scrollIndicators(.never)
                         .animation(Motion.hover, value: model.router.current)
                     }
                     .frame(width: model.geometry.openFrame(height: model.openHeight).width)
@@ -195,11 +199,27 @@ struct NotchView: View {
         .accessibilityLabel("Margin")
     }
 
+    private static let screenID = "screen"
+
     @ViewBuilder
-    private var screen: some View {
+    private func screen(scrollToEnd: @escaping () -> Void) -> some View {
         switch model.router.current {
         case .home:
             HomeView(model: home) { model.router.push($0) }
+        case .lists:
+            ListsView(
+                lists: lists.index,
+                onOpen: { model.router.push(.list(id: $0.uuidString)) },
+                onNewList: { model.router.push(.list(id: lists.startDraft().uuidString)) }
+            )
+        case let .list(id):
+            ListDetailView(
+                id: UUID(uuidString: id) ?? UUID(),
+                model: lists,
+                dots: home.dots.dots,
+                onBack: { model.router.back() },
+                onScrollToEnd: scrollToEnd
+            )
         default:
             PanelPlaceholder(router: model.router) { model.router.back() }
         }
@@ -261,7 +281,6 @@ private struct PanelPlaceholder: View {
 
     private var title: String {
         switch router.current {
-        case .list: "List"
         case .note: "Note"
         default: router.current.section.title
         }

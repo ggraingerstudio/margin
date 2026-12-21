@@ -20,6 +20,11 @@ public enum Command: Hashable, Sendable {
     case stamp([NewItem], to: Placement)
     /// Makes a to-do from a line in a note, linked to that line.
     case promote(line: Item.NoteLine, NewItem, to: Placement)
+    /// Adds an empty list after the others. The caller picks the id, to open it right away.
+    case addList(id: UUID, title: String)
+    case renameList(UUID, title: String)
+    /// Deletes a list. Its lines go with it, and come back with it on undo.
+    case deleteList(UUID)
 }
 
 /// A line to add. The caller can pick the id, to focus or animate the row it becomes.
@@ -76,4 +81,6 @@ public enum CommandError: Error, Equatable {
     case insideItself
     /// Only tasks can be checked or skipped, not section headings.
     case notATask
+    /// Today is built in: it can't be renamed or deleted.
+    case builtInList
 }

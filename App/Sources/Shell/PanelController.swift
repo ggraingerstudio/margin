@@ -14,6 +14,7 @@ final class PanelController {
     let model: NotchModel
     let commands: CommandLog
     let home: HomeModel
+    let lists: ListsModel
     /// Event monitors for the current state; replaced on every state change.
     var eventMonitors: [Any] = []
     var hoverTask: Task<Void, Never>?
@@ -31,11 +32,13 @@ final class PanelController {
         let geometry = Self.currentGeometry() ?? Self.noDisplayGeometry
         model = NotchModel(geometry: geometry)
         home = HomeModel(database: database, commands: commands, toasts: model.toasts)
+        lists = ListsModel(database: database, commands: commands, toasts: model.toasts, home: home)
         panel = NotchPanel(contentRect: geometry.closedFrame)
 
         let hosting = NotchHostingView(rootView: NotchView(
             model: model,
             home: home,
+            lists: lists,
             onTapNotch: {},
             onPick: { _ in },
             onUndo: { _ in },
@@ -47,6 +50,7 @@ final class PanelController {
         hosting.rootView = NotchView(
             model: model,
             home: home,
+            lists: lists,
             onTapNotch: { [weak self] in self?.toggle() },
             onPick: { [weak self] section in self?.open(on: PanelRoute(section)) },
             onUndo: { [weak self] entry in self?.undo(entry) },
@@ -156,6 +160,8 @@ final class PanelController {
     /// Sizes the open panel to its screen, up to the bottom of the display; past that the
     /// screen scrolls.
     private func fitPanel(toScreen height: CGFloat) {
+        // A screen that's still loading has no height yet.
+        guard height > 0 else { return }
         let geometry = model.geometry
         let chrome = geometry.notch.height + geometry.metrics.chinHeight + Size.navRowHeight
         let tallest = geometry.screenFrame.height - ToastMetrics.windowSpace
@@ -242,18 +248,27 @@ final class PanelController {
         eventMonitors = [outside, keys].compactMap(\.self)
     }
 
-    /// Esc closes; ⌘Z and ⇧⌘Z undo and redo; ⌘1 ⌘2 ⌘3 ⌘F ⌘, move around the nav row.
+    /// Esc closes, or stops renaming a list first; ⌘Z and ⇧⌘Z undo and redo; ⌘N makes a list
+    /// (on Notes it will make a note); ⌘1 ⌘2 ⌘3 ⌘F ⌘, move around the nav row.
     /// Returns true when handled.
     private func handlePanelKey(_ event: NSEvent) -> Bool {
         // Collapsing an open detail first comes with task details (GGS-114).
         if event.keyCode == KeyCode.escape {
-            close()
+            if lists.renaming != nil {
+                lists.renaming = nil
+            } else {
+                close()
+            }
             return true
         }
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
         let key = event.charactersIgnoringModifiers?.lowercased()
         if key == "z", modifiers == .command || modifiers == [.command, .shift] {
             return handleUndoKey(isRedo: modifiers.contains(.shift))
+        }
+        if key == "n", modifiers == .command, model.router.current.section != .notes {
+            model.router.push(.list(id: lists.startDraft().uuidString))
+            return true
         }
         guard modifiers == .command,
               let section = PanelSection.allCases.first(where: { $0.shortcutKey == key })

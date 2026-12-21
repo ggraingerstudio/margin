@@ -35,6 +35,22 @@ struct CommandRunner {
             try indent(item(id))
         case let .outdent(id):
             try outdent(item(id))
+        case .addList, .renameList, .deleteList:
+            try runOnList(command)
+        }
+    }
+
+    private mutating func runOnList(_ command: Command) throws {
+        switch command {
+        case let .addList(id, title):
+            try addList(id, title: title)
+        case let .renameList(id, title):
+            try update(ownList(id)) { $0.title = title }
+        case let .deleteList(id):
+            let now = now
+            try update(ownList(id)) { $0.record.deletedAt = now }
+        default:
+            break
         }
     }
 
@@ -126,9 +142,48 @@ struct CommandRunner {
         change(&new)
         guard new != item else { return }
         new.record.updatedAt = now
-        guard let rowChange = try RowChange(from: item, to: new) else { return }
+        try save(new, over: item)
+    }
+
+    private mutating func save<Record: PersistableRecord & Identifiable>(
+        _ new: Record,
+        over old: Record
+    ) throws where Record.ID == UUID {
+        guard let change = try RowChange(from: old, to: new) else { return }
         try new.update(db)
-        changes.append(rowChange)
+        changes.append(change)
+    }
+
+    // MARK: - Lists
+
+    private mutating func addList(_ id: UUID, title: String) throws {
+        // Deleted lists count too: they keep their place for undo.
+        let last = try TaskList.order(Column("sortKey").desc).fetchOne(db)
+        let list = TaskList(
+            id: id,
+            title: title,
+            sortKey: SortKey.between(last?.sortKey, nil),
+            record: RecordInfo(createdAt: now)
+        )
+        try list.insert(db)
+        changes.append(RowChange(added: id, to: TaskList.databaseTableName, at: now))
+    }
+
+    private mutating func update(_ list: TaskList, _ change: (inout TaskList) -> Void) throws {
+        var new = list
+        change(&new)
+        guard new != list else { return }
+        new.record.updatedAt = now
+        try save(new, over: list)
+    }
+
+    /// A list the user made, so not Today.
+    private func ownList(_ id: UUID) throws -> TaskList {
+        guard id != TaskList.todayID else { throw CommandError.builtInList }
+        guard let list = try TaskList.fetchOne(db, id: id), list.record.deletedAt == nil else {
+            throw CommandError.notFound(id)
+        }
+        return list
     }
 
     // MARK: - Reading the outline
