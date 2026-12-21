@@ -21,6 +21,9 @@ final class PanelController {
     var dismissTask: Task<Void, Never>?
     /// Watches the pointer when "Show on" is "display with the pointer".
     var pointerMonitor: Any?
+    /// The wallpaper last looked at (see `followBackdrop`).
+    var backdrop: Backdrop?
+    var backdropTimer: Timer?
     private var isOpening = false
 
     var isOpen: Bool {
@@ -59,6 +62,7 @@ final class PanelController {
         hosting.onHoverChange = { [weak self] inside in self?.pointerMoved(inside: inside) }
 
         observeDisplays()
+        followBackdrop()
         registerHotkeys()
     }
 

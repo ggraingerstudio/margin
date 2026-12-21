@@ -45,14 +45,29 @@ struct ChinShape: Shape {
     }
 
     func path(in rect: CGRect) -> Path {
+        var path = ChinEdge(shoulder: shoulder).path(in: rect)
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// The chin's outline without its top, where it meets the notch.
+struct ChinEdge: Shape {
+    var shoulder: CGFloat
+
+    var animatableData: CGFloat {
+        get { shoulder }
+        set { shoulder = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
         let inset = min(shoulder, rect.width / 4)
         let bottomRadius = min(rect.height / 2, (rect.width - inset * 2) / 2)
         let left = rect.minX + inset
         let right = rect.maxX - inset
 
         var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        path.move(to: CGPoint(x: rect.maxX, y: rect.minY))
         path.addQuadCurve(to: CGPoint(x: right, y: rect.minY + inset), control: CGPoint(x: right, y: rect.minY))
         path.addLine(to: CGPoint(x: right, y: rect.maxY - bottomRadius))
         path.addQuadCurve(to: CGPoint(x: right - bottomRadius, y: rect.maxY), control: CGPoint(x: right, y: rect.maxY))
@@ -60,7 +75,6 @@ struct ChinShape: Shape {
         path.addQuadCurve(to: CGPoint(x: left, y: rect.maxY - bottomRadius), control: CGPoint(x: left, y: rect.maxY))
         path.addLine(to: CGPoint(x: left, y: rect.minY + inset))
         path.addQuadCurve(to: CGPoint(x: rect.minX, y: rect.minY), control: CGPoint(x: left, y: rect.minY))
-        path.closeSubpath()
         return path
     }
 }

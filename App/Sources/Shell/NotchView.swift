@@ -14,6 +14,8 @@ final class NotchModel {
     /// The chin's mark is in place. It pops in just after the chin.
     var showsChinMark = false
     var isOpen = false
+    /// The wallpaper behind the chin is so dark that the chin needs an edge.
+    var isBackdropBlack = false
     /// Set when the panel opens, so Quick actions turn into the nav row where they are
     /// instead of retracting into the chin. Cleared the next time they show.
     var quickActionsBecomeNavRow = false
@@ -84,6 +86,15 @@ struct NotchView: View {
 
             ChinShape(shoulder: NotchMetrics.chinShoulder)
                 .fill(Color.Margin.bgNotch)
+                .overlay {
+                    ChinEdge(shoulder: NotchMetrics.chinShoulder)
+                        .stroke(.white.opacity(NotchMetrics.hairlineOpacity), lineWidth: 1)
+                        // Keeps the inner half: one pixel on a Retina display.
+                        .clipShape(ChinShape(shoulder: NotchMetrics.chinShoulder))
+                        // Open, the chin is part of the panel.
+                        .opacity(model.isBackdropBlack && !model.isOpen ? 1 : 0)
+                        .animation(Motion.hover, value: model.isBackdropBlack)
+                }
                 .frame(width: chinWidth, height: metrics.chinHeight)
                 .scaleEffect(x: model.showsChin ? 1 : 0.7, y: model.showsChin ? 1 : 0, anchor: .top)
                 .offset(y: notch.height)
@@ -294,6 +305,8 @@ enum NotchMetrics {
     static let chinHeight: CGFloat = 14
     /// How far the chin's shoulders curve in. Figma 181:8980 ("Chin shape").
     static let chinShoulder: CGFloat = 6
+    /// The chin's edge over a black wallpaper: there if you look for it.
+    static let hairlineOpacity = 0.28
     /// Open panel bottom corners (Figma 24:1816).
     static let panelRadius: CGFloat = 28
     /// Cards inside the panel. The panel's corner less the padding, so the two curves share a
