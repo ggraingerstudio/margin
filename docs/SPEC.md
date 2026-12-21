@@ -1,5 +1,5 @@
 <!--
-  Exported from the Claude Doc "Margin — Product & Build Spec (v1)", revision 38, on 2026-12-20.
+  Exported from the Claude Doc "Margin — Product & Build Spec (v1)", revision 42, on 2026-12-20.
   Source: https://claude.ai/artifact/Ctxy6QXfPd9Mu1wiTqRPd6
   Do not edit here. Change the Doc, then re-export over this file.
 -->
@@ -109,12 +109,12 @@ Closed, Margin is exactly the notch plus a small chin under it; open, the panel 
 **Closed state**
 
 - Nothing black is wider than the notch except the chin.
-- The chin holds up to 5 dots (82 px wide) or the Margin mark when there are no tasks (54 px, the width of 3 dots, which is its maximum).
+- The chin holds up to 5 dots (123 pt wide) or the Margin mark when there are no tasks (81 pt, the width of 3 dots, which is its maximum).
 - The notch has no pixels: dots enter from under the notch edge and every effect stays below the notch line.
 
 **Open state**
 
-- The panel grows down and out from the notch (at least 780 pt wide, 1.5× the 520 pt frames, and wider when content needs it; take exact sizes from the "Margin / Size" variables).
+- The panel grows down and out from the notch (about 520 pt wide in the frames; take exact sizes from the "Margin / Size" variables).
 - The dots stay in the chin under the notch, scaled to 1.4×.
 - Global nav row, 68 px tall in both states: Search (left) · Lists pill · Logo button (Home) · Notes pill · Settings (right). Buttons are 28 px tall with an 8 px radius.
 
@@ -233,7 +233,7 @@ Overdue is checked by a timer set to the next due time, plus on wake and on time
 
 - A repositioning dot slides horizontally at 1.15×; dots in its way shrink to 0.55×. No arcs.
 - On completion the checked row's dot is green; the next task turns yellow only once the pop finishes.
-- Chin width animates with the dot count (54 px logo, 82 px at 5 dots).
+- Chin width animates with the dot count (81 pt logo, 123 pt at 5 dots).
 - Build every transition as a diff between two ranked states, so the animator never needs to know why the list changed.
 - Respect Reduce Motion: crossfade instead of slide and pop.
 
@@ -301,7 +301,7 @@ Tokens are generated from the Figma variables into `MarginDesign`, never typed b
 | Figma | Swift | Notes |
 | --- | --- | --- |
 | "Margin / Color" (Dark mode, incl. state colors) | `Color.Margin.*` | Dark first. Highlighter #F2E94E is the single accent; #FF6B4A only for overdue; everything else grayscale. |
-| "Margin / Size" | `Size.*` (spacing, radius, panel and chin widths) | 28 px buttons, 8 px radius, 68 px nav row, 54 / 82 px chin. |
+| "Margin / Size" | `Size.*` (spacing, radius, panel and chin widths) | 28 px buttons, 8 px radius, 68 px nav row, 81 / 123 pt chin. |
 | "Margin / Type" (mode Funnel) | `Font.Margin.*` | Funnel Display SemiBold, Funnel Sans Regular and Medium, Sometype Mono Regular and Medium. All SIL OFL; bundle the files and their licenses. |
 | Todo (with `Dot`), Notch, Panel, Buttons, Icons | `TodoRow`, `NotchView`, `PanelView`, `MarginButtonStyle`, `Icon` | Match variant and property names so Code Connect can map them later. |
 | Logo / Glyph, Tile, App Icon, Menu Bar Template | Asset catalog | Use the export presets already in Figma. Large optical size ≥ 32 px, Small ≤ 24 px. |
