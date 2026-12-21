@@ -1,0 +1,130 @@
+import AppKit
+import MarginDesign
+import MarginKit
+import MarginStore
+import Observation
+import OSLog
+import SwiftUI
+
+/// Home's live data, and what its rows and capture field do.
+@MainActor
+@Observable
+final class HomeModel {
+    /// Nil until the first load.
+    private(set) var contents: HomeContents?
+    /// The dots' tasks, ranked when `contents` last changed or a task fell due.
+    private(set) var upNext: [RankedTask] = []
+    /// What's in the capture field. Kept when the panel closes.
+    var draft = ""
+
+    @ObservationIgnored private let database: MarginDatabase
+    @ObservationIgnored private let commands: CommandLog
+    @ObservationIgnored private let toasts: ToastModel
+    @ObservationIgnored private var follower: Task<Void, Never>?
+    @ObservationIgnored private var refresh: Task<Void, Never>?
+
+    init(database: MarginDatabase, commands: CommandLog, toasts: ToastModel) {
+        self.database = database
+        self.commands = commands
+        self.toasts = toasts
+        let changes: [(NotificationCenter, Notification.Name)] = [
+            (.default, .NSSystemTimeZoneDidChange),
+            (.default, .NSSystemClockDidChange),
+            (NSWorkspace.shared.notificationCenter, NSWorkspace.didWakeNotification),
+        ]
+        for (center, name) in changes {
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.follow() }
+            }
+        }
+        follow()
+    }
+
+    /// Listens for changes, starting over so "today" is worked out again.
+    private func follow() {
+        follower?.cancel()
+        follower = Task { [weak self, database] in
+            do {
+                for try await contents in database.home() {
+                    self?.update(contents)
+                }
+            } catch {
+                Self.log.error("Home stopped updating: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    private func update(_ contents: HomeContents) {
+        let now = Date()
+        // Nothing to animate from on the first load.
+        withAnimation(self.contents == nil ? nil : Motion.move) {
+            self.contents = contents
+            upNext = UpNext.ranked(contents.upNext, now: now, calendar: .autoupdatingCurrent)
+        }
+        let next = UpNext.nextChange(in: contents.upNext, now: now, calendar: .autoupdatingCurrent)
+        refresh?.cancel()
+        refresh = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(0, next.timeIntervalSinceNow) + 0.1))
+            guard !Task.isCancelled else { return }
+            self?.follow()
+        }
+    }
+
+    // MARK: - Actions
+
+    /// ↵ in the capture field: adds a to-do to Today, or to the `#list` it names.
+    func addDraft() {
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        let lists = contents?.lists.map(\.list) ?? []
+        let capture = CaptureParser.parse(
+            text,
+            now: Date(),
+            calendar: .autoupdatingCurrent,
+            locale: .autoupdatingCurrent,
+            lists: lists.map(\.title)
+        )
+        let list = capture.listToken
+            .flatMap { ListMatcher.bestMatch(for: $0, in: lists.map(\.title)) }
+            .map { lists[$0] }
+        let item = NewItem(text: capture.title, due: capture.due, priority: capture.priority)
+        draft = ""
+        Task {
+            do {
+                let entry = try await commands.perform(.add(item, to: Placement(list: list?.id ?? TaskList.todayID)))
+                toasts.show(Self.confirmation(list: list?.title ?? "Today", due: capture.due), undoes: entry?.id)
+            } catch {
+                // Give the text back rather than lose it.
+                if draft.isEmpty {
+                    draft = text
+                }
+                report(error)
+            }
+        }
+    }
+
+    func complete(_ item: Item) {
+        Task {
+            do {
+                try await commands.perform(.setState(item: item.id, .done))
+            } catch {
+                report(error)
+            }
+        }
+    }
+
+    private static func confirmation(list: String, due: DueDate?) -> String {
+        let label = due.map {
+            DateLabels.due($0, now: Date(), calendar: .autoupdatingCurrent, locale: .autoupdatingCurrent)
+        }
+        return ["Added to \(list)", label].compactMap(\.self).joined(separator: " · ")
+    }
+
+    private func report(_ error: any Error) {
+        Self.log.error("Couldn't save: \(error.localizedDescription)")
+        NSSound.beep()
+        toasts.show("Couldn't save that. Try again.", isError: true)
+    }
+
+    private static let log = Logger(subsystem: "studio.ggrainger.margin", category: "home")
+}

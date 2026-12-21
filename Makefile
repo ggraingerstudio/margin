@@ -1,3 +1,4 @@
+SHELL          := /bin/bash
 PROJECT        := Margin.xcodeproj
 SCHEME         := Margin
 CONFIGURATION  ?= Debug
@@ -18,7 +19,7 @@ project: ## Regenerate Margin.xcodeproj from project.yml
 	xcodegen generate --quiet
 
 build: project ## Build the app
-	xcodebuild -project $(PROJECT) -scheme $(SCHEME) -configuration $(CONFIGURATION) \
+	set -o pipefail; xcodebuild -project $(PROJECT) -scheme $(SCHEME) -configuration $(CONFIGURATION) \
 		-derivedDataPath $(DERIVED_DATA) -destination 'platform=macOS' build | $(XCPRETTY)
 
 test: ## Run every package's tests with SwiftPM
@@ -32,7 +33,7 @@ test-linux: ## Run MarginKit's tests in a Linux container (needs Docker)
 		bash -c 'swift test --scratch-path /tmp/build'
 
 test-xcode: project ## Run every test target through the Margin scheme (what CI runs)
-	xcodebuild test -project $(PROJECT) -scheme $(SCHEME) -destination 'platform=macOS' \
+	set -o pipefail; xcodebuild test -project $(PROJECT) -scheme $(SCHEME) -destination 'platform=macOS' \
 		-derivedDataPath $(DERIVED_DATA) -resultBundlePath build/TestResults.xcresult | $(XCPRETTY)
 
 lint: ## Check formatting and lint (SwiftFormat + SwiftLint), as CI does

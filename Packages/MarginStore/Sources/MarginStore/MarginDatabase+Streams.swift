@@ -77,12 +77,16 @@ extension MarginDatabase {
     }
 
     static func fetchNotesIndex(_ db: Database) throws -> NotesIndex {
-        let notes = try NoteSummary.fetchAll(db, sql: """
+        try NotesIndex(pinned: fetchNotes(db, pinned: true), recent: fetchNotes(db, pinned: false))
+    }
+
+    /// Pinned notes in the user's order, or the others with the newest change first.
+    static func fetchNotes(_ db: Database, pinned: Bool, limit: Int = -1) throws -> [NoteSummary] {
+        try NoteSummary.fetchAll(db, sql: """
         SELECT id, title, substr(body, 1, 200) AS preview, pinned, updatedAt FROM note
-        WHERE deletedAt IS NULL
-        ORDER BY pinned DESC, CASE WHEN pinned THEN sortKey END, updatedAt DESC, id
-        """)
-        return NotesIndex(pinned: notes.filter(\.isPinned), recent: notes.filter { !$0.isPinned })
+        WHERE deletedAt IS NULL AND pinned = ?
+        ORDER BY \(pinned ? "sortKey" : "updatedAt DESC"), id LIMIT ?
+        """, arguments: [pinned, limit])
     }
 
     private static func fetchItems(_ db: Database, inList id: UUID) throws -> [Item] {

@@ -70,4 +70,39 @@ struct StreamTests {
         #expect(index.recent.map(\.title) == ["new", "old"])
         #expect(index.recent.first?.preview.count == 200)
     }
+
+    @Test func homeCountsTodayAndProgress() async throws {
+        let database = try MarginDatabase.inMemory()
+        let work = makeList("Work", key: "a2")
+        let errands = makeList("Errands", key: "a1")
+        try await database.writer.write { db in
+            try work.insert(db)
+            try errands.insert(db)
+            try makeItem("open").insert(db)
+            var done = makeItem("done", in: work.id)
+            done.state = .done
+            done.completedAt = testNow
+            try done.insert(db)
+            done.id = UUID()
+            done.completedAt = testNow.addingTimeInterval(-86400)
+            try done.insert(db)
+            var skipped = makeItem("skipped", in: work.id)
+            skipped.state = .skipped
+            try skipped.insert(db)
+            try makeItem("left", in: work.id).insert(db)
+            for index in 0 ..< 5 {
+                try makeNote("note \(index)", age: Double(index)).insert(db)
+            }
+            try makeNote("pinned", pinned: true).insert(db)
+        }
+        var stream = database.home(calendar: utcCalendar, now: { testNow }).makeAsyncIterator()
+        let home = try #require(try await stream.next())
+        #expect(home.upNext.map(\.text) == ["open"])
+        #expect(home.doneToday == 1)
+        #expect(home.pinnedNotes.map(\.title) == ["pinned"])
+        #expect(home.recentNotes.map(\.title) == ["note 0", "note 1", "note 2"])
+        #expect(home.lists.map(\.list.title) == ["Today", "Errands", "Work"])
+        #expect(home.lists.map(\.done) == [0, 0, 2])
+        #expect(home.lists.map(\.total) == [1, 0, 3])
+    }
 }

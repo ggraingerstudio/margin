@@ -10,6 +10,7 @@ struct Toast: Identifiable, Equatable {
     var message: String
     /// The command its Undo button takes back. Nil hides the button.
     var undoes: CommandLog.Entry.ID?
+    var isError = false
 }
 
 /// Shows one toast at a time; a new one replaces the last.
@@ -19,8 +20,8 @@ final class ToastModel {
     private(set) var current: Toast?
     @ObservationIgnored private var timer: Task<Void, Never>?
 
-    func show(_ message: String, undoes entry: CommandLog.Entry.ID? = nil) {
-        withAnimation(ToastMotion.enter) { current = Toast(message: message, undoes: entry) }
+    func show(_ message: String, undoes entry: CommandLog.Entry.ID? = nil, isError: Bool = false) {
+        withAnimation(ToastMotion.enter) { current = Toast(message: message, undoes: entry, isError: isError) }
         AccessibilityNotification.Announcement(message).post()
         timer?.cancel()
         timer = Task { [weak self] in
@@ -44,9 +45,11 @@ struct ToastView: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: ToastMetrics.radius, style: .continuous)
         HStack(spacing: 10) {
-            Image("icon-check")
-                .foregroundStyle(Color.Margin.statusOnline)
-                .accessibilityHidden(true)
+            if !toast.isError {
+                Image("icon-check")
+                    .foregroundStyle(Color.Margin.statusOnline)
+                    .accessibilityHidden(true)
+            }
             Text(toast.message)
                 .marginText(.body)
                 .foregroundStyle(Color.Margin.textPrimary)
@@ -121,16 +124,3 @@ enum ToastMetrics {
     /// Clear window space kept under the open panel for the toast and its shadow.
     static let windowSpace: CGFloat = gap + height + 56
 }
-
-#if DEBUG
-    extension PanelController {
-        /// Adds a real task and shows its toast, until capture does this (GGS-109).
-        func demoToast() {
-            Task {
-                try await Task.sleep(for: .seconds(1))
-                let entry = try await commands.perform(.add(NewItem(text: "Call dentist"), to: Placement()))
-                model.toasts.show("Added to Today · Tomorrow 9:00", undoes: entry?.id)
-            }
-        }
-    }
-#endif
