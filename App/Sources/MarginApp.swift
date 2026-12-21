@@ -31,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         MarginFonts.register()
         ShellPreferences.register()
+        LoginItem.enableOnFirstRun()
 
         let panel = PanelController()
         panel.show()
