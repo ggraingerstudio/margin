@@ -16,7 +16,7 @@ flowchart LR
         notes["Notes"]
         last["Last page shown"]
     end
-    closed -- "hover 500 ms or shortcut" --> quick
+    closed -- "hover 500 ms or ⌥↓" --> quick
     closed -- "click notch or chin" --> last
     closed -- "⌥Space" --> home
     closed -. "trackpad gesture, later" .-> quick

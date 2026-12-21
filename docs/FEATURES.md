@@ -18,7 +18,7 @@ Last checked against spec revision 20, Figma Concept UI and Linear on 2026-12-20
 | Feature | Figma | Trailer | How it works | Technology | Issue |
 | --- | --- | --- | --- | --- | --- |
 | Closed notch and chin | Notch components; Concepts `2:583` | 04, 05 | Only the chin shows below the notch: up to 5 dots, or the Margin mark when there are no tasks. Nothing is drawn in the notch itself. | `NSPanel` at `.statusBar` level; notch rect from `NSScreen.safeAreaInsets` and `auxiliaryTopLeftArea` / `auxiliaryTopRightArea` | GGS-91, GGS-105 |
-| Quick actions | `24:1548` "01 · Quick actions" | not shown | Resting the pointer on the notch for 500 ms (or a shortcut) shows three floating buttons (Lists, logo, Notes) below the chin, using the Float button variants. Picking one opens the panel on that page. A trackpad gesture comes later. | `NSTrackingArea` hover intent; Float button styles (`.navPill(context: .float)`, `.logo(context: .float)`) | GGS-92 (triggers), GGS-160 (view), GGS-165 (gesture). ✅ **D1** |
+| Quick actions | `24:1548` "01 · Quick actions" | not shown | Resting the pointer on the notch for 500 ms (or ⌥↓) shows three floating buttons (Lists, logo, Notes) below the chin, using the Float button variants. Picking one opens the panel on that page. A trackpad gesture comes later. | `NSTrackingArea` hover intent; Float button styles (`.navPill(context: .float)`, `.logo(context: .float)`) | GGS-92 (triggers), GGS-160 (view), GGS-165 (gesture). ✅ **D1** |
 | Panel open and close | `24:1696` "02 · Home — click the logo" | 06–07, 29 | The panel grows out of the notch with one spring of about 350 ms and shrinks back into it. Esc, a click outside, or ⌥Space closes it. Unsaved text is kept as a draft. The app you were in keeps focus. | `.nonactivatingPanel`, `canBecomeKey`; `NSEvent.addGlobalMonitorForEvents` for clicks outside; SwiftUI spring | GGS-91, GGS-92, GGS-123 |
 | ⌥Space hotkey | H1.1 `52:6969` | 06 | Opens straight to Home with the capture field focused, even over full-screen apps. It can be rebound. | [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) (Carbon hotkeys; no Accessibility permission needed) | GGS-93 |
 | Click the notch | — | — | Opens the panel on the last screen (Home on first open). | Click handling on the chin view | GGS-92 |
@@ -108,18 +108,17 @@ The trailer defines motion that no issue mentions yet. The values are in [walkth
 
 ## Decisions
 
-Settled on 2026-12-20. The full record is [decision 0005](decisions/0005-quick-actions-and-shortcuts.md). The spec still needs updating to match (GGS-166).
+Settled on 2026-12-20 and written into the spec (revision 37). The full record is [decision 0005](decisions/0005-quick-actions-and-shortcuts.md).
 
 | # | Conflict | Decided |
 | --- | --- | --- |
-| D1 | What opens Quick actions | Hovering the notch for 500 ms, or a rebindable shortcut. Clicking the notch opens the panel on the last screen. ⌥Space goes straight to Home. A trackpad gesture comes later (GGS-165). |
+| D1 | What opens Quick actions | Hovering the notch for 500 ms, or ⌥↓ (rebindable). Clicking the notch opens the panel on the last screen. ⌥Space goes straight to Home. A trackpad gesture comes later (GGS-165). |
 | D2 | Capture-field key for "save as a note" | ⇧↵ |
 | D3 | Key that expands a task's details | → on a selected row, ⌘↓ while editing, plus click |
 | D4 | Shortcuts only Figma had | ⌘N (new list or note) and ⌘. (fold a section) are adopted |
 
 ## Still open
 
-- The default key for the Quick actions shortcut (GGS-92).
 - Where "see tomorrow" on the all-done screen leads (GGS-110).
 - A Figma design for the no-notch pill (GGS-86) and the More menus (GGS-161).
 - Optional: an in-app shortcut cheat sheet. It isn't in Figma or the spec.

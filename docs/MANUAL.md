@@ -9,7 +9,7 @@ Margin keeps your to-dos and notes in a panel that grows out of the MacBook notc
 | State | What you see | How you get there |
 | --- | --- | --- |
 | **Closed** | The notch and a small chin under it. The chin shows up to 5 dots, one per task in Up next, or the Margin mark when you have none. | Esc, a click outside the panel, or ⌥Space again |
-| **Quick actions** | Three floating buttons under the chin: **Lists**, the **logo** (Home) and **Notes**. | Rest the pointer on the notch for half a second, or press the Quick actions shortcut |
+| **Quick actions** | Three floating buttons under the chin: **Lists**, the **logo** (Home) and **Notes**. | Rest the pointer on the notch for half a second, or press ⌥↓ |
 | **Panel** | The full panel, with the nav row on top and a page below it. | Pick a quick action, click the notch (opens the last page), or press ⌥Space (opens Home) |
 
 Closing never loses text: anything you were typing is kept as a draft. The app you were working in keeps focus the whole time.
@@ -148,7 +148,7 @@ Press ⌘, or the right-hand nav button.
 | --- | --- | --- |
 | General | Open Margin shortcut | ⌥Space |
 | General | Launch at login | On |
-| General | Quick actions shortcut | Not set yet |
+| General | Quick actions shortcut | ⌥↓ |
 | General | Show quick actions on hover | On |
 | Notch | Show task dots | On |
 | Notch | Dot style: Focus / Urgency / Fill | Focus |
@@ -175,7 +175,7 @@ Anything an AI app adds shows a small "from Claude" label on its row.
 | Keys | Where | Action |
 | --- | --- | --- |
 | ⌥Space | Anywhere | Open Margin at Home, or close it |
-| (to be chosen) | Anywhere | Show Quick actions; ← → and ↵ pick one |
+| ⌥↓ | Anywhere, panel closed | Show Quick actions; ← → and ↵ pick one |
 | Esc | Panel | Close details, then the panel |
 | ⌘1 / ⌘2 / ⌘3 | Panel | Lists / Home / Notes |
 | ⌘F | Panel | Search |
@@ -193,6 +193,10 @@ Anything an AI app adds shows a small "from Claude" label on its row.
 | ⌘. | Section | Fold / unfold |
 | / | Empty line | Template picker (→ preview, ↵ stamp) |
 | ⌘↵ / ⌘⇧↵ | Note line | Make it a to-do in Today / pick a list |
+
+## Customizing shortcuts
+
+⌥Space and ⌥↓ can be changed in Settings. Every other shortcut becomes customizable later. ⌥↓ only works while the panel is closed; inside the panel it moves a task down.
 
 ## Menu bar
 

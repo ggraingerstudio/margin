@@ -11,7 +11,9 @@ The feature map ([FEATURES.md](../FEATURES.md)) cross-checked the Figma Concept 
 
 1. **How you get into Margin.**
    - **Hover:** rest the pointer on the notch or chin for **500 ms** and **Quick actions** appear: the Lists, logo (Home) and Notes buttons floating under the chin (Figma `24:1548`). Click one to open the panel on that page.
-   - **Shortcut:** a separate rebindable keyboard shortcut also opens Quick actions. Its default key is still to be chosen.
+   - **Shortcut:** **⌥↓** also opens Quick actions. It's rebindable, and every other shortcut becomes customizable later.
+     - It's only registered while the panel is closed, so inside the panel ⌥↓ still moves a task down.
+     - While Margin runs, other apps lose ⌥↓, which macOS text fields normally use for "end of paragraph". If that gets annoying, rebind it.
    - **⌥Space** still opens the panel straight to Home with the capture field focused.
    - **Clicking the notch** still opens the panel on the last screen, as in the spec. This is the reading of "try both" and can change once there's a build to try.
    - **Setting:** "Open on notch hover" (off by default, 150 ms) becomes **"Show quick actions on hover"**, on by default.
@@ -27,5 +29,5 @@ The feature map ([FEATURES.md](../FEATURES.md)) cross-checked the Figma Concept 
 
 ## Consequences
 
-- The spec's "Opening and closing" table, keyboard table and Settings table need updating, then re-exporting to `docs/SPEC.md` (GGS-166).
+- The spec (revision 37) and `docs/SPEC.md` include these decisions.
 - The Settings frame in Figma still says "Open on notch hover".

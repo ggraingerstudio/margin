@@ -1,5 +1,5 @@
 <!--
-  Exported from the Claude Doc "Margin — Product & Build Spec (v1)", revision 20, on 2026-12-02.
+  Exported from the Claude Doc "Margin — Product & Build Spec (v1)", revision 37, on 2026-12-20.
   Source: https://claude.ai/artifact/Ctxy6QXfPd9Mu1wiTqRPd6
   Do not edit here. Change the Doc, then re-export over this file.
 -->
@@ -124,11 +124,11 @@ Closed, Margin is exactly the notch plus a small chin under it; open, the panel 
 | --- | --- |
 | Click the notch or chin | Opens to the last screen (Home on first open) |
 | ⌥Space anywhere (rebindable) | Opens to Home with the capture field focused |
-| Hover the notch | Opens only if "Open on notch hover" is on in Settings (off by default), after a 150 ms intent delay |
+| Hover the notch for 500 ms, or press ⌥↓ (rebindable) | Shows Quick actions: the Lists pill, Logo button and Notes pill floating under the chin. Clicking one opens the panel on that page. Hover can be turned off in Settings. |
 | Esc, click outside, or ⌥Space again | Closes. Unsaved text is kept as a draft. |
 | Logo button | Goes to Home |
 
-The panel never activates Margin as the frontmost app; the app you were in keeps focus when the panel closes.
+Quick actions use the Float variants of the nav buttons (Figma 24:1548); a trackpad gesture for them is a later exploration. The panel never activates Margin as the frontmost app; the app you were in keeps focus when the panel closes.
 
 **Displays without a notch**
 
@@ -142,7 +142,7 @@ Home is the dashboard: today's date and progress, the capture field, Up next (th
 
 - ⌥Space from anywhere opens Home with the field focused. The field hint: "Add a todo or note…".
 - As you type, tokens become chips: dates ("tomorrow 9am", "fri", "in 2 weeks", "dec 4"), `#list` (matches an existing list, fuzzy), `!high` / `!1`–`!3` priority. Chips can be removed with Backspace and the text goes back to plain words.
-- ↵ adds a to-do (to Today, or to the `#list`). ⌘↵ saves the text as a new note instead.
+- ↵ adds a to-do (to Today, or to the `#list`). ⇧↵ saves the text as a new note instead.
 - A toast confirms ("Added to Personal · Tomorrow 9:00 · Undo") for 4 s. The field clears and stays focused for the next thought.
 - Parsing runs in `MarginKit` and is locale-aware for dates. Ambiguous text stays text: no field is ever required.
 
@@ -165,11 +165,11 @@ A list is a title and lines; Tab makes a hierarchy and ` ## ` makes a section. F
 
 | Flow | Behavior | Figma |
 | --- | --- | --- |
-| L1 · Create | "New list" → title focused → ↵ → first line. No fields. Toast on create. | [L1.1–L1.4](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=49-1655) |
-| L2 · Nest & structure | Tab / Shift-Tab indent and outdent (max depth 4). A line starting ` ## ` becomes a section with a done count ("Build 3/3"). Click a section's chevron to fold; folding is remembered. | [L2.1–L2.4](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=49-2490) |
+| L1 · Create | "New list" (or ⌘N) → title focused → ↵ → first line. No fields. Toast on create. | [L1.1–L1.4](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=49-1655) |
+| L2 · Nest & structure | Tab / Shift-Tab indent and outdent (max depth 4). A line starting ` ## ` becomes a section with a done count ("Build 3/3"). Click a section's chevron (or press ⌘.) to fold; folding is remembered. | [L2.1–L2.4](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=49-2490) |
 | L3 · Complete, skip, reorder | Hover shows row actions. Check: the row strikes through and its dot turns green and pulses; after about 600 ms it slides into "Done today". ⌘⌫ skips (strikethrough, "skipped" label) with Undo. Drag to reorder; list order is dot order. Checking a parent does not auto-check children. | [L3.1–L3.5](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=49-3337) |
 | L4 · Templates | Type `/` on an empty line for an inline picker; → previews; ↵ stamps it, resolving relative dates ("+2d", "Fri before due"). More → "Save as template" asks for a `/command`. | [L4.1–L4.4](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=50-3857) |
-| L5 · Task details | Click or ⌘↓ expands a row inline (never a modal): notes, due date in natural language, priority, links. Pasting a ticket URL makes a chip with the ID (MRG-51). | [L5.1–L5.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=50-4773) |
+| L5 · Task details | Click, → on a selected row, or ⌘↓ while editing expands a row inline (never a modal): notes, due date in natural language, priority, links. Pasting a ticket URL makes a chip with the ID (MRG-51). | [L5.1–L5.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=50-4773) |
 | L6 · Share (post-1.0) | Share sheet, shared header with avatars and sync state, live toasts. Shared tasks don't affect your dots unless assigned to you. | [L6.1–L6.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=50-5506) |
 
 **Row rules**
@@ -190,7 +190,7 @@ A note is a title and Markdown text; any line can become a to-do without leaving
 
 | Flow | Behavior | Figma |
 | --- | --- | --- |
-| N1 · Create | "New note" → title focused. A one-time hint shows ⌘↵ / #tag / [[ and never comes back once dismissed. Autosaves on every keystroke (debounced 300 ms). | [N1.1–N1.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=51-5529) |
+| N1 · Create | "New note" (or ⌘N on the Notes page) → title focused. A one-time hint shows ⌘↵ / #tag / [[ and never comes back once dismissed. Autosaves on every keystroke (debounced 300 ms). | [N1.1–N1.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=51-5529) |
 | N2 · Line → to-do | ⌘↵ on a line promotes it to Today: a dot enters the chin (motion E) and the line gets a linked checkbox. ⌘⇧↵ opens a list picker first. Checking either copy checks both. | [N2.1–N2.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=51-6117) |
 | N3 · Search & tags | Search (nav, or ⌘F in the panel) covers notes and to-dos together with highlighted matches, grouped by type. Starting the query with `#` switches to tag chips. | [N3.1–N3.2](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=51-6592) |
 | N4 · Pin & organize | More menu: Pin, Add tag, Move into a list, Make every line a to-do, Copy link (`margin://note/<id>`), Delete (with Undo). Pinned notes also show on Home. | [N4.1–N4.2](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=51-7005) |
@@ -244,8 +244,9 @@ Settings is one scrolling panel screen behind the right-hand nav button, grouped
 | Group | Setting | Default |
 | --- | --- | --- |
 | General | Open Margin shortcut | ⌥Space |
+| General | Quick actions shortcut | ⌥↓ |
 | General | Launch at login | On |
-| General | Open on notch hover | Off |
+| General | Show quick actions on hover | On |
 | Notch | Show task dots | On |
 | Notch | Dot style: Focus / Urgency / Fill | Focus (only Focus is required for 1.0) |
 | Notch | Animate changes | On (also off when Reduce Motion is on) |
@@ -269,18 +270,25 @@ Everything can be done from the keyboard; the mouse is optional.
 | Keys | Where | Action |
 | --- | --- | --- |
 | ⌥Space | Anywhere | Open or close Margin at Home |
+| ⌥↓ | Anywhere, panel closed | Show Quick actions; ← → and ↵ pick one |
 | ⌘1 / ⌘2 / ⌘3 | Panel | Lists / Home / Notes |
 | ⌘F | Panel | Search |
 | ⌘, | Panel | Settings |
+| ⌘N | Lists / Notes | New list / new note |
 | ↑ ↓ | Lists, Home | Move between rows |
 | Space or ⌘↵ | Selected task | Check off |
+| → / ⌘↓ | Selected task / while editing | Open details inline |
 | ⌘⌫ | Task | Skip, with Undo |
 | Tab / ⇧Tab | Task line | Nest / un-nest |
 | ⌥↑ / ⌥↓ | Task | Move up or down |
+| ⌘. | Section | Fold / unfold |
 | / | Empty line | Template picker |
 | ⌘↵ / ⌘⇧↵ | Note line | Promote to Today / choose a list |
+| ⇧↵ | Capture field | Save as a note (↵ adds a to-do) |
 | ⌘Z / ⇧⌘Z | Panel | Undo / redo |
 | Esc | Panel | Collapse a detail, then close |
+
+Both global shortcuts, ⌥Space and ⌥↓, can be rebound in Settings, and every other shortcut becomes customizable later. ⌥↓ is only registered while the panel is closed, so inside the panel it still moves a task down. While Margin runs, other apps lose ⌥↓ (normally “end of paragraph” in text fields). The reasoning is in docs/decisions/0005.
 
 **Interaction states (Components page):** Button / Icon, Primary, Nav Pill (Panel / Float / Selected) and Logo each have Default, Hover and Pressed. Hover eases in over 120 ms (ease-out), press over 60 ms, and both revert on release or mouse-out. Colors come from `state/hover`, `state/pressed`, `state/selected-hover`, `state/selected-pressed`, `accent/hover`, `accent/pressed`.
 
@@ -370,18 +378,18 @@ Five decisions are open; the spec assumes the recommendation in each row until y
 
 ## Milestones in Linear
 
-The work is 48 issues across nine milestones in the [Margin project](https://linear.app/swearwords/project/margin-00bd55425c90); each issue links its Figma frames, lists done-when checks and has collapsible agent notes. Start with GGS-98 → GGS-90 → GGS-100.
+The work is 55 issues across nine milestones in the [Margin project](https://linear.app/swearwords/project/margin-00bd55425c90); each issue links its Figma frames, lists done-when checks and has collapsible agent notes. Start with GGS-98 → GGS-90 → GGS-100.
 
 | Milestone | Delivers | Issues |
 | --- | --- | --- |
-| M0 · Repo & agent setup | License, README, AGENTS.md, spec in repo, XcodeGen scaffold, CI, tokens, walkthrough frames | GGS-98, 90, 100, 101, 102, 103 |
+| M0 · Repo & agent setup | License, README, AGENTS.md, spec in repo, XcodeGen scaffold, CI, tokens, walkthrough frames | GGS-98, 90, 100, 101, 102, 103, 166 |
 | M1 · Design & brand | Concept UI, logo, design system (mostly done in Figma) | GGS-85, 86, 88, 89 |
-| M2 · Notch shell | Panel on the notch, open/close, ⌥Space, no-notch pill, launch at login, nav, chin | GGS-91, 92, 93, 94, 95, 104, 105 |
+| M2 · Notch shell | Panel on the notch, open/close, ⌥Space, no-notch pill, launch at login, nav, chin | GGS-91, 92, 93, 94, 95, 104, 105, 160 |
 | M3 · Data, Home & capture | GRDB store, parser, undo, Home, H1, H2 | GGS-96, 106, 107, 108, 109, 110 |
-| M4 · Lists & Notes | L1, L2, L3, L5, N1–N4 | GGS-111, 112, 113, 114, 115, 116, 117, 118 |
-| M5 · Notch dots & motion | Ranking engine, chin and row dots, motion A–M, overdue scheduler, panel spring | GGS-119, 120, 121, 122, 123 |
-| M6 · Templates, Settings & MCP | L4, H3.1, MCP server, H3.2 | GGS-124, 125, 126, 127 |
+| M4 · Lists & Notes | L1, L2, L3, L5, N1–N4 | GGS-111, 112, 113, 114, 115, 116, 117, 118, 161, 164 |
+| M5 · Notch dots & motion | Ranking engine, chin and row dots, motion A–M, overdue scheduler, panel spring | GGS-119, 120, 121, 122, 123, 162 |
+| M6 · Templates, Settings & MCP | L4, H3.1, MCP server, H3.2 | GGS-124, 125, 126, 127, 163 |
 | M7 · 1.0 release | Release pipeline, Sparkle, accessibility and performance, public name | GGS-99, 128, 129, 130 |
-| Later · post-1.0 | Sharing (L6), ticket lookups, iCloud sync, Windows and Linux | GGS-131, 132, 133, 134 |
+| Later · post-1.0 | Sharing (L6), ticket lookups, iCloud sync, Windows and Linux | GGS-131, 132, 133, 134, 165 |
 
 Cloud-friendly issues (pure `MarginKit`, run on Linux): GGS-106 parser, GGS-119 ranking engine, and the stamping half of GGS-124.
