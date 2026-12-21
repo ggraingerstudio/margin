@@ -1,5 +1,6 @@
 import Foundation
 import KeyboardShortcuts
+import MarginKit
 
 /// Margin's two global shortcuts. Both can be rebound (the recorder lands with Settings,
 /// GGS-125); every other shortcut becomes customizable later. See docs/decisions/0005.
@@ -14,6 +15,7 @@ extension KeyboardShortcuts.Name {
 /// Settings the shell reads. The Settings screen (GGS-125) writes them.
 enum ShellPreferences {
     static let showQuickActionsOnHoverKey = "showQuickActionsOnHover"
+    static let displayChoiceKey = "showOnDisplay"
 
     /// Registers defaults. Call once at launch.
     static func register(in defaults: UserDefaults = .standard) {
@@ -23,5 +25,10 @@ enum ShellPreferences {
     /// "Show quick actions on hover", on by default.
     static var showQuickActionsOnHover: Bool {
         UserDefaults.standard.bool(forKey: showQuickActionsOnHoverKey)
+    }
+
+    /// "Show on", the main display by default.
+    static var displayChoice: DisplayChoice {
+        UserDefaults.standard.string(forKey: displayChoiceKey).flatMap(DisplayChoice.init) ?? .main
     }
 }

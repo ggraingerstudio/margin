@@ -14,7 +14,8 @@ final class PanelController {
     var eventMonitors: [Any] = []
     var hoverTask: Task<Void, Never>?
     var dismissTask: Task<Void, Never>?
-    private var screenObserver: NSObjectProtocol?
+    /// Watches the pointer when "Show on" is "display with the pointer".
+    var pointerMonitor: Any?
     private var isOpening = false
 
     var isOpen: Bool {
@@ -22,7 +23,7 @@ final class PanelController {
     }
 
     init() {
-        let geometry = Self.currentGeometry()
+        let geometry = Self.currentGeometry() ?? Self.noDisplayGeometry
         model = NotchModel(geometry: geometry)
         panel = NotchPanel(contentRect: geometry.closedFrame)
 
@@ -37,13 +38,7 @@ final class PanelController {
         )
         hosting.onHoverChange = { [weak self] inside in self?.pointerMoved(inside: inside) }
 
-        screenObserver = NotificationCenter.default.addObserver(
-            forName: NSApplication.didChangeScreenParametersNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.screensChanged() }
-        }
+        observeDisplays()
         registerHotkeys()
     }
 
@@ -210,43 +205,6 @@ final class PanelController {
         else { return false }
         model.router.go(to: PanelRoute(section))
         return true
-    }
-
-    private func screensChanged() {
-        model.geometry = Self.currentGeometry()
-        let frame = if model.isOpen {
-            model.geometry.openFrame(height: model.openHeight)
-        } else if model.showsQuickActions {
-            model.geometry.quickActionsFrame(
-                rowSize: QuickActionsMetrics.rowSize,
-                gap: QuickActionsMetrics.gap,
-                margin: QuickActionsMetrics.margin
-            )
-        } else {
-            model.geometry.closedFrame
-        }
-        panel.setFrame(frame, display: true)
-    }
-
-    /// Geometry for the display that has the menu bar. "Show on: display with the pointer"
-    /// comes with Settings (GGS-125).
-    private static func currentGeometry() -> NotchGeometry {
-        guard let screen = NSScreen.screens.first else {
-            return NotchGeometry(
-                screenFrame: .zero,
-                safeAreaTop: 0,
-                auxiliaryTopLeftWidth: nil,
-                auxiliaryTopRightWidth: nil,
-                metrics: NotchMetrics.geometryMetrics
-            )
-        }
-        return NotchGeometry(
-            screenFrame: screen.frame,
-            safeAreaTop: screen.safeAreaInsets.top,
-            auxiliaryTopLeftWidth: screen.auxiliaryTopLeftArea?.width,
-            auxiliaryTopRightWidth: screen.auxiliaryTopRightArea?.width,
-            metrics: NotchMetrics.geometryMetrics
-        )
     }
 }
 
