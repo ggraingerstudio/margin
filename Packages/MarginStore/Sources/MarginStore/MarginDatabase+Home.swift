@@ -18,7 +18,7 @@ public struct HomeContents: Hashable, Sendable {
     /// Open tasks in Up next order, all of them.
     public var upNext: [Item]
     /// Tasks checked off today, in any list.
-    public var doneToday: Int
+    public var doneToday: Set<UUID>
     public var pinnedNotes: [NoteSummary]
     /// The three changed last, not counting pinned ones.
     public var recentNotes: [NoteSummary]
@@ -38,14 +38,14 @@ public extension MarginDatabase {
 
 extension MarginDatabase {
     static func fetchHome(_ db: Database, now: Date, calendar: Calendar) throws -> HomeContents {
-        let doneToday = try Int.fetchOne(db, sql: """
-        SELECT count(*) FROM item JOIN list ON list.id = item.listId
+        let doneToday = try UUID.fetchSet(db, sql: """
+        SELECT item.id FROM item JOIN list ON list.id = item.listId
         WHERE item.deletedAt IS NULL AND list.deletedAt IS NULL
             AND item.state = 'done' AND item.completedAt >= ? AND item.completedAt < ?
         """, arguments: [calendar.startOfDay(for: now), UpNext.startOfTomorrow(now: now, calendar: calendar)])
         return try HomeContents(
             upNext: fetchUpNext(db, now: now, calendar: calendar),
-            doneToday: doneToday ?? 0,
+            doneToday: doneToday,
             pinnedNotes: fetchNotes(db, pinned: true),
             recentNotes: fetchNotes(db, pinned: false, limit: 3),
             lists: fetchListProgress(db)
