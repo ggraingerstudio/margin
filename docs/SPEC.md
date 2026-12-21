@@ -1,5 +1,5 @@
 <!--
-  Exported from the Claude Doc "Margin — Product & Build Spec (v1)", revision 37, on 2026-12-20.
+  Exported from the Claude Doc "Margin — Product & Build Spec (v1)", revision 38, on 2026-12-20.
   Source: https://claude.ai/artifact/Ctxy6QXfPd9Mu1wiTqRPd6
   Do not edit here. Change the Doc, then re-export over this file.
 -->
@@ -114,7 +114,7 @@ Closed, Margin is exactly the notch plus a small chin under it; open, the panel 
 
 **Open state**
 
-- The panel grows down and out from the notch (about 520 pt wide in the frames; take exact sizes from the "Margin / Size" variables).
+- The panel grows down and out from the notch (at least 780 pt wide, 1.5× the 520 pt frames, and wider when content needs it; take exact sizes from the "Margin / Size" variables).
 - The dots stay in the chin under the notch, scaled to 1.4×.
 - Global nav row, 68 px tall in both states: Search (left) · Lists pill · Logo button (Home) · Notes pill · Settings (right). Buttons are 28 px tall with an 8 px radius.
 
