@@ -1,0 +1,46 @@
+PROJECT        := Margin.xcodeproj
+SCHEME         := Margin
+CONFIGURATION  ?= Debug
+DERIVED_DATA   := build/DerivedData
+APP            := $(DERIVED_DATA)/Build/Products/$(CONFIGURATION)/Margin.app
+PACKAGES       := MarginKit MarginStore MarginDesign MarginMCP
+
+.PHONY: help bootstrap project build test test-kit test-linux run tokens clean
+
+help: ## List the make targets
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
+
+bootstrap: ## Install XcodeGen if needed and generate Margin.xcodeproj
+	@command -v xcodegen >/dev/null || brew install xcodegen
+	@$(MAKE) project
+
+project: ## Regenerate Margin.xcodeproj from project.yml
+	xcodegen generate --quiet
+
+build: project ## Build the app
+	xcodebuild -project $(PROJECT) -scheme $(SCHEME) -configuration $(CONFIGURATION) \
+		-derivedDataPath $(DERIVED_DATA) -destination 'platform=macOS' build | $(XCPRETTY)
+
+test: ## Run every package's tests with SwiftPM
+	@set -e; for p in $(PACKAGES); do echo "==> $$p"; swift test --package-path Packages/$$p; done
+
+test-kit: ## Run only MarginKit's tests (fast; also runs on Linux)
+	swift test --package-path Packages/MarginKit
+
+test-linux: ## Run MarginKit's tests in a Linux container (needs Docker)
+	docker run --rm -v "$(CURDIR)/Packages/MarginKit:/src" -w /src swift:6.1 \
+		bash -c 'swift test --scratch-path /tmp/build'
+
+run: build ## Build and launch Margin
+	@pkill -x Margin 2>/dev/null || true
+	open "$(APP)"
+
+tokens: ## Regenerate MarginDesign tokens from Figma (GGS-102)
+	@echo "Not implemented yet: see GGS-102 (scripts/sync-tokens)." && exit 1
+
+clean: ## Remove build products and the generated project
+	rm -rf build $(PROJECT)
+	@for p in $(PACKAGES); do rm -rf Packages/$$p/.build; done
+
+# Pipe xcodebuild through xcbeautify when it is installed.
+XCPRETTY := $(shell command -v xcbeautify >/dev/null 2>&1 && echo xcbeautify || echo cat)

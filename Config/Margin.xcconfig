@@ -1,0 +1,10 @@
+// Shared build settings for the Margin app.
+//
+// Without a Local.xcconfig the app is ad-hoc signed, which is enough to build and run
+// on your own Mac. To sign with your Developer ID team, copy Local.xcconfig.example to
+// Local.xcconfig (gitignored) and set DEVELOPMENT_TEAM.
+
+CODE_SIGN_IDENTITY = -
+DEVELOPMENT_TEAM =
+
+#include? "Local.xcconfig"
