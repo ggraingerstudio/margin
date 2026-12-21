@@ -57,6 +57,7 @@ extension PanelController {
     func showQuickActions(fromKeyboard: Bool) {
         guard !model.isOpen, !model.showsQuickActions else { return }
         cancelHoverTimers()
+        model.quickActionsBecomeNavRow = false
         panel.setFrame(
             model.geometry.quickActionsFrame(
                 rowSize: QuickActionsMetrics.rowSize,

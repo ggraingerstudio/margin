@@ -56,6 +56,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
     }
 
+    /// Lets the chin slide back into the notch before Margin quits.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let wait = panelController?.retractForQuit(), wait > 0 else { return .terminateNow }
+        let timer = Timer(timeInterval: wait, repeats: false) { _ in
+            MainActor.assumeIsolated { NSApp.reply(toApplicationShouldTerminate: true) }
+        }
+        // AppKit spins the run loop in the modal mode while it waits for the reply.
+        RunLoop.main.add(timer, forMode: .common)
+        RunLoop.main.add(timer, forMode: .modalPanel)
+        return .terminateLater
+    }
+
     /// Opens `margin://` links, such as the one "Copy link" puts on the clipboard for a note.
     func application(_ application: NSApplication, open urls: [URL]) {
         guard let route = urls.lazy.compactMap(PanelRoute.init(link:)).first else { return }

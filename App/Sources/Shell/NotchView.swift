@@ -8,7 +8,14 @@ import SwiftUI
 @Observable
 final class NotchModel {
     var geometry: NotchGeometry
+    /// The chin is out of the notch. False before launch finishes and while quitting.
+    var showsChin = false
+    /// The chin's mark is in place. It pops in just after the chin.
+    var showsChinMark = false
     var isOpen = false
+    /// Set when the panel opens, so Quick actions turn into the nav row where they are
+    /// instead of retracting into the chin. Cleared the next time they show.
+    var quickActionsBecomeNavRow = false
     /// Quick actions float under the chin (closed panel only).
     var showsQuickActions = false
     /// Keyboard focus in Quick actions when they came from ⌥↓; nil when hover showed them.
@@ -38,10 +45,12 @@ final class NotchModel {
 /// itself switches between the closed and open frames.
 struct NotchView: View {
     let model: NotchModel
+    /// Clicking the notch or chin: opens the closed panel, closes the open one.
     let onTapNotch: () -> Void
     let onPick: (PanelSection) -> Void
     /// Links the chin's mark and the logo button's, so the mark travels between them.
     @Namespace private var glyphSpace
+    @State private var isChinHovered = false
 
     private var notch: CGRect {
         model.geometry.notch
@@ -53,39 +62,50 @@ struct NotchView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            PanelShape(bottomRadius: model.isOpen ? metrics.panelRadius : metrics.notchRadius)
-                .fill(Color.Margin.bgNotch)
-                .frame(
-                    width: model.isOpen ? model.geometry.openFrame(height: model.openHeight).width : notch.width,
-                    height: model.isOpen ? model.openHeight : notch.height
-                )
+            panelBody
 
             ChinShape(shoulder: NotchMetrics.chinShoulder)
                 .fill(Color.Margin.bgNotch)
                 .frame(width: model.chinWidth, height: metrics.chinHeight)
+                .scaleEffect(x: model.showsChin ? 1 : 0.7, y: model.showsChin ? 1 : 0, anchor: .top)
                 .offset(y: notch.height)
 
             // With no tasks the chin shows the Margin mark; the dots replace it (GGS-106).
-            // While Quick actions are out, the mark lives on the logo button instead.
-            if model.upNextCount == 0, !model.showsQuickActions {
+            // While Quick actions or the panel are out, the mark lives on the logo button instead.
+            if model.upNextCount == 0, !model.showsQuickActions, !model.isOpen {
                 MarginGlyph()
                     .fill(Color.Margin.textPrimary)
                     .matchedGeometryEffect(id: GlyphID.mark, in: glyphSpace)
                     .frame(width: Size.dot, height: Size.dot)
-                    .scaleEffect(model.isOpen ? Size.dotScaleOpen : 1, anchor: .top)
+                    .scaleEffect(model.showsChinMark ? 1 : 0)
+                    .opacity(model.showsChinMark ? 1 : 0)
                     .offset(y: notch.height + (metrics.chinHeight - Size.dot) / 2)
                     .allowsHitTesting(false)
             }
 
-            // The click target for the closed notch and chin, above the shapes.
+            if showsCloseArrow {
+                Image(systemName: "chevron.compact.up")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(isChinHovered ? Color.Margin.textPrimary : Color.Margin.textMuted)
+                    .frame(height: metrics.chinHeight)
+                    .offset(y: notch.height)
+                    .transition(.opacity)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+
+            // The click target for the notch and chin, above the shapes.
             Color.clear
                 .frame(width: max(notch.width, model.chinWidth), height: notch.height + metrics.chinHeight)
                 .contentShape(Rectangle())
-                .onTapGesture {
-                    if !model.isOpen {
-                        onTapNotch()
-                    }
+                .onTapGesture(perform: onTapNotch)
+                .onHover { hovering in
+                    withAnimation(Motion.hover) { isChinHovered = hovering }
                 }
+                .accessibilityElement()
+                .accessibilityLabel(model.isOpen ? "Close Margin" : "Open Margin")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction(.default, onTapNotch)
 
             if model.showsQuickActions, !model.isOpen {
                 QuickActionsRow(
@@ -96,29 +116,48 @@ struct NotchView: View {
                     onButtonHover: { model.quickActionsEngaged = true }
                 )
                 .offset(y: notch.height + metrics.chinHeight + QuickActionsMetrics.gap)
-                // Grow out of the chin and shrink back up into it.
-                .transition(
-                    .scale(scale: 0.3, anchor: .top)
-                        .combined(with: .offset(y: -QuickActionsMetrics.gap - QuickActionsMetrics.rowSize.height / 2))
-                        .combined(with: .opacity)
-                )
+                .transition(QuickActionsTransition(model: model))
+                // Stays above the panel while it fades into the nav row.
+                .zIndex(1)
             }
 
-            if model.isOpen {
-                VStack(spacing: 0) {
-                    NavRow(selected: model.router.current.section) { model.router.go(to: PanelRoute($0)) }
-                    PanelPlaceholder(router: model.router) { model.router.back() }
+            // Masked outside the `if`, so content never shows past the panel's edge while it
+            // grows or shrinks.
+            ZStack(alignment: .top) {
+                if model.isOpen {
+                    VStack(spacing: 0) {
+                        NavRow(selected: model.router.current.section, glyphSpace: glyphSpace) {
+                            model.router.go(to: PanelRoute($0))
+                        }
+                        PanelPlaceholder(router: model.router) { model.router.back() }
+                    }
+                    .frame(width: model.geometry.openFrame(height: model.openHeight).width)
+                    .padding(.top, notch.height + metrics.chinHeight)
+                    .frame(height: model.openHeight, alignment: .top)
+                    .transition(.opacity)
                 }
-                .frame(width: model.geometry.openFrame(height: model.openHeight).width)
-                .padding(.top, notch.height + metrics.chinHeight)
-                .frame(height: model.openHeight, alignment: .top)
-                .transition(.opacity)
             }
+            .mask(alignment: .top) { panelBody }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Margin")
-        .accessibilityAddTraits(model.isOpen ? [] : .isButton)
+    }
+
+    /// The black shape: the hardware notch when closed, the whole panel when open.
+    private var panelBody: some View {
+        PanelShape(bottomRadius: model.isOpen ? metrics.panelRadius : metrics.notchRadius)
+            .fill(Color.Margin.bgNotch)
+            .frame(
+                width: model.isOpen ? model.geometry.openFrame(height: model.openHeight).width : notch.width,
+                height: model.isOpen ? model.openHeight : notch.height
+            )
+    }
+
+    /// The open panel's chin closes it. With no tasks the arrow always shows; with tasks the
+    /// dots stay, and the arrow takes their place on hover (GGS-106 hides the dots to match).
+    private var showsCloseArrow: Bool {
+        model.isOpen && (model.upNextCount == 0 || isChinHovered)
     }
 }
 

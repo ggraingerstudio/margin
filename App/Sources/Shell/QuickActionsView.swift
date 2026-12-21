@@ -67,6 +67,26 @@ struct QuickActionsRow: View {
     }
 }
 
+/// Quick actions grow out of the chin and shrink back into it. When the panel opens they
+/// fade into the nav row's buttons instead, which sit slightly lower.
+///
+/// Reads the model as it runs, because SwiftUI keeps the transition a view was inserted with.
+struct QuickActionsTransition: Transition {
+    let model: NotchModel
+
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        let isHidden = !phase.isIdentity
+        let becomesNavRow = model.quickActionsBecomeNavRow
+        let hiddenOffset = becomesNavRow
+            ? (Size.navRowHeight - QuickActionsMetrics.rowSize.height) / 2 - QuickActionsMetrics.gap
+            : -QuickActionsMetrics.gap - QuickActionsMetrics.rowSize.height / 2
+        content
+            .scaleEffect(isHidden && !becomesNavRow ? 0.3 : 1, anchor: .top)
+            .offset(y: isHidden ? hiddenOffset : 0)
+            .opacity(isHidden ? 0 : 1)
+    }
+}
+
 enum QuickActionsMetrics {
     /// Figma 29:2623 "Panel / Top Nav": 84 + 40 + 84 pt with 10 pt gaps.
     static let spacing: CGFloat = 10
