@@ -49,6 +49,17 @@ public extension MarginDatabase {
         stream { try Self.fetchContents($0, ofList: id) }
     }
 
+    /// Folds or unfolds a section. It's how the list looks, not what's in it, so it isn't a
+    /// command and ⌘Z leaves it alone.
+    func setFolded(_ isFolded: Bool, section id: UUID) async throws {
+        try await writer.write { db in
+            try db.execute(
+                sql: "UPDATE item SET folded = ? WHERE id = ? AND kind = 'section'",
+                arguments: [isFolded, id]
+            )
+        }
+    }
+
     /// Pinned notes, then recent ones.
     func notesIndex() -> AsyncThrowingStream<NotesIndex, any Error> {
         stream { try Self.fetchNotesIndex($0) }

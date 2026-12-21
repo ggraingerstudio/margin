@@ -16,6 +16,11 @@ public enum Command: Hashable, Sendable {
     case indent(item: UUID)
     /// Shift-Tab: moves out to just below its parent.
     case outdent(item: UUID)
+    /// Turns a task into a section heading. The tasks below it, up to the next section, go
+    /// under it.
+    case makeSection(item: UUID, title: String)
+    /// Adds a section heading, which takes in the tasks below it the same way.
+    case addSection(NewItem, to: Placement)
     /// Adds a template's lines, with their dates already worked out.
     case stamp([NewItem], to: Placement)
     /// Makes a to-do from a line in a note, linked to that line.
@@ -27,11 +32,31 @@ public enum Command: Hashable, Sendable {
     case deleteList(UUID)
 }
 
+public extension NewItem {
+    /// Lines read from text, nested. Any deeper than `levels` move out to the last level.
+    static func outline(_ lines: [OutlineText.Line], levels: Int = Outline.maxDepth) -> [NewItem] {
+        var rest = lines[...]
+        return items(from: &rest, depth: 0, levels: max(1, levels))
+    }
+
+    private static func items(from lines: inout ArraySlice<OutlineText.Line>, depth: Int, levels: Int) -> [NewItem] {
+        var items: [NewItem] = []
+        while let line = lines.first, min(line.depth, levels - 1) >= depth {
+            lines.removeFirst()
+            var item = NewItem(kind: line.kind, text: line.text, state: line.state)
+            item.children = self.items(from: &lines, depth: depth + 1, levels: levels)
+            items.append(item)
+        }
+        return items
+    }
+}
+
 /// A line to add. The caller can pick the id, to focus or animate the row it becomes.
 public struct NewItem: Hashable, Sendable {
     public var id: UUID
     public var kind: Item.Kind
     public var text: String
+    public var state: Item.State
     public var due: DueDate?
     public var priority: Priority
     public var children: [NewItem]
@@ -40,6 +65,7 @@ public struct NewItem: Hashable, Sendable {
         id: UUID = UUID(),
         kind: Item.Kind = .task,
         text: String,
+        state: Item.State = .open,
         due: DueDate? = nil,
         priority: Priority = .none,
         children: [NewItem] = []
@@ -47,6 +73,7 @@ public struct NewItem: Hashable, Sendable {
         self.id = id
         self.kind = kind
         self.text = text
+        self.state = state
         self.due = due
         self.priority = priority
         self.children = children
@@ -69,6 +96,11 @@ public struct Placement: Hashable, Sendable {
         self.listID = listID
         self.parentID = parentID
         self.position = position
+    }
+
+    /// A gap found in the rows on screen.
+    public init(list listID: UUID, _ spot: OutlineSpot) {
+        self.init(list: listID, parent: spot.parentID, spot.previousID.map(Position.after) ?? .first)
     }
 }
 

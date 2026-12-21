@@ -95,18 +95,18 @@ final class HomeModel {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         draft = ""
-        add(text) { [weak self] in
-            // Give the text back rather than lose it.
-            if self?.draft.isEmpty == true {
-                self?.draft = text
+        Task {
+            if await !add(text), draft.isEmpty {
+                // Give the text back rather than lose it.
+                draft = text
             }
         }
     }
 
-    /// Adds a task from typed text, with any date, priority or `#list` in it. It goes to `page`
-    /// (Today when nil) unless it names another list. Says where it went, except on the page
-    /// where you can see it arrive.
-    func add(_ text: String, toList page: UUID? = nil, onFailure: @escaping () -> Void) {
+    /// Adds a task from typed text, with any date, priority or `#list` in it. It goes to `place`
+    /// (the end of Today when nil) unless it names another list. Says where it went, except when
+    /// it's in `place`, where you can see it arrive. False if it couldn't be saved.
+    func add(_ text: String, id: UUID = UUID(), at place: Placement? = nil) async -> Bool {
         let lists = contents?.lists.map(\.list) ?? []
         let capture = CaptureParser.parse(
             text,
@@ -118,19 +118,21 @@ final class HomeModel {
         let named = capture.listToken
             .flatMap { ListMatcher.bestMatch(for: $0, in: lists.map(\.title)) }
             .map { lists[$0] }
-        let destination = named?.id ?? page ?? TaskList.todayID
-        let item = NewItem(text: capture.title, due: capture.due, priority: capture.priority)
-        Task {
-            do {
-                let entry = try await commands.perform(.add(item, to: Placement(list: destination)))
-                if destination != page {
-                    let message = Self.confirmation(list: named?.title ?? "Today", due: capture.due)
-                    toasts.show(message, undoes: entry?.id)
-                }
-            } catch {
-                onFailure()
-                report(error)
+        let item = NewItem(id: id, text: capture.title, due: capture.due, priority: capture.priority)
+        var destination = place ?? Placement()
+        if let named, named.id != destination.listID {
+            destination = Placement(list: named.id)
+        }
+        do {
+            let entry = try await commands.perform(.add(item, to: destination))
+            if destination != place {
+                let message = Self.confirmation(list: named?.title ?? "Today", due: capture.due)
+                toasts.show(message, undoes: entry?.id)
             }
+            return true
+        } catch {
+            report(error)
+            return false
         }
     }
 
@@ -175,7 +177,7 @@ final class HomeModel {
     private func report(_ error: any Error) {
         Self.log.error("Couldn't save: \(error.localizedDescription)")
         NSSound.beep()
-        toasts.show("Couldn't save that. Try again.", isError: true)
+        toasts.show("Couldn't save that. Try again.", icon: .none)
     }
 
     private static let log = Logger(subsystem: "studio.ggrainger.margin", category: "home")

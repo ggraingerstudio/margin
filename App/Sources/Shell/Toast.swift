@@ -6,11 +6,17 @@ import SwiftUI
 
 /// A short message under the open panel: "Added to Personal · Tomorrow 9:00 · Undo".
 struct Toast: Identifiable, Equatable {
+    enum Icon {
+        case check
+        case undo
+        case none
+    }
+
     let id = UUID()
     var message: String
     /// The command its Undo button takes back. Nil hides the button.
     var undoes: CommandLog.Entry.ID?
-    var isError = false
+    var icon = Icon.check
 }
 
 /// Shows one toast at a time; a new one replaces the last.
@@ -20,8 +26,8 @@ final class ToastModel {
     private(set) var current: Toast?
     @ObservationIgnored private var timer: Task<Void, Never>?
 
-    func show(_ message: String, undoes entry: CommandLog.Entry.ID? = nil, isError: Bool = false) {
-        withAnimation(ToastMotion.enter) { current = Toast(message: message, undoes: entry, isError: isError) }
+    func show(_ message: String, undoes entry: CommandLog.Entry.ID? = nil, icon: Toast.Icon = .check) {
+        withAnimation(ToastMotion.enter) { current = Toast(message: message, undoes: entry, icon: icon) }
         AccessibilityNotification.Announcement(message).post()
         timer?.cancel()
         timer = Task { [weak self] in
@@ -45,10 +51,17 @@ struct ToastView: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: ToastMetrics.radius, style: .continuous)
         HStack(spacing: 10) {
-            if !toast.isError {
+            switch toast.icon {
+            case .check:
                 Image("icon-check")
                     .foregroundStyle(Color.Margin.statusOnline)
                     .accessibilityHidden(true)
+            case .undo:
+                Image("icon-undo")
+                    .foregroundStyle(Color.Margin.textMuted)
+                    .accessibilityHidden(true)
+            case .none:
+                EmptyView()
             }
             Text(toast.message)
                 .marginText(.body)

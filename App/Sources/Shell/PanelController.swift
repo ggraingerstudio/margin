@@ -256,9 +256,15 @@ final class PanelController {
         if event.keyCode == KeyCode.escape {
             if lists.renaming != nil {
                 lists.renaming = nil
+            } else if lists.editor.focus == .insertion {
+                lists.editor.insertion = nil
+                lists.editor.focus = nil
             } else {
                 close()
             }
+            return true
+        }
+        if case .list = model.router.current, lists.editor.handle(event, in: panel.firstResponder as? NSTextView) {
             return true
         }
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
@@ -343,6 +349,10 @@ enum KeyCode {
     static let escape: UInt16 = 53
     static let returnKey: UInt16 = 36
     static let keypadEnter: UInt16 = 76
+    static let tab: UInt16 = 48
+    static let delete: UInt16 = 51
+    static let upArrow: UInt16 = 126
+    static let downArrow: UInt16 = 125
     static let leftArrow: UInt16 = 123
     static let rightArrow: UInt16 = 124
 }

@@ -2,56 +2,161 @@ import MarginDesign
 import MarginKit
 import SwiftUI
 
-/// A task in a list: checkbox, its notch dot if it has one, text, and when it's due.
-struct ListTaskRow: View {
-    let item: Item
-    /// Nil when the task isn't in the top five.
-    let dot: ShownDot?
-    let onToggle: () -> Void
+/// What sits around a row's text: the yellow outline while typing, the hover color, the lines
+/// that show nesting, and the drag handle in the margin.
+struct OutlineLine<Content: View>: View {
+    let row: OutlineRow
+    let editor: OutlineEditor
+    let isEditing: Bool
+    @ViewBuilder let content: (_ isHovered: Bool) -> Content
     @State private var isHovered = false
 
-    private var isFinishing: Bool {
-        dot?.isFinishing ?? false
+    private var isDragging: Bool {
+        editor.drag?.id == row.id
+    }
+
+    private var isLit: Bool {
+        (isHovered && editor.drag == nil) || isDragging
     }
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Size.radiusMd, style: .continuous)
+        content(isLit)
+            .padding(.horizontal, 8)
+            .frame(height: ListMetrics.height(of: row.item))
+            .background {
+                shape
+                    .fill(isDragging ? Color.Margin.bgRaised : isLit ? Color.Margin.bgPanel : .clear)
+                    .shadow(color: .black.opacity(isDragging ? 0.5 : 0), radius: 20, y: 16)
+                    .padding(.leading, isLit ? -ListMetrics.handleSpace : 0)
+            }
+            .overlay {
+                if isEditing {
+                    shape.strokeBorder(Color.Margin.accentHighlighter)
+                }
+            }
+            .overlay(alignment: .leading) {
+                if isLit {
+                    handle
+                }
+            }
+            .rotationEffect(.degrees(isDragging ? 1 : 0))
+            .offset(isDragging ? editor.drag?.offset ?? .zero : .zero)
+            .padding(.leading, CGFloat(row.depth) * ListMetrics.indent)
+            .background(alignment: .leading) { NestLines(depth: row.depth) }
+            // The handle's space counts, so reaching for it doesn't lose the hover.
+            .padding(.leading, ListMetrics.handleSpace)
+            .contentShape(Rectangle())
+            .onHover { isHovered = $0 }
+            .padding(.leading, -ListMetrics.handleSpace)
+            .animation(Motion.hover, value: isLit)
+            .zIndex(isDragging ? 1 : 0)
+            .accessibilityElement(children: .contain)
+            .accessibilityAction(named: "Move up") { editor.shift(row.id, down: false) }
+            .accessibilityAction(named: "Move down") { editor.shift(row.id, down: true) }
+    }
+
+    private var handle: some View {
+        Image("icon-drag")
+            .foregroundStyle(Color.Margin.textDim)
+            .frame(width: ListMetrics.handleSpace + 4, height: ListMetrics.height(of: row.item))
+            .contentShape(Rectangle())
+            .offset(x: -ListMetrics.handleSpace)
+            .gesture(
+                DragGesture(minimumDistance: 2, coordinateSpace: .named(ListMetrics.rowSpace))
+                    .onChanged { editor.drag(row.id, by: $0.translation, pointerY: $0.location.y) }
+                    .onEnded { _ in editor.endDrag() }
+            )
+            .help("Drag to move")
+            .accessibilityHidden(true)
+    }
+}
+
+/// A row's text, which you can click and type in.
+///
+/// The field is always there but only shows its text while it has the cursor: a plain `Text`
+/// can be crossed out and shortened with "…", which a field can't.
+struct LineText: View {
+    let item: Item
+    let editor: OutlineEditor
+    let style: MarginTextStyle
+    let color: Color
+    var isCrossedOut = false
+    var focus: FocusState<OutlineEditor.Focus?>.Binding
+
+    var body: some View {
+        let isEditing = focus.wrappedValue == .row(item.id)
+        let text = editor.text(of: item)
+        Text(text.isEmpty ? " " : text)
+            .marginText(style)
+            .strikethrough(isCrossedOut)
+            .foregroundStyle(color)
+            .lineLimit(1)
+            .opacity(isEditing ? 0 : 1)
+            .frame(maxWidth: item.kind == .section ? nil : .infinity, alignment: .leading)
+            .overlay(alignment: .leading) {
+                TextField("", text: Binding { text } set: { editor.setText($0, of: item) })
+                    .textFieldStyle(.plain)
+                    .marginText(style)
+                    .foregroundStyle(isEditing ? color : .clear)
+                    .tint(Color.Margin.accentHighlighter)
+                    .focused(focus, equals: .row(item.id))
+                    .onSubmit { editor.openLine(below: item.id) }
+                    .accessibilityLabel(item.text)
+                    // Room for the next letter before the text behind it widens.
+                    .padding(.trailing, item.kind == .section ? -16 : 0)
+            }
+    }
+}
+
+/// A task: checkbox, its notch dot if it has one, text, and what there is to know about it.
+struct TaskLine: View {
+    let item: Item
+    let editor: OutlineEditor
+    /// Nil when the task isn't in the top five.
+    let dot: ShownDot?
+    /// Tasks under it, if any.
+    let count: (done: Int, total: Int)?
+    let canNest: Bool
+    let isHovered: Bool
+    var focus: FocusState<OutlineEditor.Focus?>.Binding
+
+    var body: some View {
+        let isFinishing = dot?.isFinishing ?? editor.isFinishing(item)
         HStack(spacing: 8) {
             HStack(spacing: 10) {
-                Button(action: onToggle) { Image(checkbox) }
-                    .buttonStyle(CheckboxStyle())
-                    .accessibilityLabel(item.state == .open ? "Complete \(item.text)" : "Reopen \(item.text)")
+                TaskCheckbox(item: item) { editor.toggle(item) }
                 if let dot {
                     RowDot(dot: dot)
                 }
-                Text(item.text)
-                    .marginText(.body)
-                    .strikethrough(isFinishing)
-                    .foregroundStyle(textColor)
-                    .lineLimit(1)
-                    .help(item.text)
+                LineText(
+                    item: item,
+                    editor: editor,
+                    style: .body,
+                    color: textColor,
+                    isCrossedOut: isFinishing || item.state == .skipped,
+                    focus: focus
+                )
             }
-            Spacer(minLength: 0)
-            if case let .mcp(app) = item.source, item.state == .open {
-                SourceBadge(app: app)
+            if focus.wrappedValue == .row(item.id) {
+                if canNest {
+                    Text("tab → nest")
+                        .marginText(.monoMeta)
+                        .foregroundStyle(Color.Margin.accentHighlighter)
+                        .accessibilityHidden(true)
+                }
+            } else {
+                TaskMeta(item: item)
             }
-            meta
-        }
-        .padding(.horizontal, 8)
-        .frame(height: 34)
-        .background(
-            isHovered ? Color.Margin.bgPanel : .clear,
-            in: RoundedRectangle(cornerRadius: Size.radiusMd, style: .continuous)
-        )
-        .animation(Motion.hover, value: isHovered)
-        .onHover { isHovered = $0 }
-        .accessibilityElement(children: .contain)
-    }
-
-    private var checkbox: String {
-        switch item.state {
-        case .open: "icon-checkbox"
-        case .done: "icon-checkbox-done"
-        case .skipped: "icon-checkbox-skipped"
+            if let count {
+                Text("\(count.done)/\(count.total)")
+                    .marginText(.monoMeta)
+                    .foregroundStyle(Color.Margin.textDim)
+                    .accessibilityLabel("\(count.done) of \(count.total) done")
+            }
+            if isHovered {
+                RowMenu(item: item, editor: editor)
+            }
         }
     }
 
@@ -62,46 +167,164 @@ struct ListTaskRow: View {
         case .skipped: Color.Margin.textMuted
         }
     }
+}
 
-    @ViewBuilder
-    private var meta: some View {
+struct TaskCheckbox: View {
+    let item: Item
+    let onToggle: () -> Void
+
+    private var icon: String {
+        switch item.state {
+        case .open: "icon-checkbox"
+        case .done: "icon-checkbox-done"
+        case .skipped: "icon-checkbox-skipped"
+        }
+    }
+
+    var body: some View {
+        Button(action: onToggle) { Image(icon) }
+            .buttonStyle(CheckboxStyle())
+            .accessibilityLabel(item.state == .open ? "Complete \(item.text)" : "Reopen \(item.text)")
+    }
+}
+
+/// Who added a task, and when it's due or that it was skipped.
+struct TaskMeta: View {
+    let item: Item
+
+    var body: some View {
         if item.state == .skipped {
-            Text("skipped")
+            label("skipped", Color.Margin.textDim)
+        } else if item.state == .open {
+            if case let .mcp(app) = item.source {
+                SourceBadge(app: app)
+            }
+            if let due = item.due {
+                if due.isOverdue(now: Date(), calendar: .autoupdatingCurrent) {
+                    label("overdue", Color.Margin.statusOverdue)
+                } else {
+                    label(
+                        DateLabels.due(
+                            due,
+                            now: Date(),
+                            calendar: .autoupdatingCurrent,
+                            locale: .autoupdatingCurrent
+                        ),
+                        Color.Margin.textDim
+                    )
+                }
+            }
+        }
+    }
+
+    private func label(_ text: String, _ color: Color) -> some View {
+        Text(text)
+            .marginText(.monoMeta)
+            .foregroundStyle(color)
+    }
+}
+
+/// The ••• on a hovered row. What else goes in it is GGS-161.
+struct RowMenu: View {
+    let item: Item
+    let editor: OutlineEditor
+
+    var body: some View {
+        Menu {
+            if item.kind == .task {
+                Button(item.state == .skipped ? "Don't Skip" : "Skip") { editor.skip(item) }
+                Button("Nest") { editor.nest(item.id) }
+                Button("Un-nest") { editor.unnest(item.id) }
+                    .disabled(item.parentID == nil)
+            }
+            Button("Move Up") { editor.shift(item.id, down: false) }
+            Button("Move Down") { editor.shift(item.id, down: true) }
+            Divider()
+            Button(item.kind == .section ? "Delete Section" : "Delete", role: .destructive) { editor.delete(item) }
+        } label: {
+            Image("icon-more")
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(.margin(.icon))
+        .fixedSize()
+        .help("More")
+        .accessibilityLabel("More for \(item.text)")
+    }
+}
+
+/// A task finished today, under "Done today" (Figma 49:4008).
+struct DoneLine: View {
+    let item: Item
+    let onToggle: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            TaskCheckbox(item: item, onToggle: onToggle)
+            Text(item.text)
+                .marginText(.body)
+                .foregroundStyle(Color.Margin.textDim)
+                .lineLimit(1)
+                .help(item.text)
+            Spacer(minLength: 0)
+            if let completedAt = item.completedAt {
+                TimelineView(.explicit([completedAt, completedAt.addingTimeInterval(Self.justNow)])) { context in
+                    if context.date.timeIntervalSince(completedAt) < Self.justNow {
+                        Text("just now")
+                            .marginText(.monoMeta)
+                            .foregroundStyle(Color.Margin.statusOnline)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 8)
+        .frame(height: ListMetrics.taskHeight)
+        .accessibilityElement(children: .contain)
+    }
+
+    private static let justNow: TimeInterval = 60
+}
+
+/// A `##` heading with how much under it is done. The chevron folds it.
+struct SectionLine: View {
+    let item: Item
+    let editor: OutlineEditor
+    let count: (done: Int, total: Int)
+    let isHovered: Bool
+    var focus: FocusState<OutlineEditor.Focus?>.Binding
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button { editor.setFolded(!item.isFolded, item.id) } label: {
+                Image("icon-chevron")
+                    .rotationEffect(.degrees(item.isFolded ? -90 : 0))
+                    .animation(ListsMotion.rows, value: item.isFolded)
+            }
+            .buttonStyle(CheckboxStyle())
+            .help(item.isFolded ? "Unfold (⌘.)" : "Fold (⌘.)")
+            .accessibilityLabel(item.isFolded ? "Unfold \(item.text)" : "Fold \(item.text)")
+            LineText(
+                item: item,
+                editor: editor,
+                style: .sectionTitle,
+                color: Color.Margin.textPrimary,
+                focus: focus
+            )
+            Text("\(count.done)/\(count.total)")
                 .marginText(.monoMeta)
                 .foregroundStyle(Color.Margin.textDim)
-        } else if item.state == .open, let due = item.due {
-            let isOverdue = due.isOverdue(now: Date(), calendar: .autoupdatingCurrent)
-            Text(isOverdue ? "overdue" : DateLabels.due(
-                due,
-                now: Date(),
-                calendar: .autoupdatingCurrent,
-                locale: .autoupdatingCurrent
-            ))
-            .marginText(.monoMeta)
-            .foregroundStyle(isOverdue ? Color.Margin.statusOverdue : Color.Margin.textDim)
+                .accessibilityLabel("\(count.done) of \(count.total) done")
+            Spacer(minLength: 0)
+            if isHovered {
+                RowMenu(item: item, editor: editor)
+            }
         }
     }
 }
 
-/// A `##` heading with how much under it is done. Folding comes with GGS-112.
-struct SectionRow: View {
-    let title: String
-    let count: (done: Int, total: Int)
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Text(title)
-                .marginText(.bodyStrong)
-                .foregroundStyle(Color.Margin.textPrimary)
-                .lineLimit(1)
-                .accessibilityAddTraits(.isHeader)
-            Text("\(count.done)/\(count.total)")
-                .marginText(.monoMeta)
-                .foregroundStyle(Color.Margin.textDim)
-        }
-        .padding(.horizontal, 8)
-        .frame(height: 36)
-    }
+extension MarginTextStyle {
+    /// A section heading in a list (Figma "Section Row"), not a named style yet.
+    static let sectionTitle = MarginTextStyle(family: .body, weight: 600, size: 14, tracking: -0.2, lineHeight: 1)
 }
 
 /// The thin lines that show which lines belong together.
@@ -118,5 +341,23 @@ struct NestLines: View {
             }
         }
         .frame(maxHeight: .infinity)
+    }
+}
+
+/// Sizes from the list frames (Figma 25:2198).
+enum ListMetrics {
+    static let taskHeight: CGFloat = 34
+    static let sectionHeight: CGFloat = 36
+    /// How far each level moves in.
+    static let indent: CGFloat = 32
+    /// Where a level's line sits, from the left of its parent.
+    static let nestLine: CGFloat = 15
+    /// The drag handle's room, in the margin left of a row.
+    static let handleSpace: CGFloat = 12
+    /// Coordinate space of the rows, for dragging.
+    static let rowSpace = "rows"
+
+    static func height(of item: Item) -> CGFloat {
+        item.kind == .section ? sectionHeight : taskHeight
     }
 }

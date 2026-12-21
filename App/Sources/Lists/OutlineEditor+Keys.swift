@@ -1,0 +1,149 @@
+import AppKit
+import MarginKit
+
+extension OutlineEditor {
+    /// Keys that mean something in an outline. The rest go to the text field.
+    /// Returns true when handled.
+    func handle(_ event: NSEvent, in field: NSTextView?) -> Bool {
+        guard let focus, focus != .title, let field, !field.hasMarkedText() else { return false }
+        let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        switch (event.keyCode, modifiers) {
+        case (KeyCode.tab, []), (KeyCode.tab, .shift):
+            nestFocused(out: modifiers == .shift)
+            return true
+        case (KeyCode.upArrow, []), (KeyCode.downArrow, []):
+            moveCursor(by: event.keyCode == KeyCode.upArrow ? -1 : 1)
+            return true
+        case (KeyCode.delete, []) where field.string.isEmpty:
+            return deleteBackward()
+        default:
+            break
+        }
+        if modifiers == .command, handleCommand(event.charactersIgnoringModifiers) {
+            return true
+        }
+        if case let .row(id) = focus, let item = row(id)?.item {
+            return handleRowKey(event.keyCode, modifiers, item)
+        }
+        return false
+    }
+
+    /// ⌥↑ ⌥↓ move the row, ⌘↵ checks it off, ⌘⌫ skips it.
+    private func handleRowKey(_ key: UInt16, _ modifiers: NSEvent.ModifierFlags, _ item: Item) -> Bool {
+        switch (key, modifiers) {
+        case (KeyCode.upArrow, .option), (KeyCode.downArrow, .option):
+            shift(item.id, down: key == KeyCode.downArrow)
+        case (KeyCode.returnKey, .command), (KeyCode.keypadEnter, .command):
+            toggle(item)
+        case (KeyCode.delete, .command):
+            skip(item)
+        default:
+            return false
+        }
+        return true
+    }
+
+    private func handleCommand(_ key: String?) -> Bool {
+        switch key {
+        case ".":
+            foldFocused()
+            return true
+        case "v":
+            return NSPasteboard.general.string(forType: .string).map(paste) ?? false
+        default:
+            return false
+        }
+    }
+
+    /// ↑ and ↓, through every line you can type in.
+    func moveCursor(by step: Int) {
+        var stops: [Focus] = []
+        for row in rows {
+            stops.append(.row(row.id))
+            if insertion?.after == row.id {
+                stops.append(.insertion)
+            }
+        }
+        stops.append(.newTask)
+        guard let focus, let index = stops.firstIndex(of: focus), stops.indices.contains(index + step) else { return }
+        self.focus = stops[index + step]
+    }
+
+    private func nestFocused(out: Bool) {
+        if case let .row(id) = focus {
+            if out {
+                unnest(id)
+            } else {
+                nest(id)
+            }
+        } else {
+            step { editor in
+                if !editor.nestLine(by: out ? -1 : 1) {
+                    NSSound.beep()
+                }
+            }
+        }
+    }
+
+    /// Moves the line being added in or out a level. False if it can't go further.
+    @discardableResult
+    func nestLine(by step: Int) -> Bool {
+        let rows = rows
+        if focus == .insertion, let line = insertion, let index = index(of: line.after) {
+            let depth = line.depth + step
+            guard Outline.depths(after: index, in: rows).contains(depth) else { return false }
+            insertion?.depth = depth
+            return true
+        }
+        let depth = fittedNewTaskDepth + step
+        guard focus == .newTask, Outline.depths(after: rows.indices.last, in: rows).contains(depth) else {
+            return false
+        }
+        newTaskDepth = depth
+        return true
+    }
+
+    /// ⌫ with nothing left to delete: takes the line away and moves up. A nested new line moves
+    /// out first.
+    private func deleteBackward() -> Bool {
+        switch focus {
+        case let .row(id):
+            deleteEmptied(id)
+        case .insertion:
+            step { editor in
+                if !editor.nestLine(by: -1), let line = editor.insertion {
+                    editor.focus = .row(line.after)
+                }
+            }
+        case .newTask:
+            step { editor in
+                if !editor.nestLine(by: -1), let last = editor.rows.last {
+                    editor.focus = .row(last.id)
+                }
+            }
+        case .title, nil:
+            return false
+        }
+        return true
+    }
+
+    /// ⌘. folds or unfolds the section the cursor is in.
+    private func foldFocused() {
+        let rows = rows
+        var index = rows.indices.last
+        if case let .row(id) = focus {
+            index = self.index(of: id)
+        } else if focus == .insertion, let line = insertion {
+            index = self.index(of: line.after)
+        }
+        guard let index else { return NSSound.beep() }
+        var depth = rows[index].depth
+        for row in rows[...index].reversed() where row.id == rows[index].id || row.depth < depth {
+            depth = row.depth
+            if row.item.kind == .section {
+                return setFolded(!row.item.isFolded, row.id)
+            }
+        }
+        NSSound.beep()
+    }
+}

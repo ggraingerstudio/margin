@@ -168,7 +168,7 @@ struct NotchView: View {
                         }
                         ScrollViewReader { scroller in
                             ScrollView(.vertical) {
-                                screen { scroller.scrollTo(Self.screenID, anchor: .bottom) }
+                                screen(scroller)
                                     .onGeometryChange(for: CGFloat.self, of: \.size.height, action: onScreenHeight)
                                     .id(model.router.current)
                                     .transition(.opacity)
@@ -199,10 +199,10 @@ struct NotchView: View {
         .accessibilityLabel("Margin")
     }
 
-    private static let screenID = "screen"
+    static let screenID = "screen"
 
     @ViewBuilder
-    private func screen(scrollToEnd: @escaping () -> Void) -> some View {
+    private func screen(_ scroller: ScrollViewProxy) -> some View {
         switch model.router.current {
         case .home:
             HomeView(model: home) { model.router.push($0) }
@@ -218,7 +218,7 @@ struct NotchView: View {
                 model: lists,
                 dots: home.dots.dots,
                 onBack: { model.router.back() },
-                onScrollToEnd: scrollToEnd
+                scroller: scroller
             )
         default:
             PanelPlaceholder(router: model.router) { model.router.back() }

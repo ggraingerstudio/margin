@@ -35,13 +35,18 @@ struct CommandRunner {
             try indent(item(id))
         case let .outdent(id):
             try outdent(item(id))
-        case .addList, .renameList, .deleteList:
-            try runOnList(command)
+        case .makeSection, .addSection, .addList, .renameList, .deleteList:
+            try runOnSectionOrList(command)
         }
     }
 
-    private mutating func runOnList(_ command: Command) throws {
+    private mutating func runOnSectionOrList(_ command: Command) throws {
         switch command {
+        case let .makeSection(id, title):
+            try makeSection(item(id), title: title)
+        case let .addSection(new, placement):
+            try insert([new], at: placement)
+            try takeInTasksBelow(new.id)
         case let .addList(id, title):
             try addList(id, title: title)
         case let .renameList(id, title):
@@ -56,6 +61,34 @@ struct CommandRunner {
 
     // MARK: - Commands
 
+    private mutating func makeSection(_ item: Item, title: String) throws {
+        try update(item) {
+            $0.kind = .section
+            $0.text = title
+            $0.state = .open
+            $0.completedAt = nil
+            $0.due = nil
+            $0.priority = .none
+        }
+        try takeInTasksBelow(item.id)
+    }
+
+    /// Moves the tasks between a section and the next one at its level under it. Stops at one
+    /// that is nested too deep to fit.
+    private mutating func takeInTasksBelow(_ id: UUID) throws {
+        let section = try item(id)
+        let siblings = try siblings(in: section.listID, under: section.parentID)
+            .filter { $0.record.deletedAt == nil }
+        guard let index = siblings.firstIndex(where: { $0.id == id }) else { return }
+        for task in siblings[(index + 1)...].prefix(while: { $0.kind == .task }) {
+            do {
+                try move(task, to: Placement(list: section.listID, parent: id))
+            } catch CommandError.tooDeep {
+                return
+            }
+        }
+    }
+
     private mutating func insert(_ items: [NewItem], at placement: Placement, noteLine: Item.NoteLine? = nil) throws {
         let depth = try depth(ofRowsIn: placement)
         guard items.allSatisfy({ depth + Self.height($0) <= Outline.maxDepth }) else { throw CommandError.tooDeep }
@@ -69,8 +102,10 @@ struct CommandRunner {
                 kind: new.kind,
                 text: new.text,
                 sortKey: key,
+                state: new.state,
                 due: new.due,
                 priority: new.priority,
+                completedAt: new.state == .done ? now : nil,
                 source: source,
                 noteLine: noteLine,
                 record: RecordInfo(createdAt: now)

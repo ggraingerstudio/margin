@@ -37,23 +37,26 @@ struct ListPageTests {
         #expect(page.doneToday.isEmpty)
     }
 
-    @Test func sectionsCountWhatIsUnderThem() {
+    @Test func rowsCountWhatIsUnderThem() {
         var section = task("Build")
         section.kind = .section
         var other = task("Announce")
         other.kind = .section
+        let parent = task("a", .done)
         let rows = [
             OutlineRow(item: section, depth: 0),
-            OutlineRow(item: task("a", .done), depth: 1),
+            OutlineRow(item: parent, depth: 1),
             OutlineRow(item: task("a child"), depth: 2),
             OutlineRow(item: task("b", .skipped), depth: 1),
             OutlineRow(item: other, depth: 0),
             OutlineRow(item: task("c"), depth: 1),
             OutlineRow(item: task("outside"), depth: 0),
         ]
-        let counts = ListPage.sectionCounts(rows)
+        let counts = ListPage.counts(rows)
         #expect(counts[section.id]?.done == 1)
         #expect(counts[section.id]?.total == 2)
+        #expect(counts[parent.id]?.total == 1)
+        #expect(counts.count == 3)
         #expect(counts[other.id]?.done == 0)
         #expect(counts[other.id]?.total == 1)
     }

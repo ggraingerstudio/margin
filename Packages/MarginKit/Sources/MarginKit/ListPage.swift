@@ -29,21 +29,21 @@ public struct ListPage: Equatable, Sendable {
             .sorted { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }
     }
 
-    /// "2/4" beside each section heading: tasks under it, not counting skipped ones.
-    public static func sectionCounts(_ rows: [OutlineRow]) -> [UUID: (done: Int, total: Int)] {
+    /// "2/4" beside each section, and each task with others under it. Skipped tasks don't count.
+    public static func counts(_ rows: [OutlineRow]) -> [UUID: (done: Int, total: Int)] {
         var counts: [UUID: (done: Int, total: Int)] = [:]
-        var open: [OutlineRow] = []
+        var above: [OutlineRow] = []
         for row in rows {
-            open.removeAll { $0.depth >= row.depth }
+            above.removeAll { $0.depth >= row.depth }
             if row.item.kind == .section {
                 counts[row.id] = (0, 0)
-                open.append(row)
             } else if row.item.state != .skipped {
-                for section in open {
-                    counts[section.id]?.total += 1
-                    counts[section.id]?.done += row.item.state == .done ? 1 : 0
+                for parent in above {
+                    let count = counts[parent.id] ?? (0, 0)
+                    counts[parent.id] = (count.done + (row.item.state == .done ? 1 : 0), count.total + 1)
                 }
             }
+            above.append(row)
         }
         return counts
     }
