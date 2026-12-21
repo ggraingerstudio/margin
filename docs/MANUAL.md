@@ -116,16 +116,17 @@ Relative dates ("+2d", "Fri before due") resolve against the list's due date. A 
 
 ## Notes
 
-The Notes page shows **Pinned** notes, then **Recent** ones, with a search field on top.
+The Notes page shows **Pinned** notes, then **Recent** ones, with a search field on top. ⌘F puts the cursor in it; start with `#` to filter by tag.
 
-**New note** (⌘N on the Notes tab): type a title, then write. Margin saves as you type. Notes are Markdown, styled as you write:
+**New note** (⌘N on the Notes tab): type a title, press ↵, then write. Margin saves as you type. Esc stops typing; a second Esc closes the panel. Notes are Markdown, styled as you write:
 
 | Type | Get |
 | --- | --- |
 | `# `, `## ` | Headings |
-| `- ` | A bullet |
+| `- ` | A bullet. ↵ starts the next one; ↵ on an empty one ends the list |
+| `- [ ] ` | A box |
 | `#tag` | A tag (used to filter in Search) |
-| `[[` | Pick a note to link to |
+| `[[` | Pick a note to link to. Click the link to open it |
 
 ### Turning a line into a to-do
 

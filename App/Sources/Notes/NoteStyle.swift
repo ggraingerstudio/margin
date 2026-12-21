@@ -1,0 +1,183 @@
+import AppKit
+import MarginDesign
+import MarginKit
+import SwiftUI
+
+extension NSAttributedString.Key {
+    /// Ordinary writing, which brightens on the line being written.
+    static let notePlain = NSAttributedString.Key("margin.notePlain")
+    /// A heading's text, shown in capitals.
+    static let noteHeading = NSAttributedString.Key("margin.noteHeading")
+    /// A list marker character and what to show in its place.
+    static let noteGlyph = NSAttributedString.Key("margin.noteGlyph")
+}
+
+/// How a note's Markdown looks (Figma N1.3, 51:6103): Body text, small capital headings,
+/// bullets, muted tags and links.
+enum NoteStyle {
+    /// Space after each line, the gap between Figma's text rows.
+    static let paragraphGap: CGFloat = 10
+    static let lineHeight: CGFloat = 17
+    static let caretLineColor = NSColor(Color.Margin.textPrimary)
+
+    static var body: [NSAttributedString.Key: Any] {
+        [
+            .font: font(.body),
+            .foregroundColor: NSColor(Color.Margin.textSecondary),
+            .paragraphStyle: paragraph(indent: 0),
+            .notePlain: true,
+        ]
+    }
+
+    /// Restyles whole lines of `storage`.
+    static func apply(to storage: NSTextStorage, in range: NSRange) {
+        guard range.length > 0 else { return }
+        let removed: [NSAttributedString.Key] = [
+            .link,
+            .strikethroughStyle,
+            .kern,
+            .noteHeading,
+            .noteGlyph,
+            .notePlain,
+        ]
+        for key in removed {
+            storage.removeAttribute(key, range: range)
+        }
+        storage.addAttributes(body, range: range)
+        let text = storage.attributedSubstring(from: range).string
+        for span in NoteText.spans(in: text) {
+            let spanRange = NSRange(location: range.location + span.range.location, length: span.range.length)
+            style(span, at: spanRange, in: storage)
+        }
+    }
+
+    /// The paragraph as it's drawn: capitals for headings, symbols for list markers. Nil when
+    /// nothing differs.
+    static func displayed(_ text: NSAttributedString) -> NSAttributedString? {
+        var changes: [(NSRange, String)] = []
+        let whole = NSRange(location: 0, length: text.length)
+        text.enumerateAttribute(.noteHeading, in: whole) { value, range, _ in
+            guard value != nil else { return }
+            let original = (text.string as NSString).substring(with: range)
+            let upper = original.uppercased()
+            // Capitals that change the length (ß → SS) would move the caret off its letter.
+            if (upper as NSString).length == range.length {
+                changes.append((range, upper))
+            }
+        }
+        text.enumerateAttribute(.noteGlyph, in: whole) { value, range, _ in
+            if let glyph = value as? String, (glyph as NSString).length == range.length {
+                changes.append((range, glyph))
+            }
+        }
+        guard !changes.isEmpty else { return nil }
+        let shown = NSMutableAttributedString(attributedString: text)
+        for (range, replacement) in changes {
+            shown.replaceCharacters(in: range, with: replacement)
+        }
+        return shown
+    }
+
+    /// The marker to start the next line of a list with, if `line` is in one.
+    static func listMarker(of line: String) -> String? {
+        let indent = String(line.prefix { $0 == " " })
+        let rest = line.dropFirst(indent.count)
+        for bullet in ["- ", "* "] where rest.hasPrefix(bullet) {
+            let isCheckbox = ["[ ] ", "[x] ", "[X] "].contains { rest.dropFirst(2).hasPrefix($0) }
+            return indent + bullet + (isCheckbox ? "[ ] " : "")
+        }
+        return nil
+    }
+
+    // MARK: - Private
+
+    private static func style(_ span: NoteSpan, at range: NSRange, in storage: NSTextStorage) {
+        let muted = NSColor(Color.Margin.textMuted)
+        switch span.kind {
+        case let .heading(level):
+            storage.addAttributes([
+                .font: font(level == 1 ? .monoID : .monoLabel),
+                .kern: MarginTextStyle.monoLabel.tracking,
+                .foregroundColor: muted,
+                .noteHeading: true,
+            ], range: range)
+            storage.removeAttribute(.notePlain, range: range)
+        case .marker:
+            styleMarker(at: range, in: storage)
+        case .bullet:
+            break
+        case let .checkbox(isChecked):
+            if isChecked {
+                storage.addAttributes([
+                    .foregroundColor: muted,
+                    .strikethroughStyle: NSUnderlineStyle.single.rawValue,
+                ], range: range)
+                storage.removeAttribute(.notePlain, range: range)
+            }
+        case .tag:
+            storage.addAttributes([.font: font(.monoMeta), .foregroundColor: muted], range: range)
+            storage.removeAttribute(.notePlain, range: range)
+        case let .link(name):
+            storage.addAttribute(.foregroundColor, value: NSColor(Color.Margin.textDim), range: range)
+            let title = NSRange(location: range.location + 2, length: max(0, range.length - 4))
+            storage.addAttributes([
+                .foregroundColor: NSColor(Color.Margin.textPrimary),
+                .underlineStyle: NSUnderlineStyle.single.rawValue,
+                .underlineColor: NSColor(Color.Margin.textDim),
+                .link: name,
+            ], range: title)
+            storage.removeAttribute(.notePlain, range: range)
+        }
+    }
+
+    /// `## ` disappears; `- ` shows as a bullet with a hanging indent; `- [ ] ` as a box.
+    private static func styleMarker(at range: NSRange, in storage: NSTextStorage) {
+        storage.removeAttribute(.notePlain, range: range)
+        let marker = (storage.string as NSString).substring(with: range)
+        let hidden: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 0.01),
+            .foregroundColor: NSColor.clear,
+        ]
+        if marker.hasPrefix("#") {
+            storage.addAttributes(hidden, range: range)
+            return
+        }
+        let indent = marker.prefix { $0 == " " }.count
+        let symbolAt = range.location + indent
+        let muted = NSColor(Color.Margin.textMuted)
+        let lineRange = (storage.string as NSString).paragraphRange(for: range)
+        if marker.contains("[") {
+            // "- [ ] ": only the box shows, where the "[" is.
+            let isChecked = !marker.contains("[ ]")
+            storage.addAttributes(hidden, range: NSRange(location: symbolAt, length: 2))
+            storage.addAttributes([
+                .foregroundColor: muted,
+                .noteGlyph: isChecked ? "☑" : "☐",
+            ], range: NSRange(location: symbolAt + 2, length: 1))
+            storage.addAttributes(hidden, range: NSRange(location: symbolAt + 3, length: 2))
+        } else {
+            storage.addAttributes(
+                [.foregroundColor: muted, .noteGlyph: "•"],
+                range: NSRange(location: symbolAt, length: 1)
+            )
+            // "•  " in Figma: a wider space after the bullet.
+            storage.addAttribute(.kern, value: 4, range: NSRange(location: symbolAt, length: 1))
+        }
+        let markerWidth = NSAttributedString(
+            string: String(repeating: " ", count: indent) + "•  ",
+            attributes: [.font: font(.body)]
+        ).size().width
+        storage.addAttribute(.paragraphStyle, value: paragraph(indent: markerWidth), range: lineRange)
+    }
+
+    private static func paragraph(indent: CGFloat) -> NSParagraphStyle {
+        let style = NSMutableParagraphStyle()
+        style.paragraphSpacing = paragraphGap
+        style.headIndent = indent
+        return style
+    }
+
+    private static func font(_ style: MarginTextStyle) -> NSFont {
+        MarginFonts.ctFont(style.family, weight: style.weight, size: style.size) as NSFont
+    }
+}

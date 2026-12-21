@@ -25,6 +25,9 @@ enum KeyTarget: Hashable {
     case list(UUID)
     case listMenu(UUID)
     case note(UUID)
+    case newNote
+    /// The Notes page's search field.
+    case noteSearch
 
     var isSection: Bool {
         if case .section = self {
@@ -44,7 +47,7 @@ enum KeyTarget: Hashable {
     /// Where the first arrow press lands on a page with nothing selected.
     fileprivate var isStart: Bool {
         switch self {
-        case .capture, .list, .row, .newTask: true
+        case .capture, .list, .row, .newTask, .note: true
         default: false
         }
     }

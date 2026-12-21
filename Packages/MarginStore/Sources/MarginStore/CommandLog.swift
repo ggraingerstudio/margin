@@ -31,8 +31,11 @@ public actor CommandLog {
 
     /// Runs `command`. Nil means there was nothing to change, such as checking a done task.
     /// If it throws, nothing was changed.
+    ///
+    /// With `remembers` false, ⌘Z can't undo it: for typing in a note, which the text undoes
+    /// itself.
     @discardableResult
-    public func perform(_ command: Command, by source: Item.Source = .user) throws -> Entry? {
+    public func perform(_ command: Command, by source: Item.Source = .user, remembers: Bool = true) throws -> Entry? {
         let date = now()
         let changes = try database.writer.write { db in
             var runner = CommandRunner(db, source: source, now: date)
@@ -41,6 +44,7 @@ public actor CommandLog {
         }
         guard !changes.isEmpty else { return nil }
         let entry = Entry(id: UUID(), command: command, source: source, changes: changes)
+        guard remembers else { return entry }
         done.append(entry)
         done.removeFirst(max(0, done.count - Self.limit))
         undone = []

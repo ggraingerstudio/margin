@@ -49,6 +49,7 @@ struct NotchView: View {
     let model: NotchModel
     let home: HomeModel
     let lists: ListsModel
+    let notes: NotesModel
     /// Clicking the notch or chin: opens the closed panel, closes the open one.
     let onTapNotch: () -> Void
     let onPick: (PanelSection) -> Void
@@ -270,6 +271,20 @@ struct NotchView: View {
                 onBack: { model.router.back() },
                 scroller: scroller
             )
+        case .notes:
+            NotesView(
+                model: notes,
+                onOpen: { model.router.push(.note(id: $0.uuidString)) },
+                onNewNote: { model.router.push(.note(id: notes.newNoteID().uuidString)) }
+            )
+        case let .note(id):
+            NoteView(
+                editor: notes.open(UUID(uuidString: id) ?? UUID()),
+                model: notes,
+                onBack: { model.router.back() },
+                onOpenNote: { model.router.push(.note(id: $0.uuidString)) }
+            )
+            .id(id)
         default:
             PanelPlaceholder(router: model.router) { model.router.back() }
         }
@@ -331,10 +346,7 @@ private struct PanelPlaceholder: View {
     }
 
     private var title: String {
-        switch router.current {
-        case .note: "Note"
-        default: router.current.section.title
-        }
+        router.current.section.title
     }
 }
 

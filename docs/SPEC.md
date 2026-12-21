@@ -203,12 +203,14 @@ A note is a title and Markdown text; any line can become a to-do without leaving
 
 | Flow | Behavior | Figma |
 | --- | --- | --- |
-| N1 · Create | "New note" (or ⌘N on the Notes page) → title focused. A one-time hint shows ⌘↵ / #tag / [[ and never comes back once dismissed. Autosaves on every keystroke (debounced 300 ms). | [N1.1–N1.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=51-5529) |
+| N1 · Create | "New note" (or ⌘N on the Notes page) → title focused; ↵ or ↓ goes on to the text. Nothing is saved until something is typed. A one-time hint shows ⌘↵ / #tag / [[ until the first time anything is written in a note. Autosaves 300 ms after typing stops, and at once on leaving the note or closing the panel. An existing note opens with the cursor at the end of its text; Esc stops typing (Back is selected), a second Esc closes the panel. On the Notes page, ⌘F searches notes; starting with `#` filters by tag. | [N1.1–N1.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=51-5529) |
 | N2 · Line → to-do | ⌘↵ on a line promotes it to Today: a dot enters the chin (motion E) and the line gets a linked checkbox. ⌘⇧↵ opens a list picker first. Checking either copy checks both. | [N2.1–N2.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=51-6117) |
 | N3 · Search & tags | Search (nav, or ⌘F in the panel) covers notes and to-dos together with highlighted matches, grouped by type. Starting the query with `#` switches to tag chips. | [N3.1–N3.2](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=51-6592) |
 | N4 · Pin & organize | More menu: Pin, Add tag, Move into a list, Make every line a to-do, Copy link (`margin://note/<id>`), Delete (with Undo). Pinned notes also show on Home. | [N4.1–N4.2](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=51-7005) |
 
-- Editor: a TextKit 2 `NSTextView` wrapped for SwiftUI, with live Markdown styling for headings, bullets, checkboxes, `#tags` and `[[links]]`. `[[` opens a note picker.
+- Editor: a TextKit 2 `NSTextView` wrapped for SwiftUI, with live Markdown styling for headings, bullets, checkboxes, `#tags` and `[[links]]`. The text stays plain Markdown: `## ` markers are hidden, headings are drawn in capitals, `- ` is drawn as a bullet and `- [ ] ` as a box. ↵ continues a list; ↵ on an empty item ends it. `[[` opens a note picker (↑ ↓, ↵ or Tab picks, Esc closes); clicking a link opens that note, or makes one with that title.
+- A note's tags are the `#tags` in its text (a letter first, then letters, digits, `-` or `_`). They're kept in step on every save; a tag keeps the spelling it was first used with.
+- Typing in a note isn't a ⌘Z step outside the note: the text has its own undo.
 - Search uses SQLite FTS5 with prefix matching; results must appear within 50 ms for 10,000 notes.
 
 ## Notch dots

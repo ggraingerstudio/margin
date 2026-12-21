@@ -68,7 +68,7 @@ struct StreamTests {
         let index = try #require(try await stream.next())
         #expect(index.pinned.map(\.title) == ["pin a", "pin b"])
         #expect(index.recent.map(\.title) == ["new", "old"])
-        #expect(index.recent.first?.preview.count == 200)
+        #expect(index.recent.first?.preview.count == 400)
     }
 
     @Test func homeCountsTodayAndProgress() async throws {

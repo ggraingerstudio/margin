@@ -38,6 +38,10 @@ public enum Command: Hashable, Sendable {
     case renameList(UUID, title: String)
     /// Deletes a list. Its lines go with it, and come back with it on undo.
     case deleteList(UUID)
+    /// Adds a note. The caller picks the id, so the editor can keep going while it saves.
+    case addNote(id: UUID, title: String, body: String)
+    /// Saves a note's title and text. Its tags follow the `#tags` in the text.
+    case editNote(UUID, title: String, body: String)
 }
 
 public extension NewItem {
