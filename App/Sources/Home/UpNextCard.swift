@@ -39,7 +39,7 @@ struct TodoRow: View {
                     .buttonStyle(CheckboxStyle())
                     .accessibilityLabel("Complete \(task.item.text)")
                 Circle()
-                    .fill(dotColor)
+                    .fill(task.dot.color)
                     .frame(width: 6, height: 6)
                     .accessibilityHidden(true)
                 Text(task.item.text)
@@ -61,14 +61,6 @@ struct TodoRow: View {
         .padding(.horizontal, 8)
         .frame(height: 34)
         .accessibilityElement(children: .contain)
-    }
-
-    private var dotColor: Color {
-        switch task.dot {
-        case .overdue: Color.Margin.statusOverdue
-        case .next: Color.Margin.accentHighlighter
-        case .later: Color.Margin.textDim
-        }
     }
 }
 

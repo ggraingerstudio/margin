@@ -64,7 +64,13 @@ final class PanelController {
         panel.setFrame(model.geometry.closedFrame, display: true)
         panel.contentView?.layoutSubtreeIfNeeded()
         panel.orderFrontRegardless()
-        DispatchQueue.main.async { [model] in
+        Task { [model, home] in
+            // The first tasks take a few milliseconds to load. Wait for them, or the dots would
+            // show up in the open before the chin is out. Never wait long.
+            let deadline = ContinuousClock.now + .milliseconds(500)
+            while home.contents == nil, ContinuousClock.now < deadline {
+                try? await Task.sleep(for: .milliseconds(10))
+            }
             let reduceMotion = Self.reduceMotion
             withAnimation(reduceMotion ? nil : LaunchMotion.chinOut) { model.showsChin = true }
             withAnimation(reduceMotion ? nil : LaunchMotion.markIn) { model.showsChinMark = true }

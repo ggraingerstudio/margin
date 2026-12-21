@@ -25,17 +25,12 @@ final class NotchModel {
     var quickActionsEngaged = false
     /// Lists and Notes have slid out from behind the logo button.
     var quickActionsSidesOut = false
-    /// Open tasks in Up next. The dots arrive with GGS-120; until then there are none, so the
-    /// chin shows the Margin mark.
-    var upNextCount = 0
     /// The panel's screen stack; also where a click on the notch reopens it.
     var router = PanelRouter()
     /// The message under the open panel.
     let toasts = ToastModel()
     /// Height of the open panel. Follows the showing screen's content.
     var openHeight: CGFloat = 320
-    /// Chin width: the logo width until the dots arrive (GGS-120).
-    var chinWidth: CGFloat = Size.chinWidthLogo
 
     init(geometry: NotchGeometry) {
         self.geometry = geometry
@@ -58,6 +53,16 @@ struct NotchView: View {
     /// Links the chin's mark and the logo button's, so the mark travels between them.
     @Namespace private var glyphSpace
     @State private var isChinHovered = false
+    @AppStorage(ShellPreferences.showTaskDotsKey) private var showsTaskDots = true
+
+    /// Empty when there are no tasks or the setting is off; the chin then shows the Margin mark.
+    private var dots: [RankedTask] {
+        showsTaskDots ? home.upNext : []
+    }
+
+    private var chinWidth: CGFloat {
+        ChinDots.chinWidth(dots: dots.count)
+    }
 
     private var notch: CGRect {
         model.geometry.notch
@@ -73,13 +78,26 @@ struct NotchView: View {
 
             ChinShape(shoulder: NotchMetrics.chinShoulder)
                 .fill(Color.Margin.bgNotch)
-                .frame(width: model.chinWidth, height: metrics.chinHeight)
+                .frame(width: chinWidth, height: metrics.chinHeight)
                 .scaleEffect(x: model.showsChin ? 1 : 0.7, y: model.showsChin ? 1 : 0, anchor: .top)
                 .offset(y: notch.height)
 
-            // With no tasks the chin shows the Margin mark; the dots replace it (GGS-120).
+            if !dots.isEmpty {
+                ChinDots(tasks: dots)
+                    .frame(height: metrics.chinHeight)
+                    .scaleEffect(model.isOpen ? Size.dotScaleOpen : 1)
+                    .scaleEffect(model.showsChinMark ? 1 : 0)
+                    // The open panel's close arrow takes their place on hover.
+                    .opacity(!model.showsChinMark || showsCloseArrow ? 0 : 1)
+                    .offset(y: notch.height)
+                    .transition(.opacity)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+
+            // With no tasks the chin shows the Margin mark.
             // While Quick actions or the panel are out, the mark lives on the logo button instead.
-            if model.upNextCount == 0, !model.showsQuickActions, !model.isOpen {
+            if dots.isEmpty, !model.showsQuickActions, !model.isOpen {
                 MarginGlyph()
                     .fill(Color.Margin.textPrimary)
                     .matchedGeometryEffect(id: GlyphID.mark, in: glyphSpace)
@@ -103,7 +121,7 @@ struct NotchView: View {
 
             // The click target for the notch and chin, above the shapes.
             Color.clear
-                .frame(width: max(notch.width, model.chinWidth), height: notch.height + metrics.chinHeight)
+                .frame(width: max(notch.width, chinWidth), height: notch.height + metrics.chinHeight)
                 .contentShape(Rectangle())
                 .onTapGesture(perform: onTapNotch)
                 .onHover { hovering in
@@ -111,6 +129,7 @@ struct NotchView: View {
                 }
                 .accessibilityElement()
                 .accessibilityLabel(model.isOpen ? "Close Margin" : "Open Margin")
+                .accessibilityValue(ChinDots.summary(dots, total: home.contents?.upNext.count ?? 0))
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction(.default, onTapNotch)
 
@@ -188,13 +207,13 @@ struct NotchView: View {
 
     /// With no notch, the panel grows out of the pill, so it starts at the pill's width.
     private var closedBodyWidth: CGFloat {
-        model.geometry.hasNotch ? notch.width : model.chinWidth
+        model.geometry.hasNotch ? notch.width : chinWidth
     }
 
     /// The open panel's chin closes it. With no tasks the arrow always shows; with tasks the
-    /// dots stay, and the arrow takes their place on hover (GGS-120 hides the dots to match).
+    /// dots stay, and the arrow takes their place on hover.
     private var showsCloseArrow: Bool {
-        model.isOpen && (model.upNextCount == 0 || isChinHovered)
+        model.isOpen && (dots.isEmpty || isChinHovered)
     }
 }
 

@@ -16,10 +16,12 @@ extension KeyboardShortcuts.Name {
 enum ShellPreferences {
     static let showQuickActionsOnHoverKey = "showQuickActionsOnHover"
     static let displayChoiceKey = "showOnDisplay"
+    /// "Show task dots", on by default. Read by `NotchView`.
+    static let showTaskDotsKey = "showTaskDots"
 
     /// Registers defaults. Call once at launch.
     static func register(in defaults: UserDefaults = .standard) {
-        defaults.register(defaults: [showQuickActionsOnHoverKey: true])
+        defaults.register(defaults: [showQuickActionsOnHoverKey: true, showTaskDotsKey: true])
     }
 
     /// "Show quick actions on hover", on by default.
