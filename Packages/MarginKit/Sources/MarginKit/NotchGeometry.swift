@@ -98,6 +98,26 @@ public struct NotchGeometry: Equatable, Sendable {
         notch.union(chin(width: metrics.chinWidthMax)).integral
     }
 
+    /// The Quick actions row (Lists · Home · Notes), centered under the widest chin with
+    /// `gap` points of space between them. Figma 24:1548.
+    public func quickActionsRow(size: CGSize, gap: CGFloat) -> CGRect {
+        let chin = chin(width: metrics.chinWidthMax)
+        return CGRect(
+            x: notch.midX - size.width / 2,
+            y: chin.minY - gap - size.height,
+            width: size.width,
+            height: size.height
+        )
+    }
+
+    /// The window frame while Quick actions show: the closed frame plus the row under it,
+    /// with `margin` points around the row. The margin is the hover hitbox, and room for the
+    /// row to scale past its size while it pops in without being cropped.
+    public func quickActionsFrame(rowSize: CGSize, gap: CGFloat, margin: CGFloat = 0) -> CGRect {
+        let row = quickActionsRow(size: rowSize, gap: gap).insetBy(dx: -margin, dy: -margin)
+        return closedFrame.union(row).intersection(screenFrame).integral
+    }
+
     /// The window frame while open with content of the given height, measured from the top
     /// of the screen. The width is clamped to the screen and never narrower than the notch.
     public func openFrame(height: CGFloat) -> CGRect {

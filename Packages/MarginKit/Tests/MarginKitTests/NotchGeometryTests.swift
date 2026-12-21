@@ -109,6 +109,24 @@ struct NotchGeometryTests {
         #expect(open.maxY == screen.frame.maxY)
     }
 
+    @Test(arguments: notched)
+    func quickActionsSitUnderTheChin(_ screen: Screen) {
+        let geometry = Self.geometry(screen)
+        let size = CGSize(width: 228, height: 40)
+        let row = geometry.quickActionsRow(size: size, gap: 18)
+        let chin = geometry.chin(width: Self.metrics.chinWidthMax)
+        #expect(row.midX == geometry.notch.midX)
+        #expect(row.maxY == chin.minY - 18)
+        let frame = geometry.quickActionsFrame(rowSize: size, gap: 18)
+        #expect(frame.contains(row))
+        #expect(frame.contains(geometry.closedFrame))
+        #expect(geometry.openFrame(height: 320).contains(frame))
+
+        let padded = geometry.quickActionsFrame(rowSize: size, gap: 18, margin: 16)
+        #expect(padded.contains(row.insetBy(dx: -16, dy: -16)))
+        #expect(padded.maxY == screen.frame.maxY)
+    }
+
     @Test func openFrameNeverShrinksBelowTheClosedShape() {
         let geometry = Self.geometry(Self.notched[0])
         let open = geometry.openFrame(height: 10)

@@ -28,15 +28,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         MarginFonts.register()
+        ShellPreferences.register()
 
         let panel = PanelController()
         panel.show()
         panelController = panel
 
         #if DEBUG
-            // `open Margin.app --args -MarginOpenOnLaunch YES` opens the panel right away.
+            // `open Margin.app --args -MarginOpenOnLaunch YES` opens the panel right away;
+            // `-MarginQuickActionsOnLaunch YES` shows Quick actions as ⌥↓ would.
             if UserDefaults.standard.bool(forKey: "MarginOpenOnLaunch") {
                 panel.open()
+            } else if UserDefaults.standard.bool(forKey: "MarginQuickActionsOnLaunch") {
+                panel.showQuickActions(fromKeyboard: true)
             }
         #endif
 
