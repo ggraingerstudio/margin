@@ -53,17 +53,21 @@ final class OutlineEditor {
     /// Open under a task while its due date is being set.
     var dueDraft: DueDraft?
 
+    /// The open ••• menu.
+    let menu: MenuModel
+
     @ObservationIgnored let database: MarginDatabase
     @ObservationIgnored private let commands: CommandLog
     @ObservationIgnored private let toasts: ToastModel
     @ObservationIgnored private let home: HomeModel
     @ObservationIgnored private var lastStep: Task<Void, Never>?
 
-    init(database: MarginDatabase, commands: CommandLog, toasts: ToastModel, home: HomeModel) {
+    init(database: MarginDatabase, commands: CommandLog, toasts: ToastModel, home: HomeModel, menu: MenuModel) {
         self.database = database
         self.commands = commands
         self.toasts = toasts
         self.home = home
+        self.menu = menu
     }
 
     // MARK: - What's on screen

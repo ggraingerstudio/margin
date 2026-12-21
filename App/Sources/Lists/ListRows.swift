@@ -15,8 +15,12 @@ struct OutlineLine<Content: View>: View {
         editor.drag?.id == row.id
     }
 
+    /// A row stays lit while its menu is open, and the others don't light up under it.
     private var isLit: Bool {
-        (isHovered && editor.drag == nil) || isDragging
+        if let open = editor.menu.openID {
+            return open == row.id
+        }
+        return (isHovered && editor.drag == nil) || isDragging
     }
 
     var body: some View {
@@ -155,7 +159,7 @@ struct TaskLine: View {
                     .accessibilityLabel("\(count.done) of \(count.total) done")
             }
             if isHovered {
-                RowMenu(item: item, editor: editor)
+                RowMenuButton(item: item, menu: editor.menu)
             }
         }
     }
@@ -236,36 +240,17 @@ struct TaskMeta: View {
     }
 }
 
-/// The ••• on a hovered row. What else goes in it is GGS-161.
-struct RowMenu: View {
+/// The ••• on a hovered row.
+struct RowMenuButton: View {
     let item: Item
-    let editor: OutlineEditor
+    let menu: MenuModel
 
     var body: some View {
-        Menu {
-            if item.kind == .task {
-                if item.state == .open {
-                    Button(item.due == nil ? "Add Due Date…" : "Change Due Date…") { editor.editDue(of: item) }
-                    Divider()
-                }
-                Button(item.state == .skipped ? "Don't Skip" : "Skip") { editor.skip(item) }
-                Button("Nest") { editor.nest(item.id) }
-                Button("Un-nest") { editor.unnest(item.id) }
-                    .disabled(item.parentID == nil)
-            }
-            Button("Move Up") { editor.shift(item.id, down: false) }
-            Button("Move Down") { editor.shift(item.id, down: true) }
-            Divider()
-            Button(item.kind == .section ? "Delete Section" : "Delete", role: .destructive) { editor.delete(item) }
-        } label: {
-            Image("icon-more")
-        }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
-        .buttonStyle(.margin(.icon))
-        .fixedSize()
-        .help("More")
-        .accessibilityLabel("More for \(item.text)")
+        Button { menu.open(item.id) } label: { Image("icon-more") }
+            .buttonStyle(.margin(.icon))
+            .menuAnchor(isOpen: menu.openID == item.id)
+            .help("More")
+            .accessibilityLabel("More for \(item.text)")
     }
 }
 
@@ -332,7 +317,7 @@ struct SectionLine: View {
                 .accessibilityLabel("\(count.done) of \(count.total) done")
             Spacer(minLength: 0)
             if isHovered {
-                RowMenu(item: item, editor: editor)
+                RowMenuButton(item: item, menu: editor.menu)
             }
         }
     }

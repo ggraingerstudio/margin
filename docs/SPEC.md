@@ -175,12 +175,13 @@ A list is a title and lines; Tab makes a hierarchy and ` ## ` makes a section. F
 **Due dates**
 
 - Words that set a date, list or priority turn yellow as you type them (high priority turns red-orange). Home shows chips for them under the field; a list shows the result at the end of the line.
-- A task's ••• has "Add Due Date…", and its date label can be clicked. Either opens a due box under the task: pick a suggestion or type a date. "No date" removes it.
+- A task's ••• has "Add due date…", and its date label can be clicked. Either opens a due box under the task: pick a suggestion or type a date. "No date" removes it.
 
 **Tracking and the ••• menu**
 
 - One list is tracked at a time, and its tasks are the notch dots. It is Today until you pick another. A yellow dot marks it on the Lists page.
 - Hovering a list's count ("10/12") shows •••, with Track in notch, Rename and, apart from them, Hold to delete. The list's own page has the same menu.
+- Every ••• opens the same kind of menu, drawn by Margin. A task's has its due date, Skip, Nest, Un-nest, Move up, Move down and, apart from them, Hold to delete. A section's has Move up, Move down and Hold to delete section. A short panel grows to fit an open menu.
 - Deleting takes a press of about a second, and the toast can undo it. Today can only be tracked.
 
 **Row rules**
