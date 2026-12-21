@@ -1,5 +1,5 @@
 <!--
-  Exported from the Claude Doc "Margin — Product & Build Spec (v1)", revision 42, on 2026-12-20.
+  Exported from the Claude Doc "Margin — Product & Build Spec (v1)", revision 45, on 2026-12-20.
   Source: https://claude.ai/artifact/Ctxy6QXfPd9Mu1wiTqRPd6
   Do not edit here. Change the Doc, then re-export over this file.
 -->
@@ -115,7 +115,7 @@ Closed, Margin is exactly the notch plus a small chin under it; open, the panel 
 **Open state**
 
 - The panel grows down and out from the notch (about 520 pt wide in the frames; take exact sizes from the "Margin / Size" variables).
-- The dots stay in the chin under the notch, scaled to 1.4×.
+- The dots stay in the chin under the notch, scaled to 1.4×. Hovering the chin swaps them for a small up arrow that closes the panel. With no tasks, the arrow always shows in place of the Margin mark, which moves to the Logo button.
 - Global nav row, 68 px tall in both states: Search (left) · Lists pill · Logo button (Home) · Notes pill · Settings (right). Buttons are 28 px tall with an 8 px radius.
 
 **Opening and closing**
@@ -125,7 +125,7 @@ Closed, Margin is exactly the notch plus a small chin under it; open, the panel 
 | Click the notch or chin | Opens to the last screen (Home on first open) |
 | ⌥Space anywhere (rebindable) | Opens to Home with the capture field focused |
 | Hover the notch for 500 ms, or press ⌥↓ (rebindable) | Shows Quick actions: the Lists pill, Logo button and Notes pill floating under the chin. Clicking one opens the panel on that page. Hover can be turned off in Settings. |
-| Esc, click outside, or ⌥Space again | Closes. Unsaved text is kept as a draft. |
+| Esc, click outside, click the notch or chin, or ⌥Space again | Closes. Unsaved text is kept as a draft. |
 | Logo button | Goes to Home |
 
 Quick actions use the Float variants of the nav buttons (Figma 24:1548); a trackpad gesture for them is a later exploration. The panel never activates Margin as the frontmost app; the app you were in keeps focus when the panel closes.
@@ -292,7 +292,7 @@ Both global shortcuts, ⌥Space and ⌥↓, can be rebound in Settings, and ever
 
 **Interaction states (Components page):** Button / Icon, Primary, Nav Pill (Panel / Float / Selected) and Logo each have Default, Hover and Pressed. Hover eases in over 120 ms (ease-out), press over 60 ms, and both revert on release or mouse-out. Colors come from `state/hover`, `state/pressed`, `state/selected-hover`, `state/selected-pressed`, `accent/hover`, `accent/pressed`.
 
-**Panel motion:** open and close are one spring from the notch rect (target about 350 ms, no bounce past the notch line). Keycap glyphs ⌘ ⌥ ↵ render with the system font or key icons, since several mono fonts lack them.
+**Panel motion:** open and close are one spring from the notch rect (target about 350 ms, no bounce past the notch line). At launch the chin pops out of the notch and the Margin mark pops in after it; quitting plays the same in reverse. Reduce Motion skips both. Keycap glyphs ⌘ ⌥ ↵ render with the system font or key icons, since several mono fonts lack them.
 
 ## Design system: Figma → Swift
 

@@ -24,7 +24,7 @@ flowchart LR
     quick -- Logo --> home
     quick -- Notes --> notes
     quick -- "Esc, click away" --> closed
-    panel -- "Esc, click outside, ⌥Space" --> closed
+    panel -- "Esc, click outside, click notch, ⌥Space" --> closed
 ```
 
 - **Closed:** the chin, showing up to 5 dots or the Margin mark.
