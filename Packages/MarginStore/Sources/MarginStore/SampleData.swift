@@ -53,8 +53,9 @@
         }
 
         private static func insertLists(_ db: Database, now: Date) throws {
-            let lists = [("Release v0.3", 5, 9), ("Groceries", 2, 7), ("Weekly review", 0, 6), ("Personal", 0, 0)]
-            for (entry, key) in zip(lists, SortKey.sequence(lists.count, after: SortKey.first)) {
+            try insertRelease(db, now: now)
+            let lists = [("Groceries", 2, 7), ("Weekly review", 0, 6), ("Personal", 0, 0)]
+            for (entry, key) in zip(lists, SortKey.sequence(lists.count, after: "a1")) {
                 let list = TaskList(title: entry.0, sortKey: key, record: RecordInfo(createdAt: now))
                 try list.insert(db)
                 for (index, key) in SortKey.sequence(entry.2).enumerated() {
@@ -69,6 +70,54 @@
                     ).insert(db)
                 }
             }
+        }
+
+        /// Figma's list page (25:2059): sections, nesting, and something done, skipped and late.
+        private static func insertRelease(_ db: Database, now: Date) throws {
+            let list = TaskList(
+                title: "Release v0.3",
+                dueAt: now.addingTimeInterval(86400 * 4),
+                sortKey: "a1",
+                record: RecordInfo(createdAt: now)
+            )
+            try list.insert(db)
+            let sections: [(String, [(String, Item.State)])] = [
+                ("Prep", [("Freeze main", .done), ("Bump version", .done), ("Changelog", .done)]),
+                ("Build & sign", [
+                    ("macOS universal", .done), ("> Notarize", .done),
+                    ("Windows installer", .open), ("Linux AppImage", .skipped),
+                ]),
+                ("Announce", [("Draft post", .open), ("Post in Discord", .open)]),
+            ]
+            func add(_ text: String, _ state: Item.State?, under parent: UUID?, key: String) throws -> UUID {
+                let item = Item(
+                    listID: list.id,
+                    parentID: parent,
+                    kind: state == nil ? .section : .task,
+                    text: text,
+                    sortKey: key,
+                    state: state ?? .open,
+                    due: text == "Draft post" ? DueDate(date: now.addingTimeInterval(-3600), hasTime: true) : nil,
+                    completedAt: state == .done ? now.addingTimeInterval(-86400) : nil,
+                    record: RecordInfo(createdAt: now)
+                )
+                try item.insert(db)
+                return item.id
+            }
+            let keys = SortKey.sequence(sections.count + 1)
+            for ((title, tasks), key) in zip(sections, keys) {
+                let section = try add(title, nil, under: nil, key: key)
+                var last = section
+                for ((text, state), key) in zip(tasks, SortKey.sequence(tasks.count)) {
+                    // "> " goes under the task before it.
+                    if text.hasPrefix("> ") {
+                        _ = try add(String(text.dropFirst(2)), state, under: last, key: key)
+                    } else {
+                        last = try add(text, state, under: section, key: key)
+                    }
+                }
+            }
+            _ = try add("Close milestone", .open, under: nil, key: keys[sections.count])
         }
 
         private static func insertNotes(_ db: Database, now: Date) throws {

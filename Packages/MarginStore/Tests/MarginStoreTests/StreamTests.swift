@@ -105,4 +105,30 @@ struct StreamTests {
         #expect(home.lists.map(\.done) == [0, 0, 2])
         #expect(home.lists.map(\.total) == [1, 0, 3])
     }
+
+    @Test func listsCountOverdueAndTodayStartsFreshEachDay() async throws {
+        let database = try MarginDatabase.inMemory()
+        let work = makeList("Work")
+        let midnight = utcCalendar.startOfDay(for: testNow)
+        try await database.writer.write { db in
+            try work.insert(db)
+            for (offset, list) in [(-1.0, TaskList.todayID), (-13 * 3600, TaskList.todayID), (-13 * 3600, work.id)] {
+                var done = makeItem("done", in: list)
+                done.state = .done
+                done.completedAt = testNow.addingTimeInterval(offset)
+                try done.insert(db)
+            }
+            try makeItem("late", in: work.id, due: testNow.addingTimeInterval(-60)).insert(db)
+            try makeItem("soon", in: work.id, due: testNow.addingTimeInterval(60)).insert(db)
+            var allDay = makeItem("all day", in: work.id)
+            allDay.due = DueDate(date: midnight, hasTime: false)
+            try allDay.insert(db)
+        }
+        var stream = database.home(calendar: utcCalendar, now: { testNow }).makeAsyncIterator()
+        let lists = try #require(try await stream.next()).lists
+        #expect(lists.map(\.done) == [1, 1])
+        #expect(lists.map(\.total) == [1, 4])
+        #expect(lists.map(\.overdue) == [0, 1])
+        #expect(lists.map(\.hasDates) == [false, true])
+    }
 }

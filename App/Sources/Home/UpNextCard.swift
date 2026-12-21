@@ -45,11 +45,7 @@ struct TodoRow: View {
         HStack(spacing: 8) {
             HStack(spacing: 10) {
                 Button(action: onComplete) {
-                    if dot.isFinishing {
-                        CheckedBox()
-                    } else {
-                        Image("icon-checkbox")
-                    }
+                    Image(dot.isFinishing ? "icon-checkbox-done" : "icon-checkbox")
                 }
                 .buttonStyle(CheckboxStyle())
                 .allowsHitTesting(!dot.isFinishing)
@@ -97,24 +93,7 @@ struct SourceBadge: View {
     }
 }
 
-/// A checked checkbox (Figma "Checkbox", done).
-private struct CheckedBox: View {
-    var body: some View {
-        RoundedRectangle(cornerRadius: 4)
-            .fill(Color.Margin.accentHighlighter)
-            .frame(width: 14, height: 14)
-            .overlay {
-                Image("icon-check")
-                    .renderingMode(.template)
-                    .resizable()
-                    .frame(width: 12, height: 12)
-                    .foregroundStyle(Color.Margin.bgNotch)
-            }
-            .frame(width: 16, height: 16)
-    }
-}
-
-private struct CheckboxStyle: ButtonStyle {
+struct CheckboxStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         HoverColor(rest: Color.Margin.textMuted, configuration: configuration)
             // A bigger target than the 16 pt box, without moving anything.
