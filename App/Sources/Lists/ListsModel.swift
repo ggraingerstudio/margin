@@ -1,4 +1,5 @@
 import AppKit
+import MarginDesign
 import MarginKit
 import MarginStore
 import Observation
@@ -21,6 +22,10 @@ final class ListsModel {
     private(set) var draft: Draft?
     /// The new title while a list is being renamed.
     var renaming: String?
+    /// Which list `renaming` is for.
+    private(set) var renamingID: UUID?
+    /// The list whose ••• menu is open.
+    private(set) var menuID: UUID?
     /// The lines of the list on screen.
     let editor: OutlineEditor
 
@@ -45,6 +50,15 @@ final class ListsModel {
     /// Every list, Today first.
     var index: [ListProgress] {
         home.contents?.lists ?? []
+    }
+
+    /// The list whose tasks are the notch dots.
+    var trackedID: UUID {
+        home.contents?.trackedListID ?? TaskList.todayID
+    }
+
+    var menuList: TaskList? {
+        index.first { $0.id == menuID }?.list
     }
 
     var draftTitle: String {
@@ -107,6 +121,38 @@ final class ListsModel {
         }
     }
 
+    // MARK: - The ••• menu
+
+    func openMenu(for id: UUID) {
+        withAnimation(Motion.hover) { menuID = id }
+    }
+
+    func closeMenu() {
+        guard menuID != nil else { return }
+        withAnimation(Motion.hover) { menuID = nil }
+    }
+
+    /// Makes a list the notch dots, or goes back to Today if it already is.
+    func toggleTracking(_ list: TaskList) {
+        closeMenu()
+        let isTracked = trackedID == list.id
+        let id = isTracked ? TaskList.todayID : list.id
+        Task {
+            do {
+                try await database.track(id)
+                toasts.show("Tracking \(isTracked ? "Today" : list.title)")
+            } catch {
+                report(error)
+            }
+        }
+    }
+
+    func startRenaming(_ list: TaskList) {
+        closeMenu()
+        renamingID = list.id
+        renaming = list.title
+    }
+
     /// Typing in the title. Ignored once renaming ends: the field reports its text a last time
     /// as it goes away.
     func setNewTitle(_ title: String) {
@@ -123,6 +169,7 @@ final class ListsModel {
     }
 
     func delete(_ list: TaskList) {
+        closeMenu()
         perform(.deleteList(list.id), toast: "Deleted \(list.title)")
     }
 

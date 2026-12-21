@@ -20,8 +20,12 @@ public struct ListProgress: Identifiable, Hashable, Sendable {
 
 /// Everything Home shows.
 public struct HomeContents: Hashable, Sendable {
-    /// Open tasks in Up next order, all of them.
+    /// Open tasks in Up next order, all of them. The first five are the notch dots.
     public var upNext: [Item]
+    /// The list the dots come from. Today unless the user tracks another.
+    public var trackedListID: UUID
+    /// What's planned for today, whichever list is tracked. The same as `upNext` for Today.
+    public var today: [Item]
     /// Tasks checked off today, in any list.
     public var doneToday: Set<UUID>
     public var pinnedNotes: [NoteSummary]
@@ -48,8 +52,12 @@ extension MarginDatabase {
         WHERE item.deletedAt IS NULL AND list.deletedAt IS NULL
             AND item.state = 'done' AND item.completedAt >= ? AND item.completedAt < ?
         """, arguments: [calendar.startOfDay(for: now), UpNext.startOfTomorrow(now: now, calendar: calendar)])
+        let today = try fetchUpNext(db, now: now, calendar: calendar)
+        let tracked = try fetchTrackedList(db)
         return try HomeContents(
-            upNext: fetchUpNext(db, now: now, calendar: calendar),
+            upNext: tracked == TaskList.todayID ? today : UpNext.tasks(tracked: fetchItems(db, inList: tracked)),
+            trackedListID: tracked,
+            today: today,
             doneToday: doneToday,
             pinnedNotes: fetchNotes(db, pinned: true),
             recentNotes: fetchNotes(db, pinned: false, limit: 3),

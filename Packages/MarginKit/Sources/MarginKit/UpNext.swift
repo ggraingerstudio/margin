@@ -1,7 +1,8 @@
 import Foundation
 
 /// The order of open tasks that Home and the notch dots share: Today in the user's order, then
-/// tasks from other lists that are due today or overdue, by due time.
+/// tasks from other lists that are due today or overdue, by due time. While another list is
+/// tracked, it's that list's tasks alone.
 public enum UpNext {
     /// `today` is everything in the Today list; `others` is tasks from other lists.
     ///
@@ -18,6 +19,11 @@ public enum UpNext {
             .sorted { ($0.date, $0.item.id.uuidString) < ($1.date, $1.item.id.uuidString) }
             .map(\.item)
         return mine + due
+    }
+
+    /// Every open task in a tracked list, in the user's order, whenever it's due.
+    public static func tasks(tracked items: [Item]) -> [Item] {
+        Outline.rows(items).map(\.item).filter(isOpenTask)
     }
 
     public static func startOfTomorrow(now: Date, calendar: Calendar) -> Date {

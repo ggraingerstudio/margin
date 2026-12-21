@@ -79,7 +79,7 @@ final class HomeModel {
             self.contents = contents
             upNext = state.ranked
         }
-        let next = UpNext.nextChange(in: contents.upNext, now: now, calendar: .autoupdatingCurrent)
+        let next = UpNext.nextChange(in: contents.upNext + contents.today, now: now, calendar: .autoupdatingCurrent)
         refresh?.cancel()
         refresh = Task { [weak self] in
             try? await Task.sleep(for: .seconds(max(0, next.timeIntervalSinceNow) + 0.1))

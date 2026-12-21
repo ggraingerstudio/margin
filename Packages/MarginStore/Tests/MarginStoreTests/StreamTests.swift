@@ -106,6 +106,51 @@ struct StreamTests {
         #expect(home.lists.map(\.total) == [1, 0, 3])
     }
 
+    @Test func trackedListIsTheDots() async throws {
+        let database = try MarginDatabase.inMemory()
+        let commands = CommandLog(database)
+        let trip = makeList("Trip")
+        try await database.writer.write { db in
+            try trip.insert(db)
+            try makeItem("today").insert(db)
+            var section = makeItem("Pack", in: trip.id, key: "a0")
+            section.kind = .section
+            try section.insert(db)
+            var socks = makeItem("socks", in: trip.id)
+            socks.parentID = section.id
+            try socks.insert(db)
+            try makeItem("next week", in: trip.id, key: "a1", due: testNow.addingTimeInterval(7 * 86400)).insert(db)
+            var done = makeItem("done", in: trip.id, key: "a2")
+            done.state = .done
+            done.completedAt = testNow
+            try done.insert(db)
+        }
+        func home() async throws -> HomeContents {
+            try await database.writer.read { try MarginDatabase.fetchHome($0, now: testNow, calendar: utcCalendar) }
+        }
+        #expect(try await home().trackedListID == TaskList.todayID)
+
+        try await database.track(trip.id)
+        let tracked = try await home()
+        #expect(tracked.trackedListID == trip.id)
+        #expect(tracked.upNext.map(\.text) == ["socks", "next week"])
+        #expect(tracked.today.map(\.text) == ["today"])
+
+        // Deleting it goes back to Today, and undo tracks it again.
+        let deletion = try await commands.perform(.deleteList(trip.id))
+        #expect(try await home().trackedListID == TaskList.todayID)
+        #expect(try await home().upNext.map(\.text) == ["today"])
+        await #expect(throws: CommandError.notFound(trip.id)) { try await database.track(trip.id) }
+        try await commands.undo(deletion?.id)
+        #expect(try await home().trackedListID == trip.id)
+
+        // Only one at a time.
+        try await database.track(TaskList.todayID)
+        #expect(try await home().trackedListID == TaskList.todayID)
+        let rows = try await database.writer.read { try Int.fetchOne($0, sql: "SELECT count(*) FROM setting") }
+        #expect(rows == 1)
+    }
+
     @Test func listsCountOverdueAndTodayStartsFreshEachDay() async throws {
         let database = try MarginDatabase.inMemory()
         let work = makeList("Work")

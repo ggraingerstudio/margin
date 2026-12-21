@@ -7,17 +7,26 @@ struct UpNextCard: View {
     let dots: [ShownDot]
     /// Every task in Up next, including the ones past the top five.
     let total: Int
+    /// The tracked list, which they come from.
+    let list: TaskList?
     let onComplete: (Item) -> Void
-    let onOpenToday: () -> Void
+    let onOpenList: () -> Void
+
+    private var isToday: Bool {
+        list?.id ?? TaskList.todayID == TaskList.todayID
+    }
 
     var body: some View {
         HomeCard(title: "Up next", detail: total > 0 ? "\(min(total, UpNext.dotLimit)) of \(total)" : nil) {
-            Button("Today →", action: onOpenToday)
+            Button("\(list?.displayTitle ?? "Today") →", action: onOpenList)
                 .buttonStyle(TextLinkStyle())
-                .accessibilityLabel("Open Today")
+                .lineLimit(1)
+                .accessibilityLabel("Open \(list?.title ?? "Today")")
         } content: {
             if dots.isEmpty {
-                HomeHint(text: "Type anything above and press ↵. That's a todo.")
+                HomeHint(text: isToday
+                    ? "Type anything above and press ↵. That's a todo."
+                    : "Nothing left in \(list?.title ?? "this list").")
             }
             ForEach(dots) { dot in
                 TodoRow(dot: dot) { onComplete(dot.item) }
