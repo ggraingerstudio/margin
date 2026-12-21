@@ -53,7 +53,7 @@ struct NoteTests {
         #expect(try await summary(id)?.tags == ["books"])
     }
 
-    @Test func cantEditANoteThatIsntThere() async throws {
+    @Test func cantEditANoteThatIsntThere() async {
         let id = UUID()
         await #expect(throws: CommandError.notFound(id)) {
             try await log.perform(.editNote(id, title: "x", body: ""))
