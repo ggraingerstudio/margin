@@ -6,7 +6,7 @@ import MarginMCP
 import MarginStore
 
 /// Margin runs as an agent app (`LSUIElement`): no Dock icon, no main window.
-/// The notch panel arrives in GGS-91; until then the menu bar item is the only UI.
+/// The notch panel (`PanelController`) is the only window; the menu bar item is a fallback.
 @main
 enum MarginMain {
     @MainActor
@@ -24,26 +24,25 @@ enum MarginMain {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var menuBarItem: MenuBarItem?
+    private var panelController: PanelController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         MarginFonts.register()
+
+        let panel = PanelController()
+        panel.show()
+        panelController = panel
+
+        #if DEBUG
+            // `open Margin.app --args -MarginOpenOnLaunch YES` opens the panel right away.
+            if UserDefaults.standard.bool(forKey: "MarginOpenOnLaunch") {
+                panel.open()
+            }
+        #endif
+
         menuBarItem = MenuBarItem(
-            onOpen: { PanelController.shared.open() },
-            onSettings: { PanelController.shared.openSettings() }
+            onOpen: { [weak panel] in panel?.open() },
+            onSettings: { [weak panel] in panel?.openSettings() }
         )
-    }
-}
-
-/// Placeholder for the notch panel (GGS-91) and the Settings screen (GGS-125).
-@MainActor
-final class PanelController {
-    static let shared = PanelController()
-
-    func open() {
-        NSLog("Margin: open panel (not implemented yet, see GGS-91)")
-    }
-
-    func openSettings() {
-        NSLog("Margin: open Settings (not implemented yet, see GGS-125)")
     }
 }
