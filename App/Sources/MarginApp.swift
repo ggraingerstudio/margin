@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var menuBarItem: MenuBarItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        MarginFonts.register()
         menuBarItem = MenuBarItem(
             onOpen: { PanelController.shared.open() },
             onSettings: { PanelController.shared.openSettings() }

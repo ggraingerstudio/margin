@@ -47,8 +47,8 @@ run: build ## Build and launch Margin
 	@pkill -x Margin 2>/dev/null || true
 	open "$(APP)"
 
-tokens: ## Regenerate MarginDesign tokens from Figma (GGS-102)
-	@echo "Not implemented yet: see GGS-102 (scripts/sync-tokens)." && exit 1
+tokens: ## Regenerate Tokens.generated.swift from design/tokens.json
+	swift scripts/sync-tokens.swift
 
 clean: ## Remove build products and the generated project
 	rm -rf build $(PROJECT)

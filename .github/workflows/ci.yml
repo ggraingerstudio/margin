@@ -46,6 +46,9 @@ jobs:
       - name: SwiftLint
         run: swiftlint lint --strict --reporter github-actions-logging
 
+      - name: Design tokens up to date
+        run: swift scripts/sync-tokens.swift --check
+
   app-macos:
     name: Build & test (macOS)
     runs-on: macos-26

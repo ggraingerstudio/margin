@@ -9,7 +9,7 @@ let package = Package(
         .library(name: "MarginDesign", targets: ["MarginDesign"]),
     ],
     targets: [
-        .target(name: "MarginDesign"),
+        .target(name: "MarginDesign", resources: [.copy("Fonts")]),
         .testTarget(name: "MarginDesignTests", dependencies: ["MarginDesign"]),
     ]
 )
