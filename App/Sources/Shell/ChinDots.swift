@@ -5,14 +5,23 @@ import SwiftUI
 /// One dot per task in the top five of Up next, centered in the chin (Figma "Notch / Dot").
 struct ChinDots: View {
     let dots: [ShownDot]
+    /// False before launch finishes and while quitting.
+    let isOut: Bool
 
     var body: some View {
         ZStack {
-            ForEach(dots) { dot in
+            ForEach(Array(dots.enumerated()), id: \.element.id) { index, dot in
                 DotView(dot: dot)
                     .scaleEffect(dot.scale)
                     .opacity(dot.opacity)
                     .background { DotRing(dot: dot) }
+                    .scaleEffect(isOut ? 1 : 0)
+                    // One at a time at launch; all together on the way out.
+                    .transaction(value: isOut) { transaction in
+                        if isOut {
+                            transaction.animation = transaction.animation?.delay(Double(index) * DotMotion.stagger)
+                        }
+                    }
                     .offset(x: dot.slot * ChinDotMetrics.pitch + dot.offset.width, y: dot.offset.height)
                     // The animator fades dots in and out itself.
                     .transition(.identity)
