@@ -46,6 +46,9 @@ struct DueEditor: View {
         .accessibilityLabel("Due date for \(draft.item.text)")
     }
 
+    private static let hint = "type naturally: tmrw · mon 9am · in 2 weeks"
+    private static let notADate = "not a date yet · try tmrw, mon 9am, in 2 weeks"
+
     private var field: some View {
         let shape = RoundedRectangle(cornerRadius: 10)
         return HStack(spacing: 8) {
@@ -107,8 +110,7 @@ struct DueEditor: View {
                 }
                 .accessibilityAddTraits(index == draft.selection ? .isSelected : [])
             }
-            Text(options.isEmpty ? "not a date yet · try tmrw, mon 9am, in 2 weeks"
-                : "type naturally: tmrw · mon 9am · in 2 weeks")
+            Text(options.isEmpty ? Self.notADate : Self.hint)
                 .marginText(.monoMeta)
                 .foregroundStyle(Color.Margin.textDim)
                 .padding(.leading, 8)
