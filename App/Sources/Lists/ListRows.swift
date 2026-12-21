@@ -10,6 +10,7 @@ struct OutlineLine<Content: View>: View {
     let isEditing: Bool
     @ViewBuilder let content: (_ isHovered: Bool) -> Content
     @State private var isHovered = false
+    @Environment(KeySelection.self) private var keys: KeySelection?
 
     private var isDragging: Bool {
         editor.drag?.id == row.id
@@ -20,7 +21,12 @@ struct OutlineLine<Content: View>: View {
         if let open = editor.menu.openID {
             return open == row.id
         }
-        return (isHovered && editor.drag == nil) || isDragging
+        return (isHovered && editor.drag == nil) || isDragging || isSelected
+    }
+
+    /// The arrow keys are on it, or on its •••.
+    private var isSelected: Bool {
+        keys?.selected == .row(row.id) || keys?.selected == .rowMenu(row.id)
     }
 
     var body: some View {
@@ -28,6 +34,13 @@ struct OutlineLine<Content: View>: View {
         content(isLit)
             .padding(.horizontal, 8)
             .frame(height: ListMetrics.height(of: row.item))
+            .background {
+                // Anywhere but the text and the buttons selects the row.
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture { select() }
+            }
+            .keyTarget(.row(row.id), showsRing: !isEditing) { editor.focus = .row(row.id) }
             .background {
                 shape
                     .fill(isDragging ? Color.Margin.bgRaised : isLit ? Color.Margin.bgPanel : .clear)
@@ -60,6 +73,11 @@ struct OutlineLine<Content: View>: View {
             .accessibilityAction(named: "Move down") { editor.shift(row.id, down: true) }
     }
 
+    private func select() {
+        editor.focus = nil
+        keys?.select(.row(row.id))
+    }
+
     private var handle: some View {
         Image("icon-drag")
             .foregroundStyle(Color.Margin.textDim)
@@ -87,6 +105,7 @@ struct LineText: View {
     let color: Color
     var isCrossedOut = false
     var focus: FocusState<OutlineEditor.Focus?>.Binding
+    @Environment(KeySelection.self) private var keys: KeySelection?
 
     var body: some View {
         let isEditing = focus.wrappedValue == .row(item.id)
@@ -110,6 +129,24 @@ struct LineText: View {
                     // Room for the next letter before the text behind it widens.
                     .padding(.trailing, item.kind == .section ? -16 : 0)
             }
+            .overlay(alignment: .leading) {
+                // The field is as wide as the row. Past the end of the text, a click selects.
+                if !isEditing, item.kind == .task {
+                    HStack(spacing: 0) {
+                        Text(text.isEmpty ? " " : text)
+                            .marginText(style)
+                            .lineLimit(1)
+                            .hidden()
+                            .allowsHitTesting(false)
+                        Color.clear
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                editor.focus = nil
+                                keys?.select(.row(item.id))
+                            }
+                    }
+                }
+            }
     }
 }
 
@@ -132,6 +169,7 @@ struct TaskLine: View {
                 TaskCheckbox(item: item, isBlocking: editor.refusals.blockers.contains(item.id)) { editor.toggle(item) }
                 if let dot {
                     RowDot(dot: dot)
+                        .allowsHitTesting(false)
                 }
                 LineText(
                     item: item,
@@ -249,6 +287,7 @@ struct RowMenuButton: View {
         Button { menu.open(item.id) } label: { Image("icon-more") }
             .buttonStyle(.margin(.icon))
             .menuAnchor(isOpen: menu.openID == item.id)
+            .keyTarget(.rowMenu(item.id)) { menu.open(item.id) }
             .help("More")
             .accessibilityLabel("More for \(item.text)")
     }

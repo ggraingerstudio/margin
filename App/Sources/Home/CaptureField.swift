@@ -1,5 +1,6 @@
 import AppKit
 import MarginDesign
+import MarginKit
 import SwiftUI
 
 /// Where every to-do starts (Figma 24:1839). Has the keyboard whenever Home opens.
@@ -8,7 +9,10 @@ struct CaptureField: View {
     @Bindable var model: HomeModel
     let menu: MenuModel
     let preview: CapturePreview
+    /// The list it's going to. Nil until the lists load.
+    let destination: TaskList?
     @FocusState private var focus: Focus?
+    @Environment(KeySelection.self) private var keys: KeySelection?
 
     private enum Focus {
         case text
@@ -43,10 +47,12 @@ struct CaptureField: View {
             }
             if model.newListTitle != nil {
                 newListField
-            } else if let list = preview.list ?? model.destination {
+            } else if let list = destination {
                 DestinationButton(list: list, isMenuOpen: menu.openID == HomeModel.destinationMenuID) {
                     menu.open(HomeModel.destinationMenuID)
                 }
+                .padding(.vertical, 7)
+                .keyTarget(.destination) { menu.open(HomeModel.destinationMenuID) }
             }
         }
         .padding(.leading, 13)
@@ -54,9 +60,22 @@ struct CaptureField: View {
         .frame(height: 42)
         .background(Color.Margin.bgPanel, in: shape)
         .overlay(shape.strokeBorder(focus != nil ? Color.Margin.accentHighlighter : Color.Margin.borderRule))
+        .keyTarget(.capture, radius: NotchMetrics.cardRadius, showsRing: focus == nil) { focus = .text }
         .contentShape(shape)
         .onTapGesture { focus = .text }
         .onAppear { focus = .text }
+        .onChange(of: focus) { _, new in
+            if new == .text {
+                keys?.select(.capture, byKey: keys?.usesKeys ?? false)
+            }
+        }
+        .onChange(of: keys?.selected) { _, new in
+            if new == .capture, focus == nil {
+                focus = .text
+            } else if new != .capture, new != nil, focus == .text {
+                focus = nil
+            }
+        }
         .onChange(of: model.newListTitle == nil) { _, hasEnded in
             focus = hasEnded ? .text : .newList
             // Arriving selects what's typed, and the next letter would replace it.

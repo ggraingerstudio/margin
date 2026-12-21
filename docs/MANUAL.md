@@ -85,7 +85,7 @@ Hover a row to see its drag handle, a date shortcut and **More**.
 
 | Action | Mouse | Keyboard |
 | --- | --- | --- |
-| Move between rows | — | ↑ ↓ |
+| Select a task | Click the row outside its text | ↑ ↓ |
 | Check off | Click the box | Space or ⌘↵ |
 | Skip (cross out, no celebration) | More | ⌘⌫ |
 | Reorder | Drag the handle | ⌥↑ / ⌥↓ |
@@ -184,7 +184,10 @@ Anything an AI app adds shows a small "from Claude" label on its row.
 | ⌘Z / ⇧⌘Z | Panel | Undo / redo |
 | ↵ | Capture field | Add a to-do |
 | ⇧↵ | Capture field | Save as a note |
-| ↑ ↓ | Lists, Home | Move between rows |
+| ↑ ↓ ← → | Anywhere in the panel | Move the selection. ← goes back when nothing is to the left |
+| ↵ | Selection | Open it. On a task in a list, edit it |
+| Space | Selected task | Check it off. On a section, fold it |
+| Esc | Typing in a task | Stop typing and keep it selected |
 | Space or ⌘↵ | Selected task | Check off |
 | ⌘⌫ | Task | Skip, with Undo |
 | Tab / ⇧Tab | Task line | Nest / un-nest |

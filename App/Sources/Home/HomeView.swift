@@ -13,7 +13,12 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 14) {
             header
             let preview = model.preview(model.draft)
-            CaptureField(model: model, menu: menu, preview: preview)
+            CaptureField(
+                model: model,
+                menu: menu,
+                preview: preview,
+                destination: preview.list ?? model.destination
+            )
             if !preview.chips.isEmpty {
                 CaptureChips(preview: preview)
                     .transition(.opacity)
@@ -25,6 +30,7 @@ struct HomeView: View {
                     total: contents.upNext.count,
                     list: contents.lists.first { $0.id == contents.trackedListID }?.list,
                     onComplete: model.complete,
+                    onOpen: { onOpen(.list(id: $0.listID.uuidString)) },
                     onOpenList: { onOpen(.list(id: contents.trackedListID.uuidString)) }
                 )
                 if !contents.pinnedNotes.isEmpty {

@@ -49,7 +49,8 @@ final class PanelController {
             onPick: { _ in },
             onUndo: { _ in },
             onScreenHeight: { _ in },
-            onMenuHeight: { _ in }
+            onMenuHeight: { _ in },
+            onRouteChange: { _, _ in }
         ))
         hosting.sizingOptions = []
         panel.contentView = hosting
@@ -70,7 +71,8 @@ final class PanelController {
             onMenuHeight: { [weak self] height in
                 self?.menuHeight = height
                 self?.fitPanel()
-            }
+            },
+            onRouteChange: { [weak self] old, new in self?.selectAfterMoving(from: old, to: new) }
         )
         hosting.onHoverChange = { [weak self] inside in self?.pointerMoved(inside: inside) }
 
@@ -168,6 +170,7 @@ final class PanelController {
         removeMonitors()
         model.toasts.dismiss()
         lists.menu.close()
+        model.keys.select(nil)
         home.resetDestination()
         menuHeight = 0
         withAnimation(Self.panelAnimation, completionCriteria: .logicallyComplete) {
@@ -264,32 +267,54 @@ final class PanelController {
         let keys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             MainActor.assumeIsolated { self?.handlePanelKey(event) ?? false } ? nil : event
         }
-        eventMonitors = [outside, keys].compactMap(\.self)
+        let keyUps = NSEvent.addLocalMonitorForEvents(matching: .keyUp) { [weak self] event in
+            MainActor.assumeIsolated { self?.handleKeyUp(event) }
+            return event
+        }
+        eventMonitors = [outside, keys, keyUps].compactMap(\.self)
     }
 
-    /// Esc closes, or first an open menu or a list's name being typed; ⌘Z and ⇧⌘Z undo and redo; ⌘N makes a list
-    /// (on Notes it will make a note); ⌘1 ⌘2 ⌘3 ⌘F ⌘, move around the nav row.
-    /// Returns true when handled.
+    /// The open menu, of a list, a line in one, or the capture field.
+    var openMenu: MenuContent? {
+        lists.menu.openID == HomeModel.destinationMenuID ? home.destinationMenu : lists.menuContent
+    }
+
+    /// Closes the panel, or first an open menu, a name being typed, the due box or a row's text.
+    private func handleEscape() {
+        if openMenu != nil {
+            lists.menu.close()
+        } else if home.newListTitle != nil {
+            home.newListTitle = nil
+        } else if lists.renaming != nil {
+            lists.renaming = nil
+        } else if lists.editor.dueDraft != nil {
+            lists.editor.closeDue()
+        } else if lists.editor.focus == .insertion {
+            let row = lists.editor.insertion?.after
+            lists.editor.insertion = nil
+            lists.editor.focus = nil
+            model.keys.select(row.map(KeyTarget.row), byKey: true)
+        } else if !leaveRow() {
+            close()
+        }
+    }
+
+    /// Esc, then the open menu, then a list's own keys, then the arrows. ⌘Z and ⇧⌘Z undo and
+    /// redo; ⌘N makes a list (on Notes it will make a note); ⌘1 ⌘2 ⌘3 ⌘F ⌘, move around the nav
+    /// row. Returns true when handled.
     private func handlePanelKey(_ event: NSEvent) -> Bool {
         // Collapsing an open detail first comes with task details (GGS-114).
         if event.keyCode == KeyCode.escape {
-            if lists.menuContent != nil || lists.menu.openID == HomeModel.destinationMenuID {
-                lists.menu.close()
-            } else if home.newListTitle != nil {
-                home.newListTitle = nil
-            } else if lists.renaming != nil {
-                lists.renaming = nil
-            } else if lists.editor.dueDraft != nil {
-                lists.editor.closeDue()
-            } else if lists.editor.focus == .insertion {
-                lists.editor.insertion = nil
-                lists.editor.focus = nil
-            } else {
-                close()
-            }
+            handleEscape()
+            return true
+        }
+        if handleMenuKey(event) {
             return true
         }
         if case .list = model.router.current, lists.editor.handle(event, in: panel.firstResponder as? NSTextView) {
+            return true
+        }
+        if handleArrowKey(event) {
             return true
         }
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
@@ -375,6 +400,7 @@ enum KeyCode {
     static let returnKey: UInt16 = 36
     static let keypadEnter: UInt16 = 76
     static let tab: UInt16 = 48
+    static let space: UInt16 = 49
     static let delete: UInt16 = 51
     static let upArrow: UInt16 = 126
     static let downArrow: UInt16 = 125

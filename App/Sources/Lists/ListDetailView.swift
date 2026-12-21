@@ -13,6 +13,7 @@ struct ListDetailView: View {
     let onBack: () -> Void
     let scroller: ScrollViewProxy
     @FocusState private var focus: OutlineEditor.Focus?
+    @Environment(KeySelection.self) private var keys: KeySelection?
 
     private var editor: OutlineEditor {
         model.editor
@@ -40,6 +41,8 @@ struct ListDetailView: View {
                 addField
             }
         }
+        // Full width while empty too, or the list slides in from the middle as it loads.
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, contents == nil && !isDraft ? 0 : NotchMetrics.panelPadding)
         .padding(.bottom, contents == nil && !isDraft ? 0 : NotchMetrics.panelPadding)
         .task(id: id) {
@@ -55,6 +58,13 @@ struct ListDetailView: View {
         }
         .onDisappear { editor.focus = nil }
         .onChange(of: editor.focus) { _, new in
+            // The arrow keys carry on from the line being typed in.
+            switch new {
+            case let .row(id): keys?.select(.row(id), byKey: keys?.usesKeys ?? false)
+            case .newTask: keys?.select(.newTask, byKey: keys?.usesKeys ?? false)
+            case .insertion: keys?.select(nil, byKey: keys?.usesKeys ?? false)
+            default: break
+            }
             if focus != new {
                 focus = new
                 // Arriving by key selects the whole line, and typing would replace it.
@@ -126,6 +136,7 @@ struct ListDetailView: View {
             Button { model.menu.open(id) } label: { Image("icon-more") }
                 .buttonStyle(.margin(.icon))
                 .menuAnchor(isOpen: model.menu.openID == id)
+                .keyTarget(.listMenu(id)) { model.menu.open(id) }
                 .help("More")
                 .accessibilityLabel("More")
         }
@@ -135,6 +146,7 @@ struct ListDetailView: View {
         Button(action: onBack) { Image("icon-back") }
             .buttonStyle(.margin(.icon))
             .help("Back")
+            .keyTarget(.back, action: onBack)
             .accessibilityLabel("Back")
     }
 
@@ -159,7 +171,9 @@ struct ListDetailView: View {
                     case let .row(row): self.row(row, in: rows, count: counts[row.id])
                     case let .insertion(insertion): insertionField(insertion)
                     case let .doneToday(count): doneLabel(count, isFirst: rows.isEmpty)
-                    case let .done(item): DoneLine(item: item) { editor.toggle(item) }
+                    case let .done(item):
+                        DoneLine(item: item) { editor.toggle(item) }
+                            .keyTarget(.done(item.id)) { editor.toggle(item) }
                     }
                 }
                 .transition(.opacity)
@@ -296,6 +310,7 @@ struct ListDetailView: View {
             }
             editor.submitNewTask(to: id)
         }
+        .keyTarget(.newTask, radius: NotchMetrics.cardRadius, showsRing: focus != .newTask) { focus = .newTask }
         .onChange(of: contents?.rows.count) {
             if focus == .newTask {
                 scroll(to: .newTask)
