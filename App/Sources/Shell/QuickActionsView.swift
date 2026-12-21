@@ -22,6 +22,8 @@ struct QuickActionsRow: View {
     /// The button picked with ← → when Quick actions came from the keyboard.
     let focus: PanelScreen?
     let onPick: (PanelScreen) -> Void
+    /// Called when the pointer first rests on a button.
+    let onButtonHover: () -> Void
 
     var body: some View {
         HStack(spacing: QuickActionsMetrics.spacing) {
@@ -29,6 +31,11 @@ struct QuickActionsRow: View {
                 Button { onPick(screen) } label: { label(for: screen) }
                     .buttonStyle(FocusableMarginButtonStyle(kind: kind(for: screen), isFocused: focus == screen))
                     .accessibilityLabel(screen.title)
+                    .onHover {
+                        if $0 {
+                            onButtonHover()
+                        }
+                    }
             }
         }
         .frame(width: QuickActionsMetrics.rowSize.width, height: QuickActionsMetrics.rowSize.height)
@@ -53,13 +60,21 @@ enum QuickActionsMetrics {
     /// Figma 29:2623 "Panel / Top Nav": 84 + 40 + 84 pt with 10 pt gaps.
     static let spacing: CGFloat = 10
     static let rowSize = CGSize(width: Size.navPillWidth * 2 + Size.logoButton + spacing * 2, height: Size.logoButton)
-    /// Space between the chin and the row. Figma 24:1548: the row starts 18 pt below the chin.
-    static let gap: CGFloat = 18
-    /// How long the pointer can be away before hover-shown Quick actions go. Recorded in
-    /// docs/decisions/0005.
-    static let dismissGrace: Duration = .milliseconds(300)
+    /// Space between the chin and the row. Tighter than the 18 pt in Figma 24:1548, per
+    /// review of the first build.
+    static let gap: CGFloat = 8
+    /// Hover hitbox around the row, and room for it to scale while it pops in.
+    static let margin: CGFloat = 16
     /// How long the pointer rests on the notch before Quick actions show.
     static let hoverDelay: Duration = .milliseconds(500)
+    /// How long hover-shown Quick actions stay after the pointer leaves, before and after
+    /// the pointer has been on a button. Recorded in docs/decisions/0005.
+    static let dismissGrace: Duration = .milliseconds(300)
+    static let dismissGraceAfterButtonHover: Duration = .milliseconds(1500)
+    /// Pop in: quick, with a little overshoot.
+    static let showAnimation = Animation.spring(duration: 0.24, bounce: 0.12)
+    /// Shrink back up into the chin.
+    static let hideAnimation = Animation.easeIn(duration: 0.16)
 }
 
 /// `MarginButtonStyle`'s chrome, plus a keyboard focus that shows the Hover state.

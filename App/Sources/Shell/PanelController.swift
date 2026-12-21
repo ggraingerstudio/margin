@@ -161,7 +161,11 @@ final class PanelController {
         let frame = if model.isOpen {
             model.geometry.openFrame(height: model.openHeight)
         } else if model.showsQuickActions {
-            model.geometry.quickActionsFrame(rowSize: QuickActionsMetrics.rowSize, gap: QuickActionsMetrics.gap)
+            model.geometry.quickActionsFrame(
+                rowSize: QuickActionsMetrics.rowSize,
+                gap: QuickActionsMetrics.gap,
+                margin: QuickActionsMetrics.margin
+            )
         } else {
             model.geometry.closedFrame
         }

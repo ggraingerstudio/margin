@@ -13,6 +13,8 @@ final class NotchModel {
     var showsQuickActions = false
     /// Keyboard focus in Quick actions when they came from ⌥↓; nil when hover showed them.
     var quickActionFocus: PanelScreen?
+    /// The pointer has rested on a Quick actions button since they last appeared.
+    var quickActionsEngaged = false
     /// The page the panel shows; also where a click on the notch reopens it.
     var screen: PanelScreen = .home
     /// Height of the open panel's content. Screens set this once the router lands (GGS-104).
@@ -67,12 +69,18 @@ struct NotchView: View {
                 }
 
             if model.showsQuickActions, !model.isOpen {
-                QuickActionsRow(focus: model.quickActionFocus, onPick: onPick)
-                    .offset(y: notch.height + metrics.chinHeight + QuickActionsMetrics.gap)
-                    .transition(.asymmetric(
-                        insertion: .scale(scale: 0.6, anchor: .top).combined(with: .opacity),
-                        removal: .opacity
-                    ))
+                QuickActionsRow(
+                    focus: model.quickActionFocus,
+                    onPick: onPick,
+                    onButtonHover: { model.quickActionsEngaged = true }
+                )
+                .offset(y: notch.height + metrics.chinHeight + QuickActionsMetrics.gap)
+                // Grow out of the chin and shrink back up into it.
+                .transition(
+                    .scale(scale: 0.3, anchor: .top)
+                        .combined(with: .offset(y: -QuickActionsMetrics.gap - QuickActionsMetrics.rowSize.height / 2))
+                        .combined(with: .opacity)
+                )
             }
 
             if model.isOpen {

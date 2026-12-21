@@ -121,6 +121,10 @@ struct NotchGeometryTests {
         #expect(frame.contains(row))
         #expect(frame.contains(geometry.closedFrame))
         #expect(geometry.openFrame(height: 320).contains(frame))
+
+        let padded = geometry.quickActionsFrame(rowSize: size, gap: 18, margin: 16)
+        #expect(padded.contains(row.insetBy(dx: -16, dy: -16)))
+        #expect(padded.maxY == screen.frame.maxY)
     }
 
     @Test func openFrameNeverShrinksBelowTheClosedShape() {

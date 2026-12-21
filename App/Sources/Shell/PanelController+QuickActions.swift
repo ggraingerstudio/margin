@@ -1,5 +1,4 @@
 import AppKit
-import MarginDesign
 import SwiftUI
 
 /// Quick actions: Lists · Home · Notes floating under the chin (GGS-160), shown by resting on
@@ -23,7 +22,8 @@ extension PanelController {
             guard model.showsQuickActions, model.quickActionFocus == nil else { return }
             dismissTask?.cancel()
             dismissTask = Task { [weak self] in
-                try? await Task.sleep(for: QuickActionsMetrics.dismissGrace)
+                guard let grace = self?.dismissGrace else { return }
+                try? await Task.sleep(for: grace)
                 guard !Task.isCancelled else { return }
                 self?.hideQuickActions()
             }
@@ -40,6 +40,13 @@ extension PanelController {
         }
     }
 
+    /// Longer once the pointer has been on a button, so overshooting one doesn't lose them.
+    private var dismissGrace: Duration {
+        model.quickActionsEngaged
+            ? QuickActionsMetrics.dismissGraceAfterButtonHover
+            : QuickActionsMetrics.dismissGrace
+    }
+
     func cancelHoverTimers() {
         hoverTask?.cancel()
         dismissTask?.cancel()
@@ -49,7 +56,11 @@ extension PanelController {
         guard !model.isOpen, !model.showsQuickActions else { return }
         cancelHoverTimers()
         panel.setFrame(
-            model.geometry.quickActionsFrame(rowSize: QuickActionsMetrics.rowSize, gap: QuickActionsMetrics.gap),
+            model.geometry.quickActionsFrame(
+                rowSize: QuickActionsMetrics.rowSize,
+                gap: QuickActionsMetrics.gap,
+                margin: QuickActionsMetrics.margin
+            ),
             display: true
         )
         panel.contentView?.layoutSubtreeIfNeeded()
@@ -60,7 +71,8 @@ extension PanelController {
         }
         DispatchQueue.main.async { [weak self] in
             guard let self, !model.isOpen else { return }
-            withAnimation(Self.reduceMotion ? nil : Motion.pop) {
+            withAnimation(Self.reduceMotion ? nil : QuickActionsMetrics.showAnimation) {
+                self.model.quickActionsEngaged = false
                 self.model.quickActionFocus = fromKeyboard ? self.model.screen : nil
                 self.model.showsQuickActions = true
             }
@@ -73,7 +85,7 @@ extension PanelController {
         cancelHoverTimers()
         removeMonitors()
         withAnimation(
-            Self.reduceMotion ? nil : .easeOut(duration: 0.15),
+            Self.reduceMotion ? nil : QuickActionsMetrics.hideAnimation,
             completionCriteria: .logicallyComplete
         ) {
             model.showsQuickActions = false

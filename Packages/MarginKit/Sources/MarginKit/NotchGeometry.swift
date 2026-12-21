@@ -110,9 +110,12 @@ public struct NotchGeometry: Equatable, Sendable {
         )
     }
 
-    /// The window frame while Quick actions show: the closed frame plus the row under it.
-    public func quickActionsFrame(rowSize: CGSize, gap: CGFloat) -> CGRect {
-        closedFrame.union(quickActionsRow(size: rowSize, gap: gap)).integral
+    /// The window frame while Quick actions show: the closed frame plus the row under it,
+    /// with `margin` points around the row. The margin is the hover hitbox, and room for the
+    /// row to scale past its size while it pops in without being cropped.
+    public func quickActionsFrame(rowSize: CGSize, gap: CGFloat, margin: CGFloat = 0) -> CGRect {
+        let row = quickActionsRow(size: rowSize, gap: gap).insetBy(dx: -margin, dy: -margin)
+        return closedFrame.union(row).intersection(screenFrame).integral
     }
 
     /// The window frame while open with content of the given height, measured from the top
