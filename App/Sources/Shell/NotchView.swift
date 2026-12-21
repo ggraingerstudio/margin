@@ -246,8 +246,11 @@ enum NotchMetrics {
     static let chinHeight: CGFloat = 14
     /// How far the chin's shoulders curve in. Figma 181:8980 ("Chin shape").
     static let chinShoulder: CGFloat = 6
-    /// Open panel bottom corners, measured from the Home frame (Figma 24:1816).
-    static let panelRadius: CGFloat = 24
+    /// Open panel bottom corners (Figma 24:1816).
+    static let panelRadius: CGFloat = 28
+    /// Cards inside the panel. The panel's corner less the padding, so the two curves share a
+    /// center and the gap between them stays even all the way around.
+    static let cardRadius = panelRadius - panelPadding
     /// Side padding inside the open panel (Figma 24:1816).
     static let panelPadding: CGFloat = 16
     /// Hardware notch bottom corners on current MacBooks.

@@ -32,7 +32,7 @@ struct HomeView: View {
             }
         }
         .padding(.horizontal, NotchMetrics.panelPadding)
-        .padding(.bottom, 12)
+        .padding(.bottom, NotchMetrics.panelPadding)
     }
 
     private var header: some View {
@@ -93,7 +93,7 @@ struct HomeCard<Trailing: View, Content: View>: View {
         .padding(.top, 12)
         .padding(.bottom, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color.Margin.bgPanel, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(Color.Margin.bgPanel, in: RoundedRectangle(cornerRadius: NotchMetrics.cardRadius))
     }
 }
 

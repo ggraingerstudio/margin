@@ -9,7 +9,7 @@ struct CaptureField: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: NotchMetrics.cardRadius)
         HStack(spacing: 10) {
             Image("icon-plus")
                 .foregroundStyle(isFocused ? Color.Margin.accentHighlighter : Color.Margin.textPrimary)
