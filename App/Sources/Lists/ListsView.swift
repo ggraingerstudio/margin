@@ -25,6 +25,7 @@ struct ListsView: View {
                 }
                 .buttonStyle(.margin(.primary))
                 .help("New list (⌘N)")
+                .keyTarget(.newList, action: onNewList)
             }
             VStack(alignment: .leading, spacing: 14) {
                 Text("YOUR LISTS")
@@ -89,8 +90,10 @@ private struct ListCard: View {
             } else {
                 Button(action: onOpen) { content(isRenaming: false) }
                     .buttonStyle(ListCardStyle(isHovered: isHovered))
+                    .keyTarget(.list(list.id), radius: NotchMetrics.cardRadius, action: onOpen)
             }
             ListCount(list: list, isMenuOpen: model.menu.openID == list.id) { model.menu.open(list.id) }
+                .keyTarget(.listMenu(list.id), showsRing: false) { model.menu.open(list.id) }
         }
         .onHover { isHovered = $0 }
     }
@@ -154,6 +157,7 @@ private struct ListCount: View {
     let isMenuOpen: Bool
     let onOpenMenu: () -> Void
     @State private var isHovered = false
+    @Environment(KeySelection.self) private var keys: KeySelection?
 
     struct Label: View {
         let list: ListProgress
@@ -167,7 +171,8 @@ private struct ListCount: View {
     }
 
     var body: some View {
-        let showsMore = isHovered || isMenuOpen
+        let isSelected = keys?.selected == .listMenu(list.id)
+        let showsMore = isHovered || isMenuOpen || isSelected
         Button(action: onOpenMenu) {
             Label(list: list)
                 .opacity(showsMore ? 0 : 1)
@@ -179,6 +184,11 @@ private struct ListCount: View {
                             Color.Margin.stateHover,
                             in: RoundedRectangle(cornerRadius: Size.radiusMd, style: .continuous)
                         )
+                        .overlay {
+                            RoundedRectangle(cornerRadius: Size.radiusMd, style: .continuous)
+                                .strokeBorder(Color.Margin.textSecondary, lineWidth: 1.5)
+                                .opacity(isSelected ? 1 : 0)
+                        }
                         .menuAnchor(isOpen: isMenuOpen)
                         .opacity(showsMore ? 1 : 0)
                 }

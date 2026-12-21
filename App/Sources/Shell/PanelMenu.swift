@@ -9,14 +9,46 @@ import SwiftUI
 final class MenuModel {
     /// The list, task or section it belongs to, or the capture field's own id.
     private(set) var openID: UUID?
+    /// The row the arrow keys are on, counting down from the top.
+    private(set) var highlighted: Int?
+    /// ↵ is down on "Hold to delete".
+    var isHoldingKey = false
 
     func open(_ id: UUID) {
+        highlighted = nil
+        isHoldingKey = false
         withAnimation(Motion.hover) { openID = id }
     }
 
     func close() {
         guard openID != nil else { return }
+        isHoldingKey = false
         withAnimation(Motion.hover) { openID = nil }
+    }
+
+    /// To the next row that can be picked, if there is one.
+    func moveHighlight(by step: Int, in content: MenuContent) {
+        let entries = content.groups.flatMap(\.self)
+        let rows = entries.indices.filter { entries[$0].isEnabled }
+            + (content.deletion == nil ? [] : [entries.count])
+        isHoldingKey = false
+        guard let current = highlighted else {
+            highlighted = step > 0 ? rows.first : rows.last
+            return
+        }
+        highlighted = (step > 0 ? rows.first { $0 > current } : rows.last { $0 < current }) ?? current
+    }
+
+    /// ↵. Deleting still takes holding it.
+    func pickHighlighted(in content: MenuContent) {
+        guard let highlighted else { return }
+        let entries = content.groups.flatMap(\.self)
+        if entries.indices.contains(highlighted) {
+            close()
+            entries[highlighted].action()
+        } else {
+            isHoldingKey = true
+        }
     }
 }
 
@@ -66,6 +98,7 @@ struct MenuContent {
 /// Drawn inside the panel because a macOS menu can't hold a button you press and hold.
 private struct PanelMenu: View {
     let content: MenuContent
+    let menu: MenuModel
     let onClose: () -> Void
 
     var body: some View {
@@ -75,11 +108,19 @@ private struct PanelMenu: View {
                 if group > 0 {
                     line
                 }
-                rows(content.groups[group])
+                rows(
+                    content.groups[group],
+                    firstIndex: content.groups[..<group].map(\.count).reduce(0, +)
+                )
             }
             if let deletion = content.deletion {
                 line
-                HoldToDelete(title: deletion.title, name: deletion.name) {
+                HoldToDelete(
+                    title: deletion.title,
+                    name: deletion.name,
+                    isHighlighted: menu.highlighted == content.groups.map(\.count).reduce(0, +),
+                    isHoldingKey: menu.isHoldingKey
+                ) {
                     onClose()
                     deletion.action()
                 }
@@ -95,18 +136,27 @@ private struct PanelMenu: View {
         .accessibilityAddTraits(.isModal)
     }
 
-    private func rows(_ entries: [MenuContent.Entry]) -> some View {
-        ScrollView(.vertical) {
-            VStack(spacing: 0) {
-                ForEach(entries.indices, id: \.self) { row(entries[$0]) }
+    private func rows(_ entries: [MenuContent.Entry], firstIndex: Int) -> some View {
+        ScrollViewReader { scroller in
+            ScrollView(.vertical) {
+                VStack(spacing: 0) {
+                    ForEach(entries.indices, id: \.self) { index in
+                        row(entries[index], isHighlighted: menu.highlighted == firstIndex + index)
+                    }
+                }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.never)
+            .onChange(of: menu.highlighted) { _, new in
+                if let new, entries.indices.contains(new - firstIndex) {
+                    scroller.scrollTo(new - firstIndex)
+                }
             }
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .scrollIndicators(.never)
         .frame(height: MenuContent.shownRows(entries) * MenuMetrics.rowHeight)
     }
 
-    private func row(_ entry: MenuContent.Entry) -> some View {
+    private func row(_ entry: MenuContent.Entry, isHighlighted: Bool) -> some View {
         Button {
             onClose()
             entry.action()
@@ -122,7 +172,7 @@ private struct PanelMenu: View {
                 }
             }
         }
-        .buttonStyle(MenuRowStyle())
+        .buttonStyle(MenuRowStyle(isHighlighted: isHighlighted))
         .disabled(!entry.isEnabled)
     }
 
@@ -139,6 +189,9 @@ private struct PanelMenu: View {
 private struct HoldToDelete: View {
     let title: String
     let name: String
+    let isHighlighted: Bool
+    /// ↵ is down, which holds it like the pointer does.
+    let isHoldingKey: Bool
     let onDelete: () -> Void
     @State private var progress: CGFloat = 0
     @State private var isPressing = false
@@ -154,7 +207,7 @@ private struct HoldToDelete: View {
             .frame(height: MenuMetrics.rowHeight)
             .background {
                 ZStack(alignment: .leading) {
-                    isHovered ? Color.Margin.stateHover : .clear
+                    isHovered || isHighlighted ? Color.Margin.stateHover : .clear
                     Color.Margin.statusOverdue
                         .opacity(0.35)
                         .scaleEffect(x: progress, anchor: .leading)
@@ -167,10 +220,14 @@ private struct HoldToDelete: View {
             .onLongPressGesture(minimumDuration: MenuMetrics.holdTime, maximumDistance: 40) {
                 NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
                 onDelete()
-            } onPressingChanged: { pressing in
-                isPressing = pressing
-                withAnimation(pressing ? .linear(duration: MenuMetrics.holdTime) : .easeOut(duration: 0.2)) {
-                    progress = pressing ? 1 : 0
+            } onPressingChanged: { press($0) }
+            .task(id: isHoldingKey) {
+                guard isHoldingKey != isPressing else { return }
+                press(isHoldingKey)
+                guard isHoldingKey else { return }
+                try? await Task.sleep(for: .seconds(MenuMetrics.holdTime))
+                if !Task.isCancelled {
+                    onDelete()
                 }
             }
             .accessibilityElement()
@@ -179,15 +236,25 @@ private struct HoldToDelete: View {
             // Holding is awkward with VoiceOver, and Undo still brings it back.
             .accessibilityAction(.default, onDelete)
     }
+
+    private func press(_ pressing: Bool) {
+        isPressing = pressing
+        withAnimation(pressing ? .linear(duration: MenuMetrics.holdTime) : .easeOut(duration: 0.2)) {
+            progress = pressing ? 1 : 0
+        }
+    }
 }
 
 private struct MenuRowStyle: ButtonStyle {
+    let isHighlighted: Bool
+
     func makeBody(configuration: Configuration) -> some View {
-        Row(configuration: configuration)
+        Row(configuration: configuration, isHighlighted: isHighlighted)
     }
 
     private struct Row: View {
         let configuration: ButtonStyleConfiguration
+        let isHighlighted: Bool
         @State private var isHovered = false
         @Environment(\.isEnabled) private var isEnabled
 
@@ -196,7 +263,7 @@ private struct MenuRowStyle: ButtonStyle {
             if configuration.isPressed {
                 return Color.Margin.statePressed
             }
-            return isHovered ? Color.Margin.stateHover : .clear
+            return isHovered || isHighlighted ? Color.Margin.stateHover : .clear
         }
 
         var body: some View {
@@ -238,6 +305,7 @@ extension View {
 struct MenuOverlay: View {
     let anchor: Anchor<CGRect>?
     let content: MenuContent?
+    let menu: MenuModel
     /// Where the panel's screen starts. A menu doesn't go above it.
     let top: CGFloat
     let onClose: () -> Void
@@ -254,7 +322,7 @@ struct MenuOverlay: View {
                         .contentShape(Rectangle())
                         .onTapGesture(perform: onClose)
                         .accessibilityHidden(true)
-                    PanelMenu(content: content, onClose: onClose)
+                    PanelMenu(content: content, menu: menu, onClose: onClose)
                         .offset(
                             x: button.maxX - MenuMetrics.width,
                             y: below(button, content) <= max(proxy.size.height, needed)

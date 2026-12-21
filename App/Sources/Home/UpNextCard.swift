@@ -11,6 +11,8 @@ struct UpNextCard: View {
     /// The tracked list, which they come from.
     let list: TaskList?
     let onComplete: (Item) -> Void
+    /// Opens the list a task is in.
+    let onOpen: (Item) -> Void
     let onOpenList: () -> Void
 
     private var emptyHint: String {
@@ -25,6 +27,11 @@ struct UpNextCard: View {
             Button("\(list?.displayTitle ?? "Today") →", action: onOpenList)
                 .buttonStyle(TextLinkStyle())
                 .lineLimit(1)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+                .keyTarget(.trackedList, action: onOpenList)
+                .padding(.horizontal, -6)
+                .padding(.vertical, -3)
                 .accessibilityLabel("Open \(list?.title ?? "Today")")
         } content: {
             if dots.isEmpty {
@@ -32,6 +39,7 @@ struct UpNextCard: View {
             }
             ForEach(dots) { dot in
                 TodoRow(dot: dot, isBlocking: refusals.blockers.contains(dot.id)) { onComplete(dot.item) }
+                    .keyTarget(.task(dot.id)) { onOpen(dot.item) }
                     .shakes(refusals.counts[dot.id] ?? 0)
                     // Gone before the row below slides over it.
                     .transition(.asymmetric(
@@ -50,6 +58,7 @@ struct TodoRow: View {
     /// In the way of the task above it, which was just refused.
     let isBlocking: Bool
     let onComplete: () -> Void
+    @Environment(KeySelection.self) private var keys: KeySelection?
 
     private var item: Item {
         dot.item
@@ -84,6 +93,8 @@ struct TodoRow: View {
         }
         .padding(.horizontal, 8)
         .frame(height: 34)
+        .contentShape(Rectangle())
+        .onTapGesture { keys?.select(.task(dot.id)) }
         .accessibilityElement(children: .contain)
     }
 }

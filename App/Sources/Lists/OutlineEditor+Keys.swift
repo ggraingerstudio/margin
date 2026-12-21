@@ -17,8 +17,7 @@ extension OutlineEditor {
             nestFocused(out: modifiers == .shift)
             return true
         case (KeyCode.upArrow, []), (KeyCode.downArrow, []):
-            moveCursor(by: event.keyCode == KeyCode.upArrow ? -1 : 1)
-            return true
+            return moveCursor(by: event.keyCode == KeyCode.upArrow ? -1 : 1)
         case (KeyCode.delete, []) where field.string.isEmpty:
             return deleteBackward()
         default:
@@ -60,8 +59,30 @@ extension OutlineEditor {
         }
     }
 
-    /// ↑ and ↓, through every line you can type in.
-    func moveCursor(by step: Int) {
+    /// Keys on a selected row that isn't being typed in: the same as while typing, plus Space to
+    /// check it off (or fold a section). ↵ edits it. Returns true when handled.
+    func handleSelected(_ id: UUID, _ key: UInt16, _ modifiers: NSEvent.ModifierFlags) -> Bool {
+        guard let item = row(id)?.item else { return false }
+        switch (key, modifiers) {
+        case (KeyCode.space, []):
+            if item.kind == .section {
+                setFolded(!item.isFolded, id)
+            } else {
+                toggle(item)
+            }
+        case (KeyCode.tab, []):
+            nest(id)
+        case (KeyCode.tab, .shift):
+            unnest(id)
+        default:
+            return handleRowKey(key, modifiers, item)
+        }
+        return true
+    }
+
+    /// ↑ and ↓, through every line you can type in. False past the first one.
+    @discardableResult
+    func moveCursor(by step: Int) -> Bool {
         var stops: [Focus] = []
         for row in rows {
             stops.append(.row(row.id))
@@ -70,8 +91,11 @@ extension OutlineEditor {
             }
         }
         stops.append(.newTask)
-        guard let focus, let index = stops.firstIndex(of: focus), stops.indices.contains(index + step) else { return }
-        self.focus = stops[index + step]
+        guard let focus, let index = stops.firstIndex(of: focus), index + step >= 0 else { return false }
+        if stops.indices.contains(index + step) {
+            self.focus = stops[index + step]
+        }
+        return true
     }
 
     private func nestFocused(out: Bool) {

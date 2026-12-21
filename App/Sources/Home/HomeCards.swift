@@ -19,6 +19,7 @@ struct NotesCard: View {
             ForEach(notes) { note in
                 Button { onOpen(note) } label: { row(note) }
                     .buttonStyle(HomeRowStyle())
+                    .keyTarget(.note(note.id)) { onOpen(note) }
             }
         }
     }
@@ -68,6 +69,7 @@ struct ListsCard: View {
             ForEach(lists) { list in
                 Button { onOpen(list) } label: { row(list) }
                     .buttonStyle(HomeRowStyle())
+                    .keyTarget(.list(list.id)) { onOpen(list) }
                     .accessibilityLabel("\(list.list.title), \(list.done) of \(list.total) done")
             }
         }

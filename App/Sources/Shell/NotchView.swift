@@ -29,6 +29,8 @@ final class NotchModel {
     var quickActionsSidesOut = false
     /// The panel's screen stack; also where a click on the notch reopens it.
     var router = PanelRouter()
+    /// What the arrow keys are on.
+    let keys = KeySelection()
     /// The message under the open panel.
     let toasts = ToastModel()
     /// Height of the open panel. Follows the showing screen's content.
@@ -54,6 +56,7 @@ struct NotchView: View {
     /// The showing screen's full height changed, or a different screen is showing.
     let onScreenHeight: (CGFloat) -> Void
     let onMenuHeight: (CGFloat) -> Void
+    let onRouteChange: (PanelRoute, PanelRoute) -> Void
     /// Links the chin's mark and the logo button's, so the mark travels between them.
     @Namespace private var glyphSpace
     @State private var isChinHovered = false
@@ -79,10 +82,6 @@ struct NotchView: View {
 
     private var metrics: NotchGeometry.Metrics {
         model.geometry.metrics
-    }
-
-    private var menuContent: MenuContent? {
-        lists.menu.openID == HomeModel.destinationMenuID ? home.destinationMenu : lists.menuContent
     }
 
     var body: some View {
@@ -191,22 +190,43 @@ struct NotchView: View {
                             }
                             .scrollBounceBehavior(.basedOnSize)
                             .scrollIndicators(.never)
+                            .onChange(of: model.keys.selected) { _, new in
+                                guard let new, !new.isSection else { return }
+                                if model.keys.stops[new] != nil {
+                                    withAnimation(Motion.hover) { scroller.scrollTo(new) }
+                                } else {
+                                    // On a page that's still fading in. Scrolling now would shift it.
+                                    Task {
+                                        try? await Task.sleep(for: .milliseconds(250))
+                                        if model.keys.selected == new {
+                                            scroller.scrollTo(new)
+                                        }
+                                    }
+                                }
+                            }
                         }
                         .animation(Motion.hover, value: model.router.current)
                     }
                     .frame(width: model.geometry.openFrame(height: model.openHeight).width)
                     .padding(.top, notch.height + metrics.chinHeight)
                     .frame(height: model.openHeight, alignment: .top)
+                    .tracksKeyTargets(model.keys)
                     .overlayPreferenceValue(MenuAnchor.self) { anchor in
                         MenuOverlay(
                             anchor: anchor,
-                            content: menuContent,
+                            content: lists.menu.openID == HomeModel.destinationMenuID
+                                ? home.destinationMenu
+                                : lists.menuContent,
+                            menu: lists.menu,
                             top: notch.height + metrics.chinHeight,
                             onClose: { lists.menu.close() },
                             onNeededHeight: onMenuHeight
                         )
                     }
-                    .onChange(of: model.router.current) { lists.menu.close() }
+                    .onChange(of: model.router.current) { old, new in
+                        lists.menu.close()
+                        onRouteChange(old, new)
+                    }
                     .transition(.opacity)
                 }
             }
@@ -299,6 +319,7 @@ private struct PanelPlaceholder: View {
                 Button(action: onBack) { Image(systemName: "chevron.left") }
                     .buttonStyle(.margin(.icon))
                     .accessibilityLabel("Back")
+                    .keyTarget(.back, action: onBack)
                     .padding(.leading, NotchMetrics.panelPadding)
             }
         }

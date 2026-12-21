@@ -288,7 +288,8 @@ Everything can be done from the keyboard; the mouse is optional.
 | ⌘F | Panel | Search |
 | ⌘, | Panel | Settings |
 | ⌘N | Lists / Notes | New list / new note |
-| ↑ ↓ | Lists, Home | Move between rows |
+| ↑ ↓ ← → | Anywhere in the panel | Move the selection to the nearest thing that way; ← goes back when nothing is to the left |
+| ↵ / Space | Selected task in a list | Edit it / check it off |
 | Space or ⌘↵ | Selected task | Check off |
 | → / ⌘↓ | Selected task / while editing | Open details inline |
 | ⌘⌫ | Task | Skip, with Undo |
