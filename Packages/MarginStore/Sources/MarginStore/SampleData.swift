@@ -127,19 +127,68 @@
             _ = try add("Close milestone", .open, under: nil, key: keys[sections.count])
         }
 
+        /// The notes in Figma's Notes frames (26:2184, 26:2394), saved the way the editor saves them.
         private static func insertNotes(_ db: Database, now: Date) throws {
-            try note("Standup — Dec 1", "Blocked on signing cert, ask Sam", age: 120, now: now).insert(db)
-            try note("Onboarding ideas", "Empty state should teach / and #tags", age: 3700, now: now).insert(db)
-            try note("Gift list", "Mom: the blue scarf from the market", age: 86400 * 2, now: now).insert(db)
+            let notes: [SampleNote] = [
+                SampleNote(
+                    "Margin — product notes",
+                    "Notch-first. No main window. Dots = top 5 tasks, always.\n\n#margin",
+                    86400 * 5,
+                    true
+                ),
+                SampleNote(
+                    "Packing list",
+                    "- Chargers, passport, the good headphones\n- Adapter for the UK\n\n#travel",
+                    86400 * 9,
+                    true
+                ),
+                SampleNote(
+                    "Standup — Dec 1",
+                    """
+                    ## Yesterday
+                    Notarized the macOS build. Changelog is up. Tag pushed.
+                    ## Today
+                    Windows installer is the last blocker for v0.3. Test the signed build on a clean VM by Friday.
+                    ## Blockers
+                    None besides the cert. Dana is out Friday. #team
+                    """,
+                    120,
+                    false
+                ),
+                SampleNote(
+                    "Onboarding ideas",
+                    "Empty state should teach / templates in one line.\n\n#margin",
+                    3700,
+                    false
+                ),
+                SampleNote(
+                    "Gift list",
+                    "Mom: the blue scarf from the market. Dad: [[Reading]] list\n\n#personal",
+                    86400 * 2,
+                    false
+                ),
+                SampleNote("Reading", "Shape Up ch. 4 — appetite vs estimates.\n\n#books", 86400 * 24, false),
+            ]
+            for note in notes {
+                let id = UUID()
+                var runner = CommandRunner(db, source: .user, now: now.addingTimeInterval(-note.age))
+                try runner.run(.addNote(id: id, title: note.title, body: note.body))
+                try db.execute(sql: "UPDATE note SET pinned = ? WHERE id = ?", arguments: [note.isPinned, id])
+            }
         }
+    }
 
-        private static func note(_ title: String, _ body: String, age: TimeInterval, now: Date) -> Note {
-            Note(
-                title: title,
-                body: body,
-                sortKey: SortKey.first,
-                record: RecordInfo(createdAt: now.addingTimeInterval(-age))
-            )
+    private struct SampleNote {
+        var title: String
+        var body: String
+        var age: TimeInterval
+        var isPinned: Bool
+
+        init(_ title: String, _ body: String, _ age: TimeInterval, _ isPinned: Bool) {
+            self.title = title
+            self.body = body
+            self.age = age
+            self.isPinned = isPinned
         }
     }
 #endif

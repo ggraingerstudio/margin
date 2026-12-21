@@ -43,7 +43,7 @@ struct NotesCard: View {
                 }
             }
             .frame(height: 18)
-            Text(note.preview.split(whereSeparator: \.isNewline).first.map(String.init) ?? " ")
+            Text(note.previewLine.isEmpty ? " " : note.previewLine)
                 .marginText(.small)
                 .foregroundStyle(Color.Margin.textMuted)
                 .frame(height: 17)

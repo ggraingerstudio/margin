@@ -14,10 +14,14 @@ public struct ListContents: Hashable, Sendable {
 public struct NoteSummary: Identifiable, Hashable, Sendable, FetchableRecord {
     public var id: UUID
     public var title: String
-    /// The first 200 characters of the body.
+    /// The first 400 characters of the body, enough to skip a heading or two.
     public var preview: String
     public var isPinned: Bool
     public var updatedAt: Date
+    /// Its tags, without the `#`: the oldest first, then by name.
+    public var tags: [String]
+    /// Open to-dos made from its lines.
+    public var openTodos: Int
 
     public init(row: Row) throws {
         id = try row.decode(forColumn: "id")
@@ -25,6 +29,10 @@ public struct NoteSummary: Identifiable, Hashable, Sendable, FetchableRecord {
         preview = try row.decode(forColumn: "preview")
         isPinned = try row.decode(forColumn: "pinned")
         updatedAt = try row.decode(forColumn: "updatedAt")
+        let tags: String? = row["tags"]
+        // A tab can't be in a tag, so it separates them.
+        self.tags = tags.map { $0.components(separatedBy: "\t") } ?? []
+        openTodos = row["openTodos"] ?? 0
     }
 }
 
@@ -66,6 +74,19 @@ public extension MarginDatabase {
     func notesIndex() -> AsyncThrowingStream<NotesIndex, any Error> {
         stream { try Self.fetchNotesIndex($0) }
     }
+
+    /// One note, whole. Nil once it's deleted, or until it's saved.
+    func note(_ id: UUID) -> AsyncThrowingStream<Note?, any Error> {
+        stream { db in try Note.fetchOne(db, id: id).flatMap { $0.record.deletedAt == nil ? $0 : nil } }
+    }
+
+    /// Every note's id and title, for `[[` links. Newest change first.
+    func noteTitles() async throws -> [(id: UUID, title: String)] {
+        try await writer.read { db in
+            try Row.fetchAll(db, sql: "SELECT id, title FROM note WHERE deletedAt IS NULL ORDER BY updatedAt DESC")
+                .map { try ($0.decode(forColumn: "id"), $0.decode(forColumn: "title")) }
+        }
+    }
 }
 
 extension MarginDatabase {
@@ -97,7 +118,17 @@ extension MarginDatabase {
     /// Pinned notes in the user's order, or the others with the newest change first.
     static func fetchNotes(_ db: Database, pinned: Bool, limit: Int = -1) throws -> [NoteSummary] {
         try NoteSummary.fetchAll(db, sql: """
-        SELECT id, title, substr(body, 1, 200) AS preview, pinned, updatedAt FROM note
+        SELECT id, title, substr(body, 1, 400) AS preview, pinned, updatedAt,
+            (SELECT group_concat(name, char(9)) FROM (
+                SELECT tag.name FROM noteTag JOIN tag ON tag.id = noteTag.tagId
+                WHERE noteTag.noteId = note.id AND noteTag.deletedAt IS NULL
+                ORDER BY noteTag.createdAt, tag.name
+            )) AS tags,
+            (SELECT count(*) FROM item
+                WHERE item.noteId = note.id AND item.deletedAt IS NULL
+                    AND item.state = 'open' AND item.kind = 'task'
+            ) AS openTodos
+        FROM note
         WHERE deletedAt IS NULL AND pinned = ?
         ORDER BY \(pinned ? "sortKey" : "updatedAt DESC"), id LIMIT ?
         """, arguments: [pinned, limit])

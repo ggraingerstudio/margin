@@ -7,7 +7,7 @@ struct CommandRunner {
     let db: Database
     let source: Item.Source
     let now: Date
-    private(set) var changes: [RowChange] = []
+    var changes: [RowChange] = []
 
     init(_ db: Database, source: Item.Source, now: Date) {
         self.db = db
@@ -35,7 +35,8 @@ struct CommandRunner {
             try indent(item(id))
         case let .outdent(id):
             try outdent(item(id))
-        case .setDue, .setPriority, .setNotes, .setLink, .makeSection, .addSection, .addList, .renameList, .deleteList:
+        case .setDue, .setPriority, .setNotes, .setLink, .makeSection, .addSection, .addList, .renameList, .deleteList,
+             .addNote, .editNote:
             try runOther(command)
         }
     }
@@ -71,6 +72,10 @@ struct CommandRunner {
         case let .deleteList(id):
             let now = now
             try update(ownList(id)) { $0.record.deletedAt = now }
+        case let .addNote(id, title, body):
+            try addNote(id, title: title, body: body)
+        case let .editNote(id, title, body):
+            try editNote(id, title: title, body: body)
         default:
             try setDetail(command)
         }
@@ -219,7 +224,7 @@ struct CommandRunner {
         try save(new, over: item)
     }
 
-    private mutating func save<Record: PersistableRecord & Identifiable>(
+    mutating func save<Record: PersistableRecord & Identifiable>(
         _ new: Record,
         over old: Record
     ) throws where Record.ID == UUID {

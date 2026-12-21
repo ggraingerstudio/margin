@@ -15,6 +15,7 @@ final class PanelController {
     let commands: CommandLog
     let home: HomeModel
     let lists: ListsModel
+    let notes: NotesModel
     /// Event monitors for the current state; replaced on every state change.
     var eventMonitors: [Any] = []
     var hoverTask: Task<Void, Never>?
@@ -39,12 +40,14 @@ final class PanelController {
         model = NotchModel(geometry: geometry)
         home = HomeModel(database: database, commands: commands, toasts: model.toasts)
         lists = ListsModel(database: database, commands: commands, toasts: model.toasts, home: home)
+        notes = NotesModel(database: database, commands: commands, toasts: model.toasts)
         panel = NotchPanel(contentRect: geometry.closedFrame)
 
         let hosting = NotchHostingView(rootView: NotchView(
             model: model,
             home: home,
             lists: lists,
+            notes: notes,
             onTapNotch: {},
             onPick: { _ in },
             onUndo: { _ in },
@@ -59,6 +62,7 @@ final class PanelController {
             model: model,
             home: home,
             lists: lists,
+            notes: notes,
             onTapNotch: { [weak self] in self?.toggle() },
             onPick: { [weak self] section in self?.open(on: PanelRoute(section)) },
             onUndo: { [weak self] entry in self?.undo(entry) },
@@ -168,6 +172,7 @@ final class PanelController {
     func close() {
         guard model.isOpen else { return }
         removeMonitors()
+        notes.saveOpenNote()
         model.toasts.dismiss()
         lists.menu.close()
         model.keys.select(nil)
@@ -295,14 +300,14 @@ final class PanelController {
             lists.editor.insertion = nil
             lists.editor.focus = nil
             model.keys.select(row.map(KeyTarget.row), byKey: true)
-        } else if !leaveRow(), !leaveDetails() {
+        } else if !leaveRow(), !leaveDetails(), !leaveNote() {
             close()
         }
     }
 
     /// Esc, then the open menu, then a list's own keys, then the arrows. ⌘Z and ⇧⌘Z undo and
-    /// redo; ⌘N makes a list (on Notes it will make a note); ⌘1 ⌘2 ⌘3 ⌘F ⌘, move around the nav
-    /// row. Returns true when handled.
+    /// redo; ⌘N makes a list, or a note on Notes; ⌘F searches the notes on Notes; ⌘1 ⌘2 ⌘3 ⌘F ⌘,
+    /// move around the nav row. Returns true when handled.
     private func handlePanelKey(_ event: NSEvent) -> Bool {
         if event.keyCode == KeyCode.escape {
             handleEscape()
@@ -322,7 +327,10 @@ final class PanelController {
         if key == "z", modifiers == .command || modifiers == [.command, .shift] {
             return handleUndoKey(isRedo: modifiers.contains(.shift))
         }
-        if key == "n", modifiers == .command, model.router.current.section != .notes {
+        if modifiers == .command, handleNotesKey(key) {
+            return true
+        }
+        if key == "n", modifiers == .command {
             model.router.push(.list(id: lists.startDraft().uuidString))
             return true
         }
