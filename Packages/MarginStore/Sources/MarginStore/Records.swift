@@ -64,6 +64,7 @@ extension Item: @retroactive FetchableRecord, @retroactive MutablePersistableRec
             completedAt: row.decode(forColumn: "completedAt"),
             source: row.decodeRaw(forColumn: "source"),
             noteLine: noteLine,
+            isFolded: row.decode(forColumn: "folded"),
             record: RecordInfo(row: row)
         )
     }
@@ -83,6 +84,7 @@ extension Item: @retroactive FetchableRecord, @retroactive MutablePersistableRec
         container["source"] = source.rawValue
         container["noteId"] = noteLine?.noteID
         container["noteLineId"] = noteLine?.lineID
+        container["folded"] = isFolded
         record.encode(to: &container)
     }
 }

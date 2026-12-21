@@ -119,6 +119,8 @@ public struct Item: Identifiable, Hashable, Codable, Sendable {
     public var completedAt: Date?
     public var source: Source
     public var noteLine: NoteLine?
+    /// A section whose lines are hidden.
+    public var isFolded: Bool
     public var record: RecordInfo
 
     public init(
@@ -134,6 +136,7 @@ public struct Item: Identifiable, Hashable, Codable, Sendable {
         completedAt: Date? = nil,
         source: Source = .user,
         noteLine: NoteLine? = nil,
+        isFolded: Bool = false,
         record: RecordInfo
     ) {
         self.id = id
@@ -148,6 +151,7 @@ public struct Item: Identifiable, Hashable, Codable, Sendable {
         self.completedAt = completedAt
         self.source = source
         self.noteLine = noteLine
+        self.isFolded = isFolded
         self.record = record
     }
 }

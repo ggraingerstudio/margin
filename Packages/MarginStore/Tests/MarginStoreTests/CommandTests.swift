@@ -43,6 +43,8 @@ struct CommandTests {
             .move(item: two, to: Placement(list: other.id)),
             .indent(item: three),
             .outdent(item: child),
+            .makeSection(item: one, title: "One"),
+            .addSection(NewItem(kind: .section, text: "New"), to: Placement(.after(one))),
             .stamp([NewItem(kind: .section, text: "Build", children: [NewItem(text: "Tag")])], to: Placement()),
             .promote(line: .init(noteID: note.id, lineID: "l1"), NewItem(text: "from note"), to: Placement()),
         ]
@@ -185,6 +187,42 @@ struct CommandTests {
     // MARK: - Helpers
 
     @discardableResult
+    @Test func sectionsTakeInTheTasksBelowThem() async throws {
+        let first = try await add("first")
+        let milk = try await add("milk")
+        try await add("eggs")
+        try await add("free range", at: Placement(parent: milk))
+        try await log.perform(.addSection(NewItem(kind: .section, text: "Pantry"), to: Placement()))
+        try await add("rice")
+
+        try await log.perform(.addSection(NewItem(kind: .section, text: "Dairy"), to: Placement(.after(first))))
+        #expect(try await outline() == ["first", "Dairy", "  milk", "    free range", "  eggs", "Pantry", "rice"])
+        try await log.perform(.makeSection(item: first, title: "First"))
+        #expect(try await outline() == ["First", "Dairy", "  milk", "    free range", "  eggs", "Pantry", "rice"])
+        try await log.undo()
+        try await log.undo()
+        #expect(try await outline() == ["first", "milk", "  free range", "eggs", "Pantry", "rice"])
+    }
+
+    @Test func pastedLinesKeepTheirNestingAndState() async throws {
+        let lines = OutlineText.lines(in: "a\n b\n  [x] c\n   d\n    e\nf")
+        try await log.perform(.stamp(NewItem.outline(lines, levels: 3), to: Placement()))
+        #expect(try await outline() == ["a", "  b", "    c", "    d", "    e", "f"])
+        let done = try await liveItems().filter { $0.state == .done }
+        #expect(done.map(\.text) == ["c"])
+        #expect(done.first?.completedAt == testNow)
+    }
+
+    @Test func foldingIsSavedButNotUndone() async throws {
+        let section = NewItem(kind: .section, text: "Build")
+        try await log.perform(.add(section, to: Placement()))
+        try await database.setFolded(true, section: section.id)
+        #expect(try await liveItems().map(\.isFolded) == [true])
+        try await log.perform(.editText(item: section.id, text: "Ship"))
+        try await log.undo()
+        #expect(try await liveItems().map(\.isFolded) == [true])
+    }
+
     @Test func listsCanBeAddedRenamedAndDeleted() async throws {
         let id = UUID()
         try await log.perform(.addList(id: id, title: "Groceries"))

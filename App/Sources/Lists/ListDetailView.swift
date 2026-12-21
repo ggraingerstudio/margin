@@ -4,20 +4,18 @@ import MarginStore
 import SwiftUI
 
 /// One list: its title, progress and lines, with a field at the end to add more (Figma 25:2059).
-/// Also the page for naming a new list (L1.2). Nesting and folding come with GGS-112.
+/// Also the page for naming a new list (L1.2). `OutlineEditor` has what the keys do.
 struct ListDetailView: View {
     let id: UUID
     @Bindable var model: ListsModel
     /// The dots, for the rows that have one.
     let dots: [ShownDot]
     let onBack: () -> Void
-    /// Brings the add field back into view after a row pushed it down.
-    let onScrollToEnd: () -> Void
-    @FocusState private var focus: Field?
+    let scroller: ScrollViewProxy
+    @FocusState private var focus: OutlineEditor.Focus?
 
-    enum Field {
-        case title
-        case newTask
+    private var editor: OutlineEditor {
+        model.editor
     }
 
     private var isDraft: Bool {
@@ -55,6 +53,30 @@ struct ListDetailView: View {
                 focus = .title
             }
         }
+        .onDisappear { editor.focus = nil }
+        .onChange(of: editor.focus) { _, new in
+            if focus != new {
+                focus = new
+                // Arriving by key selects the whole line, and typing would replace it.
+                DispatchQueue.main.async {
+                    guard let text = NSApp.keyWindow?.firstResponder as? NSTextView else { return }
+                    text.setSelectedRange(NSRange(location: text.string.utf16.count, length: 0))
+                }
+            }
+            scroll(to: new)
+        }
+        .onChange(of: focus) { _, new in
+            if new != nil {
+                editor.focus = new
+            } else {
+                // It's also nil for a moment on the way from one line to the next.
+                Task {
+                    if focus == nil {
+                        editor.focus = nil
+                    }
+                }
+            }
+        }
         .onChange(of: model.renaming == nil) { _, hasEnded in
             // Otherwise the next rename would think it already has the cursor.
             if hasEnded, focus == .title {
@@ -67,15 +89,9 @@ struct ListDetailView: View {
 
     @ViewBuilder
     private func list(_ contents: ListContents) -> some View {
-        let page = ListPage(
-            contents.rows,
-            of: id,
-            finishing: Set(dots.filter(\.isFinishing).map(\.id)),
-            now: Date(),
-            calendar: .autoupdatingCurrent
-        )
+        let page = editor.page
         let progress = model.index.first { $0.id == id }
-        header(contents.list, progress: progress)
+        header(contents.list, progress: progress, skipped: page.rows.count { $0.item.state == .skipped })
         if let progress, progress.done > 0 {
             ProgressBar(value: progress.fraction)
                 .transition(.opacity)
@@ -87,7 +103,7 @@ struct ListDetailView: View {
         }
     }
 
-    private func header(_ list: TaskList, progress: ListProgress?) -> some View {
+    private func header(_ list: TaskList, progress: ListProgress?, skipped: Int) -> some View {
         HStack(spacing: 10) {
             backButton
             if model.renaming != nil {
@@ -105,7 +121,7 @@ struct ListDetailView: View {
                     }
                 }
             } else {
-                PageTitle(title: list.displayTitle, detail: detail(list, progress))
+                PageTitle(title: list.displayTitle, detail: detail(list, progress, skipped: skipped))
             }
             if id != TaskList.todayID {
                 Menu {
@@ -132,50 +148,101 @@ struct ListDetailView: View {
             .accessibilityLabel("Back")
     }
 
-    /// "Due Fri, Dec 4 · 5 of 9 done", or "3 tasks" before any are done.
-    private func detail(_ list: TaskList, _ progress: ListProgress?) -> String {
+    /// "Due Fri, Dec 4 · 5 of 9 done · 1 skipped", or "3 tasks" before any are done.
+    private func detail(_ list: TaskList, _ progress: ListProgress?, skipped: Int) -> String {
         let done = progress?.done ?? 0
         let total = progress?.total ?? 0
         let count = done > 0 ? "\(done) of \(total) done" : total == 1 ? "1 task" : "\(total) tasks"
         let day = id == TaskList.todayID
             ? Date().formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
             : list.dueLabel
-        return [day, count].compactMap(\.self).joined(separator: " · ")
+        return [day, count, skipped > 0 ? "\(skipped) skipped" : nil].compactMap(\.self).joined(separator: " · ")
     }
 
     private func rows(_ page: ListPage) -> some View {
-        let counts = ListPage.sectionCounts(page.rows)
+        let rows = Outline.unfolded(page.rows)
+        let counts = ListPage.counts(page.rows)
         return VStack(alignment: .leading, spacing: 0) {
-            ForEach(page.rows) { row in
+            ForEach(ListLine.lines(rows, insertion: editor.insertion, done: page.doneToday)) { line in
                 Group {
-                    if row.item.kind == .section {
-                        SectionRow(title: row.item.text, count: counts[row.id] ?? (0, 0))
-                    } else {
-                        ListTaskRow(item: row.item, dot: dot(for: row.item)) { model.toggle(row.item) }
+                    switch line {
+                    case let .row(row): self.row(row, in: rows, count: counts[row.id])
+                    case let .insertion(insertion): insertionField(insertion)
+                    case let .doneToday(count): doneLabel(count, isFirst: rows.isEmpty)
+                    case let .done(item): DoneLine(item: item) { editor.toggle(item) }
                     }
                 }
-                .padding(.leading, CGFloat(row.depth) * ListMetrics.indent)
-                .background(alignment: .leading) { NestLines(depth: row.depth) }
                 .transition(.opacity)
             }
-            if !page.doneToday.isEmpty {
-                Text("DONE TODAY · \(page.doneToday.count)")
-                    .marginText(.monoLabel)
-                    .foregroundStyle(Color.Margin.textMuted)
-                    .accessibilityAddTraits(.isHeader)
-                    .padding(.horizontal, 8)
-                    .padding(.top, page.rows.isEmpty ? 4 : 14)
-                    .padding(.bottom, 6)
-                ForEach(page.doneToday) { item in
-                    ListTaskRow(item: item, dot: nil) { model.toggle(item) }
-                        .transition(.opacity)
-                }
+        }
+        .coordinateSpace(.named(ListMetrics.rowSpace))
+        .overlay(alignment: .topLeading) {
+            if let target = editor.drag?.target {
+                Capsule()
+                    .fill(Color.Margin.accentHighlighter)
+                    .frame(height: 2)
+                    .padding(.leading, CGFloat(target.depth) * ListMetrics.indent)
+                    .offset(y: target.lineY - 1)
+                    .allowsHitTesting(false)
             }
         }
     }
 
-    private func dot(for item: Item) -> ShownDot? {
-        dots.first { $0.id == item.id }
+    private func row(_ row: OutlineRow, in rows: [OutlineRow], count: (done: Int, total: Int)?) -> some View {
+        OutlineLine(row: row, editor: editor, isEditing: focus == .row(row.id)) { isHovered in
+            if row.item.kind == .section {
+                SectionLine(
+                    item: row.item,
+                    editor: editor,
+                    count: count ?? (0, 0),
+                    isHovered: isHovered,
+                    focus: $focus
+                )
+            } else {
+                TaskLine(
+                    item: row.item,
+                    editor: editor,
+                    dot: dots.first { $0.id == row.id },
+                    count: count,
+                    canNest: row.depth == 0 && Outline.nesting(row.id, in: rows) != nil,
+                    isHovered: isHovered,
+                    focus: $focus
+                )
+            }
+        }
+    }
+
+    private func insertionField(_ insertion: OutlineEditor.Insertion) -> some View {
+        AddTaskField(
+            text: Binding { insertion.text } set: { editor.insertion?.text = $0 },
+            depth: insertion.depth,
+            isFocused: focus == .insertion,
+            focus: $focus,
+            field: .insertion
+        ) {
+            editor.submitInsertion()
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func doneLabel(_ count: Int, isFirst: Bool) -> some View {
+        Text("DONE TODAY · \(count)")
+            .marginText(.monoLabel)
+            .foregroundStyle(Color.Margin.textDim)
+            .accessibilityAddTraits(.isHeader)
+            .padding(.horizontal, 8)
+            .padding(.top, isFirst ? 4 : 14)
+            .padding(.bottom, 4)
+    }
+
+    /// Keeps the line being typed in view.
+    private func scroll(to focus: OutlineEditor.Focus?) {
+        switch focus {
+        case let .row(id): scroller.scrollTo(ListLine.LineID.item(id))
+        case .insertion: scroller.scrollTo(ListLine.LineID.insertion)
+        case .newTask: scroller.scrollTo(NotchView.screenID, anchor: .bottom)
+        case .title, nil: break
+        }
     }
 
     // MARK: - Naming a new list
@@ -209,21 +276,66 @@ struct ListDetailView: View {
 
     private var addField: some View {
         AddTaskField(
-            text: Binding { model.newTasks[id] ?? "" } set: { model.newTasks[id] = $0 },
-            isFocused: focus == .newTask
+            text: Binding { editor.newTasks[id] ?? "" } set: { editor.newTasks[id] = $0 },
+            depth: contents == nil ? 0 : editor.fittedNewTaskDepth,
+            isFocused: focus == .newTask,
+            focus: $focus,
+            field: .newTask
         ) {
             guard !isDraft || model.hasDraftTitle else {
                 NSSound.beep()
                 focus = .title
                 return
             }
-            focus = .newTask
-            Task {
-                await model.addTask(to: id)
-                onScrollToEnd()
+            if isDraft {
+                startAddingTasks()
+            }
+            editor.submitNewTask(to: id)
+        }
+        .onChange(of: contents?.rows.count) {
+            if focus == .newTask {
+                scroll(to: .newTask)
             }
         }
-        .focused($focus, equals: .newTask)
+    }
+}
+
+/// Everything in a list's body, in order. A task keeps its id when it moves to "Done today", so
+/// it slides there.
+private enum ListLine: Identifiable {
+    case row(OutlineRow)
+    case insertion(OutlineEditor.Insertion)
+    case doneToday(Int)
+    case done(Item)
+
+    enum LineID: Hashable {
+        case item(UUID)
+        case insertion
+        case doneToday
+    }
+
+    var id: LineID {
+        switch self {
+        case let .row(row): .item(row.id)
+        case .insertion: .insertion
+        case .doneToday: .doneToday
+        case let .done(item): .item(item.id)
+        }
+    }
+
+    static func lines(_ rows: [OutlineRow], insertion: OutlineEditor.Insertion?, done: [Item]) -> [ListLine] {
+        var lines: [ListLine] = []
+        for row in rows {
+            lines.append(.row(row))
+            if let insertion, insertion.after == row.id {
+                lines.append(.insertion(insertion))
+            }
+        }
+        if !done.isEmpty {
+            lines.append(.doneToday(done.count))
+            lines += done.map(ListLine.done)
+        }
+        return lines
     }
 }
 
@@ -275,24 +387,38 @@ private struct EmptyList: View {
     }
 }
 
-/// Always the last line (Figma 49:2059, and 49:2259 while typing).
+/// A line to type a new task in: always the last one (Figma 49:2059, and 49:2259 while typing),
+/// and the one ↵ opens between two rows.
 private struct AddTaskField: View {
     @Binding var text: String
+    let depth: Int
     let isFocused: Bool
+    var focus: FocusState<OutlineEditor.Focus?>.Binding
+    let field: OutlineEditor.Focus
     let onSubmit: () -> Void
 
+    private var isInsertion: Bool {
+        field == .insertion
+    }
+
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: NotchMetrics.cardRadius)
-        HStack(spacing: 8) {
+        let shape = RoundedRectangle(cornerRadius: isInsertion ? Size.radiusMd : NotchMetrics.cardRadius)
+        HStack(spacing: isInsertion ? 10 : 8) {
             Image("icon-plus")
                 .foregroundStyle(Color.Margin.textMuted)
                 .accessibilityHidden(true)
-            TextField("Add a task", text: $text, prompt: Text("Add a task…").foregroundStyle(Color.Margin.textDim))
-                .textFieldStyle(.plain)
-                .marginText(.body)
-                .foregroundStyle(Color.Margin.textPrimary)
-                .tint(Color.Margin.accentHighlighter)
-                .onSubmit(onSubmit)
+            TextField(
+                "Add a task",
+                text: $text,
+                prompt: Text(isFocused ? "Add a task · tab to nest · ## for a section" : "Add a task…")
+                    .foregroundStyle(Color.Margin.textDim)
+            )
+            .textFieldStyle(.plain)
+            .marginText(.body)
+            .foregroundStyle(Color.Margin.textPrimary)
+            .tint(Color.Margin.accentHighlighter)
+            .focused(focus, equals: field)
+            .onSubmit(onSubmit)
             if isFocused, !text.isEmpty {
                 Text("↵ add")
                     .marginText(.monoMeta)
@@ -300,18 +426,14 @@ private struct AddTaskField: View {
                     .accessibilityHidden(true)
             }
         }
-        .padding(.horizontal, 13)
-        .frame(height: 40)
+        .padding(.horizontal, isInsertion ? 8 : 13)
+        .frame(height: isInsertion ? ListMetrics.taskHeight : 40)
         .background(Color.Margin.bgPanel, in: shape)
         .overlay(shape.strokeBorder(isFocused ? Color.Margin.accentHighlighter : Color.Margin.borderRule))
         .contentShape(shape)
+        .onTapGesture { focus.wrappedValue = field }
+        .padding(.leading, CGFloat(depth) * ListMetrics.indent)
+        .background(alignment: .leading) { NestLines(depth: depth) }
+        .animation(ListsMotion.rows, value: depth)
     }
-}
-
-/// Sizes from the list frames (Figma 25:2198).
-enum ListMetrics {
-    /// How far each level moves in.
-    static let indent: CGFloat = 32
-    /// Where a level's line sits, from the left of its parent.
-    static let nestLine: CGFloat = 15
 }

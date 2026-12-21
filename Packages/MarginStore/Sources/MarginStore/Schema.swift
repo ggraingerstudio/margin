@@ -15,6 +15,11 @@ enum Schema {
             try createSearch(db)
             try insertToday(db)
         }
+        migrator.registerMigration("v2-folded-sections") { db in
+            try db.alter(table: "item") { table in
+                table.add(column: "folded", .boolean).notNull().defaults(to: false)
+            }
+        }
         return migrator
     }
 

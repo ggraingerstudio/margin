@@ -5,7 +5,7 @@ import Observation
 import OSLog
 import SwiftUI
 
-/// What the Lists pages do: open, make, rename and delete lists, and check off their tasks.
+/// What the Lists pages do: open, make, rename and delete lists.
 @MainActor
 @Observable
 final class ListsModel {
@@ -21,10 +21,8 @@ final class ListsModel {
     private(set) var draft: Draft?
     /// The new title while a list is being renamed.
     var renaming: String?
-    /// What's typed in each list's "Add a task" field. Kept when you leave.
-    var newTasks: [UUID: String] = [:]
-    /// The list on screen. Nil until it loads.
-    private(set) var contents: ListContents?
+    /// The lines of the list on screen.
+    let editor: OutlineEditor
 
     @ObservationIgnored private let database: MarginDatabase
     @ObservationIgnored private let commands: CommandLog
@@ -36,6 +34,12 @@ final class ListsModel {
         self.commands = commands
         self.toasts = toasts
         self.home = home
+        editor = OutlineEditor(database: database, commands: commands, toasts: toasts, home: home)
+    }
+
+    /// The list on screen. Nil until it loads.
+    var contents: ListContents? {
+        editor.contents
     }
 
     /// Every list, Today first.
@@ -55,7 +59,7 @@ final class ListsModel {
     /// Follows a list until the caller's task is canceled. Returns when the list is gone.
     func follow(_ id: UUID) async {
         if contents?.list.id != id {
-            contents = nil
+            editor.reset()
         }
         renaming = nil
         do {
@@ -66,7 +70,7 @@ final class ListsModel {
                 if latest != nil, draft?.id == id {
                     draft = nil
                 }
-                withAnimation(contents == nil ? nil : ListsMotion.rows) { contents = latest }
+                withAnimation(contents == nil ? nil : ListsMotion.rows) { editor.show(latest) }
                 if latest == nil {
                     return
                 }
@@ -122,26 +126,6 @@ final class ListsModel {
         perform(.deleteList(list.id), toast: "Deleted \(list.title)")
     }
 
-    /// ↵ in "Add a task". Creates the list first if it's still being named.
-    func addTask(to id: UUID) async {
-        let text = (newTasks[id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
-        if draft?.id == id {
-            guard await createDraft() else { return }
-        }
-        newTasks[id] = nil
-        home.add(text, toList: id) { [weak self] in
-            if self?.newTasks[id]?.isEmpty ?? true {
-                self?.newTasks[id] = text
-            }
-        }
-    }
-
-    /// Checks a task off, or reopens one that's done or skipped.
-    func toggle(_ item: Item) {
-        perform(.setState(item: item.id, item.state == .open ? .done : .open))
-    }
-
     private func perform(_ command: Command, toast: String? = nil) {
         Task {
             do {
@@ -158,7 +142,7 @@ final class ListsModel {
     private func report(_ error: any Error) {
         Self.log.error("Couldn't save: \(error.localizedDescription)")
         NSSound.beep()
-        toasts.show("Couldn't save that. Try again.", isError: true)
+        toasts.show("Couldn't save that. Try again.", icon: .none)
     }
 
     private static let log = Logger(subsystem: "studio.ggrainger.margin", category: "lists")
@@ -167,4 +151,6 @@ final class ListsModel {
 enum ListsMotion {
     /// Rows arriving, leaving and moving up.
     static let rows = Animation.spring(duration: 0.28, bounce: 0)
+    /// How long a checked-off task stays in its place (spec § Lists, L3).
+    static let finishTime = 0.6
 }
