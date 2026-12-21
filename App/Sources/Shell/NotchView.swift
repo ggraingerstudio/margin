@@ -24,14 +24,14 @@ final class NotchModel {
     var quickActionsEngaged = false
     /// Lists and Notes have slid out from behind the logo button.
     var quickActionsSidesOut = false
-    /// Open tasks in Up next. The dots arrive with GGS-106; until then there are none, so the
+    /// Open tasks in Up next. The dots arrive with GGS-120; until then there are none, so the
     /// chin shows the Margin mark.
     var upNextCount = 0
     /// The panel's screen stack; also where a click on the notch reopens it.
     var router = PanelRouter()
     /// Height of the open panel. Screens set this once they have real content (GGS-108).
     var openHeight: CGFloat = 320
-    /// Chin width: the logo width until the dots arrive (GGS-106).
+    /// Chin width: the logo width until the dots arrive (GGS-120).
     var chinWidth: CGFloat = Size.chinWidthLogo
 
     init(geometry: NotchGeometry) {
@@ -70,7 +70,7 @@ struct NotchView: View {
                 .scaleEffect(x: model.showsChin ? 1 : 0.7, y: model.showsChin ? 1 : 0, anchor: .top)
                 .offset(y: notch.height)
 
-            // With no tasks the chin shows the Margin mark; the dots replace it (GGS-106).
+            // With no tasks the chin shows the Margin mark; the dots replace it (GGS-120).
             // While Quick actions or the panel are out, the mark lives on the logo button instead.
             if model.upNextCount == 0, !model.showsQuickActions, !model.isOpen {
                 MarginGlyph()
@@ -155,7 +155,7 @@ struct NotchView: View {
     }
 
     /// The open panel's chin closes it. With no tasks the arrow always shows; with tasks the
-    /// dots stay, and the arrow takes their place on hover (GGS-106 hides the dots to match).
+    /// dots stay, and the arrow takes their place on hover (GGS-120 hides the dots to match).
     private var showsCloseArrow: Bool {
         model.isOpen && (model.upNextCount == 0 || isChinHovered)
     }

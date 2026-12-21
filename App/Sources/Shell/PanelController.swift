@@ -198,7 +198,7 @@ final class PanelController {
 
     /// Esc closes; ⌘1 ⌘2 ⌘3 ⌘F ⌘, move around the nav row. Returns true when handled.
     private func handlePanelKey(_ event: NSEvent) -> Bool {
-        // Collapsing an open detail first comes with task details (GGS-111).
+        // Collapsing an open detail first comes with task details (GGS-114).
         if event.keyCode == KeyCode.escape {
             close()
             return true
