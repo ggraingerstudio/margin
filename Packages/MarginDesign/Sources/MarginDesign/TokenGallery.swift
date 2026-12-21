@@ -40,8 +40,10 @@ public struct TokenGallery: View {
                     VStack(alignment: .leading, spacing: 6) {
                         RoundedRectangle(cornerRadius: Size.radiusMd)
                             .fill(token.color)
-                            .overlay(RoundedRectangle(cornerRadius: Size.radiusMd)
-                                .strokeBorder(Color.Margin.borderRule))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: Size.radiusMd)
+                                    .strokeBorder(Color.Margin.borderRule)
+                            }
                             .frame(width: 148, height: 80)
                         Text(token.rawValue).marginText(.body).foregroundStyle(Color.Margin.textPrimary)
                         Text(token.hexString).marginText(.monoLabel).foregroundStyle(Color.Margin.textDim)
