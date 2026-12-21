@@ -12,6 +12,7 @@
 4. **Where lines go is worked out in MarginKit** (`Outline+Editing.swift`), from the rows on screen. Typing, Tab, pasting and dragging all use it.
 5. **A new section takes in the tasks below it**, up to the next section (Figma L2.3 to L2.4).
 6. **Folding is saved but isn't undoable.** It changes how a list looks, not what's in it.
+7. **A task can't be finished before the ones under it.** The rule is in `CommandRunner`, so every way of checking a task off follows it. Skipping is always allowed, and so is reopening a task under a finished one.
 
 ## Still open
 

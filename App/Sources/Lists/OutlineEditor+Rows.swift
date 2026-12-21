@@ -9,17 +9,24 @@ extension OutlineEditor {
     /// Checks a task off, or reopens one that's done or skipped.
     func toggle(_ item: Item) {
         guard item.kind == .task else { return }
-        if item.state == .open {
-            finishing.insert(item.id)
+        guard item.state == .open else {
+            return step { await $0.run(.setState(item: item.id, .open)) }
+        }
+        // Before the save, so it's still in its place when the list updates.
+        finishing.insert(item.id)
+        step { editor in
+            guard await editor.run(.setState(item: item.id, .done)) else {
+                editor.finishing.remove(item.id)
+                return
+            }
+            if editor.focus == .row(item.id), editor.listID == TaskList.todayID {
+                editor.moveCursor(by: 1)
+            }
             Task {
                 try? await Task.sleep(for: .seconds(ListsMotion.finishTime))
-                _ = withAnimation(Motion.move) { finishing.remove(item.id) }
-            }
-            if focus == .row(item.id), listID == TaskList.todayID {
-                moveCursor(by: 1)
+                _ = withAnimation(Motion.move) { editor.finishing.remove(item.id) }
             }
         }
-        step { await $0.run(.setState(item: item.id, item.state == .open ? .done : .open)) }
     }
 
     /// Crosses a task out without completing it, or brings it back.

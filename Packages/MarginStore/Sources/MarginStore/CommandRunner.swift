@@ -138,6 +138,10 @@ struct CommandRunner {
     private mutating func setState(of item: Item, to state: Item.State) throws {
         guard item.kind == .task else { throw CommandError.notATask }
         guard item.state != state else { return }
+        if state == .done {
+            let open = try subtree(of: item).dropFirst().filter { $0.kind == .task && $0.state == .open }
+            guard open.isEmpty else { throw CommandError.openSubtasks(of: item.id, open.map(\.id)) }
+        }
         let now = now
         try update(item) {
             $0.state = state

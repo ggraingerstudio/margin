@@ -125,7 +125,7 @@ struct TaskLine: View {
         let isFinishing = dot?.isFinishing ?? editor.isFinishing(item)
         HStack(spacing: 8) {
             HStack(spacing: 10) {
-                TaskCheckbox(item: item) { editor.toggle(item) }
+                TaskCheckbox(item: item, isBlocking: editor.refusals.blockers.contains(item.id)) { editor.toggle(item) }
                 if let dot {
                     RowDot(dot: dot)
                 }
@@ -171,6 +171,8 @@ struct TaskLine: View {
 
 struct TaskCheckbox: View {
     let item: Item
+    /// In the way of the task above it, which was just refused.
+    var isBlocking = false
     let onToggle: () -> Void
 
     private var icon: String {
@@ -182,7 +184,7 @@ struct TaskCheckbox: View {
     }
 
     var body: some View {
-        Button(action: onToggle) { Image(icon) }
+        Button(action: onToggle) { CheckboxIcon(name: icon, isBlocking: isBlocking) }
             .buttonStyle(CheckboxStyle())
             .accessibilityLabel(item.state == .open ? "Complete \(item.text)" : "Reopen \(item.text)")
     }
