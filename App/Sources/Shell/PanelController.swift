@@ -33,7 +33,7 @@ final class PanelController {
         hosting.rootView = NotchView(
             model: model,
             onTapNotch: { [weak self] in self?.open() },
-            onPick: { [weak self] screen in self?.open(on: screen) }
+            onPick: { [weak self] section in self?.open(on: PanelRoute(section)) }
         )
         hosting.onHoverChange = { [weak self] inside in self?.pointerMoved(inside: inside) }
 
@@ -53,10 +53,19 @@ final class PanelController {
         panel.orderFrontRegardless()
     }
 
-    /// Opens the panel on `screen`, or on the last screen when nil (Home on first open).
-    func open(on screen: PanelScreen? = nil) {
-        guard !model.isOpen, !isOpening else { return }
+    /// Opens the panel on `route`, or on the last screen when nil (Home on first open).
+    /// If the panel is already open, goes to `route`.
+    func open(on route: PanelRoute? = nil) {
+        guard !model.isOpen, !isOpening else {
+            if let route {
+                model.router.go(to: route)
+            }
+            return
+        }
         isOpening = true
+        if let route {
+            model.router.go(to: route)
+        }
         cancelHoverTimers()
         removeMonitors()
         KeyboardShortcuts.disable(.quickActions)
@@ -70,9 +79,6 @@ final class PanelController {
             guard let self else { return }
             isOpening = false
             withAnimation(Self.panelAnimation) {
-                if let screen {
-                    self.model.screen = screen
-                }
                 self.model.showsQuickActions = false
                 self.model.quickActionsSidesOut = false
                 self.model.quickActionFocus = nil
@@ -93,8 +99,7 @@ final class PanelController {
     }
 
     func openSettings() {
-        // The Settings screen and the router arrive in GGS-125 and GGS-104.
-        open()
+        open(on: .settings)
     }
 
     // MARK: - Shared with PanelController+QuickActions
@@ -148,13 +153,26 @@ final class PanelController {
         let outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             MainActor.assumeIsolated { self?.close() }
         }
-        let escape = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            // Collapsing an open detail first comes with task details (GGS-111).
-            guard event.keyCode == KeyCode.escape else { return event }
-            MainActor.assumeIsolated { self?.close() }
-            return nil
+        let keys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            MainActor.assumeIsolated { self?.handlePanelKey(event) ?? false } ? nil : event
         }
-        eventMonitors = [outside, escape].compactMap(\.self)
+        eventMonitors = [outside, keys].compactMap(\.self)
+    }
+
+    /// Esc closes; ⌘1 ⌘2 ⌘3 ⌘F ⌘, move around the nav row. Returns true when handled.
+    private func handlePanelKey(_ event: NSEvent) -> Bool {
+        // Collapsing an open detail first comes with task details (GGS-111).
+        if event.keyCode == KeyCode.escape {
+            close()
+            return true
+        }
+        let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        guard modifiers == .command,
+              let key = event.charactersIgnoringModifiers?.lowercased(),
+              let section = PanelSection.allCases.first(where: { $0.shortcutKey == key })
+        else { return false }
+        model.router.go(to: PanelRoute(section))
+        return true
     }
 
     private func screensChanged() {

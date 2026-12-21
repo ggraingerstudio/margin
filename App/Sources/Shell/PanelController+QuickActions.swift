@@ -1,5 +1,6 @@
 import AppKit
 import MarginDesign
+import MarginKit
 import SwiftUI
 
 /// Quick actions: Lists · Home · Notes floating under the chin (GGS-160), shown by resting on
@@ -75,7 +76,7 @@ extension PanelController {
             let reduceMotion = Self.reduceMotion
             withAnimation(reduceMotion ? nil : QuickActionsMetrics.showAnimation) {
                 self.model.quickActionsEngaged = false
-                self.model.quickActionFocus = fromKeyboard ? self.model.screen : nil
+                self.model.quickActionFocus = fromKeyboard ? self.lastQuickAction : nil
                 self.model.showsQuickActions = true
                 if reduceMotion {
                     self.model.quickActionsSidesOut = true
@@ -123,6 +124,12 @@ extension PanelController {
 
     // MARK: - Private
 
+    /// Keyboard focus starts on the last page shown, or Home if that was Search or Settings.
+    private var lastQuickAction: PanelSection {
+        let section = model.router.current.section
+        return PanelSection.quickActions.contains(section) ? section : .home
+    }
+
     private func installQuickActionMonitors() {
         let outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             MainActor.assumeIsolated { self?.hideQuickActions() }
@@ -137,18 +144,18 @@ extension PanelController {
     /// ← → move between the buttons, ↵ opens the focused one, Esc dismisses.
     /// Returns true when the key was handled.
     private func handleQuickActionKey(_ event: NSEvent) -> Bool {
-        let screens = PanelScreen.allCases
+        let screens = PanelSection.quickActions
         switch event.keyCode {
         case KeyCode.escape:
             hideQuickActions()
         case KeyCode.leftArrow, KeyCode.rightArrow:
-            let current = model.quickActionFocus ?? model.screen
+            let current = model.quickActionFocus ?? lastQuickAction
             guard let index = screens.firstIndex(of: current) else { return false }
             let step = event.keyCode == KeyCode.leftArrow ? -1 : 1
             let next = min(max(index + step, 0), screens.count - 1)
             model.quickActionFocus = screens[next]
         case KeyCode.returnKey, KeyCode.keypadEnter:
-            open(on: model.quickActionFocus ?? model.screen)
+            open(on: PanelRoute(model.quickActionFocus ?? lastQuickAction))
         default:
             return false
         }

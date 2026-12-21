@@ -25,6 +25,8 @@ enum MarginMain {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var menuBarItem: MenuBarItem?
     private var panelController: PanelController?
+    /// A link that launched Margin, held until the panel exists.
+    private var pendingRoute: PanelRoute?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         MarginFonts.register()
@@ -33,6 +35,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let panel = PanelController()
         panel.show()
         panelController = panel
+
+        if let pendingRoute {
+            panel.open(on: pendingRoute)
+        }
 
         #if DEBUG
             // `open Margin.app --args -MarginOpenOnLaunch YES` opens the panel right away;
@@ -48,5 +54,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onOpen: { [weak panel] in panel?.open() },
             onSettings: { [weak panel] in panel?.openSettings() }
         )
+    }
+
+    /// Opens `margin://` links, such as the one "Copy link" puts on the clipboard for a note.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard let route = urls.lazy.compactMap(PanelRoute.init(link:)).first else { return }
+        if let panelController {
+            panelController.open(on: route)
+        } else {
+            pendingRoute = route
+        }
     }
 }

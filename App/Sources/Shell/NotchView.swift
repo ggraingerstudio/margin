@@ -12,7 +12,7 @@ final class NotchModel {
     /// Quick actions float under the chin (closed panel only).
     var showsQuickActions = false
     /// Keyboard focus in Quick actions when they came from ⌥↓; nil when hover showed them.
-    var quickActionFocus: PanelScreen?
+    var quickActionFocus: PanelSection?
     /// The pointer has rested on a Quick actions button since they last appeared.
     var quickActionsEngaged = false
     /// Lists and Notes have slid out from behind the logo button.
@@ -20,9 +20,9 @@ final class NotchModel {
     /// Open tasks in Up next. The dots arrive with GGS-106; until then there are none, so the
     /// chin shows the Margin mark.
     var upNextCount = 0
-    /// The page the panel shows; also where a click on the notch reopens it.
-    var screen: PanelScreen = .home
-    /// Height of the open panel's content. Screens set this once the router lands (GGS-104).
+    /// The panel's screen stack; also where a click on the notch reopens it.
+    var router = PanelRouter()
+    /// Height of the open panel. Screens set this once they have real content (GGS-108).
     var openHeight: CGFloat = 320
     /// Chin width: the logo width until the dots arrive (GGS-106).
     var chinWidth: CGFloat = Size.chinWidthLogo
@@ -39,7 +39,7 @@ final class NotchModel {
 struct NotchView: View {
     let model: NotchModel
     let onTapNotch: () -> Void
-    let onPick: (PanelScreen) -> Void
+    let onPick: (PanelSection) -> Void
     /// Links the chin's mark and the logo button's, so the mark travels between them.
     @Namespace private var glyphSpace
 
@@ -105,10 +105,14 @@ struct NotchView: View {
             }
 
             if model.isOpen {
-                PanelPlaceholder(screen: model.screen)
-                    .padding(.top, notch.height + metrics.chinHeight)
-                    .frame(height: model.openHeight, alignment: .top)
-                    .transition(.opacity)
+                VStack(spacing: 0) {
+                    NavRow(selected: model.router.current.section) { model.router.go(to: PanelRoute($0)) }
+                    PanelPlaceholder(router: model.router) { model.router.back() }
+                }
+                .frame(width: model.geometry.openFrame(height: model.openHeight).width)
+                .padding(.top, notch.height + metrics.chinHeight)
+                .frame(height: model.openHeight, alignment: .top)
+                .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -123,21 +127,38 @@ enum GlyphID {
     static let mark = "margin.mark"
 }
 
-/// Stand-in content until the global nav (GGS-105) and Home (GGS-108) exist.
+/// Stand-in for each screen until its own issue builds it.
 private struct PanelPlaceholder: View {
-    let screen: PanelScreen
+    let router: PanelRouter
+    let onBack: () -> Void
 
     var body: some View {
         VStack(spacing: 8) {
-            Spacer().frame(height: Size.navRowHeight)
-            Text(screen.title)
+            Text(title)
                 .marginText(.heading)
                 .foregroundStyle(Color.Margin.textPrimary)
-            Text("Screens arrive with the router. Esc or click outside to close.")
+            Text("This screen isn't built yet.")
                 .marginText(.small)
                 .foregroundStyle(Color.Margin.textMuted)
         }
         .frame(maxWidth: .infinity)
+        .padding(.top, 24)
+        .overlay(alignment: .topLeading) {
+            if router.canGoBack {
+                Button(action: onBack) { Image(systemName: "chevron.left") }
+                    .buttonStyle(.margin(.icon))
+                    .accessibilityLabel("Back")
+                    .padding(.leading, NotchMetrics.panelPadding)
+            }
+        }
+    }
+
+    private var title: String {
+        switch router.current {
+        case .list: "List"
+        case .note: "Note"
+        default: router.current.section.title
+        }
     }
 }
 
@@ -150,6 +171,8 @@ enum NotchMetrics {
     static let chinShoulder: CGFloat = 6
     /// Open panel bottom corners, measured from the Home frame (Figma 24:1816).
     static let panelRadius: CGFloat = 24
+    /// Side padding inside the open panel (Figma 24:1816).
+    static let panelPadding: CGFloat = 16
     /// Hardware notch bottom corners on current MacBooks.
     static let notchRadius: CGFloat = 8
 
