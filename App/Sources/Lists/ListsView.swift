@@ -90,7 +90,7 @@ private struct ListCard: View {
                 Button(action: onOpen) { content(isRenaming: false) }
                     .buttonStyle(ListCardStyle(isHovered: isHovered))
             }
-            ListCount(list: list, isMenuOpen: model.menuID == list.id) { model.openMenu(for: list.id) }
+            ListCount(list: list, isMenuOpen: model.menu.openID == list.id) { model.menu.open(list.id) }
         }
         .onHover { isHovered = $0 }
     }
@@ -179,7 +179,7 @@ private struct ListCount: View {
                             Color.Margin.stateHover,
                             in: RoundedRectangle(cornerRadius: Size.radiusMd, style: .continuous)
                         )
-                        .listMenuAnchor(isOpen: isMenuOpen)
+                        .menuAnchor(isOpen: isMenuOpen)
                         .opacity(showsMore ? 1 : 0)
                 }
                 // The card's whole right end, so it's easy to hit.

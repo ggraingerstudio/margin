@@ -53,6 +53,7 @@ struct NotchView: View {
     let onUndo: (CommandLog.Entry.ID) -> Void
     /// The showing screen's full height changed, or a different screen is showing.
     let onScreenHeight: (CGFloat) -> Void
+    let onMenuHeight: (CGFloat) -> Void
     /// Links the chin's mark and the logo button's, so the mark travels between them.
     @Namespace private var glyphSpace
     @State private var isChinHovered = false
@@ -192,8 +193,16 @@ struct NotchView: View {
                     .frame(width: model.geometry.openFrame(height: model.openHeight).width)
                     .padding(.top, notch.height + metrics.chinHeight)
                     .frame(height: model.openHeight, alignment: .top)
-                    .overlayPreferenceValue(ListMenuAnchor.self) { ListMenuOverlay(anchor: $0, lists: lists) }
-                    .onChange(of: model.router.current) { lists.closeMenu() }
+                    .overlayPreferenceValue(MenuAnchor.self) { anchor in
+                        MenuOverlay(
+                            anchor: anchor,
+                            content: lists.menuContent,
+                            top: notch.height + metrics.chinHeight,
+                            onClose: { lists.menu.close() },
+                            onNeededHeight: onMenuHeight
+                        )
+                    }
+                    .onChange(of: model.router.current) { lists.menu.close() }
                     .transition(.opacity)
                 }
             }

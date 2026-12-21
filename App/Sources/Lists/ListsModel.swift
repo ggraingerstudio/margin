@@ -24,10 +24,10 @@ final class ListsModel {
     var renaming: String?
     /// Which list `renaming` is for.
     private(set) var renamingID: UUID?
-    /// The list whose ••• menu is open.
-    private(set) var menuID: UUID?
     /// The lines of the list on screen.
     let editor: OutlineEditor
+    /// The open ••• menu, of a list or of a line in one.
+    let menu = MenuModel()
 
     @ObservationIgnored private let database: MarginDatabase
     @ObservationIgnored private let commands: CommandLog
@@ -39,7 +39,7 @@ final class ListsModel {
         self.commands = commands
         self.toasts = toasts
         self.home = home
-        editor = OutlineEditor(database: database, commands: commands, toasts: toasts, home: home)
+        editor = OutlineEditor(database: database, commands: commands, toasts: toasts, home: home, menu: menu)
     }
 
     /// The list on screen. Nil until it loads.
@@ -55,10 +55,6 @@ final class ListsModel {
     /// The list whose tasks are the notch dots.
     var trackedID: UUID {
         home.contents?.trackedListID ?? TaskList.todayID
-    }
-
-    var menuList: TaskList? {
-        index.first { $0.id == menuID }?.list
     }
 
     var draftTitle: String {
@@ -123,18 +119,8 @@ final class ListsModel {
 
     // MARK: - The ••• menu
 
-    func openMenu(for id: UUID) {
-        withAnimation(Motion.hover) { menuID = id }
-    }
-
-    func closeMenu() {
-        guard menuID != nil else { return }
-        withAnimation(Motion.hover) { menuID = nil }
-    }
-
     /// Makes a list the notch dots, or goes back to Today if it already is.
     func toggleTracking(_ list: TaskList) {
-        closeMenu()
         let isTracked = trackedID == list.id
         let id = isTracked ? TaskList.todayID : list.id
         Task {
@@ -148,7 +134,6 @@ final class ListsModel {
     }
 
     func startRenaming(_ list: TaskList) {
-        closeMenu()
         renamingID = list.id
         renaming = list.title
     }
@@ -169,7 +154,6 @@ final class ListsModel {
     }
 
     func delete(_ list: TaskList) {
-        closeMenu()
         perform(.deleteList(list.id), toast: "Deleted \(list.title)")
     }
 

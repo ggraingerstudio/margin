@@ -123,9 +123,9 @@ struct ListDetailView: View {
             } else {
                 PageTitle(title: list.displayTitle, detail: detail(list, progress, skipped: skipped))
             }
-            Button { model.openMenu(for: id) } label: { Image("icon-more") }
+            Button { model.menu.open(id) } label: { Image("icon-more") }
                 .buttonStyle(.margin(.icon))
-                .listMenuAnchor(isOpen: model.menuID == id)
+                .menuAnchor(isOpen: model.menu.openID == id)
                 .help("More")
                 .accessibilityLabel("More")
         }

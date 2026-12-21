@@ -25,6 +25,9 @@ final class PanelController {
     var backdrop: Backdrop?
     var backdropTimer: Timer?
     private var isOpening = false
+    /// How tall the screen in the panel is, and how tall an open menu needs the panel to be.
+    private var screenHeight: CGFloat = 0
+    private var menuHeight: CGFloat = 0
 
     var isOpen: Bool {
         model.isOpen
@@ -45,7 +48,8 @@ final class PanelController {
             onTapNotch: {},
             onPick: { _ in },
             onUndo: { _ in },
-            onScreenHeight: { _ in }
+            onScreenHeight: { _ in },
+            onMenuHeight: { _ in }
         ))
         hosting.sizingOptions = []
         panel.contentView = hosting
@@ -57,7 +61,16 @@ final class PanelController {
             onTapNotch: { [weak self] in self?.toggle() },
             onPick: { [weak self] section in self?.open(on: PanelRoute(section)) },
             onUndo: { [weak self] entry in self?.undo(entry) },
-            onScreenHeight: { [weak self] height in self?.fitPanel(toScreen: height) }
+            onScreenHeight: { [weak self] height in
+                // A screen that's still loading has no height yet.
+                guard let self, height > 0 else { return }
+                screenHeight = height
+                fitPanel()
+            },
+            onMenuHeight: { [weak self] height in
+                self?.menuHeight = height
+                self?.fitPanel()
+            }
         )
         hosting.onHoverChange = { [weak self] inside in self?.pointerMoved(inside: inside) }
 
@@ -154,7 +167,8 @@ final class PanelController {
         guard model.isOpen else { return }
         removeMonitors()
         model.toasts.dismiss()
-        lists.closeMenu()
+        lists.menu.close()
+        menuHeight = 0
         withAnimation(Self.panelAnimation, completionCriteria: .logicallyComplete) {
             model.isOpen = false
         } completion: { [weak self] in
@@ -163,14 +177,13 @@ final class PanelController {
     }
 
     /// Sizes the open panel to its screen, up to the bottom of the display; past that the
-    /// screen scrolls.
-    private func fitPanel(toScreen height: CGFloat) {
-        // A screen that's still loading has no height yet.
-        guard height > 0 else { return }
+    /// screen scrolls. An open menu can ask for more.
+    private func fitPanel() {
+        guard screenHeight > 0 else { return }
         let geometry = model.geometry
         let chrome = geometry.notch.height + geometry.metrics.chinHeight + Size.navRowHeight
         let tallest = geometry.screenFrame.height - ToastMetrics.windowSpace
-        let panelHeight = min(chrome + height, tallest).rounded(.up)
+        let panelHeight = min(max(chrome + screenHeight, menuHeight), tallest).rounded(.up)
         guard panelHeight != model.openHeight else { return }
         // This is called in the middle of a layout pass, so change the window after it.
         DispatchQueue.main.async { [weak self] in
@@ -253,14 +266,14 @@ final class PanelController {
         eventMonitors = [outside, keys].compactMap(\.self)
     }
 
-    /// Esc closes, or first a list's menu or its renaming; ⌘Z and ⇧⌘Z undo and redo; ⌘N makes a list
+    /// Esc closes, or first an open menu or a list's renaming; ⌘Z and ⇧⌘Z undo and redo; ⌘N makes a list
     /// (on Notes it will make a note); ⌘1 ⌘2 ⌘3 ⌘F ⌘, move around the nav row.
     /// Returns true when handled.
     private func handlePanelKey(_ event: NSEvent) -> Bool {
         // Collapsing an open detail first comes with task details (GGS-114).
         if event.keyCode == KeyCode.escape {
-            if lists.menuID != nil {
-                lists.closeMenu()
+            if lists.menuContent != nil {
+                lists.menu.close()
             } else if lists.renaming != nil {
                 lists.renaming = nil
             } else if lists.editor.dueDraft != nil {
