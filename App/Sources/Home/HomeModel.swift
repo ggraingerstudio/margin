@@ -20,6 +20,10 @@ final class HomeModel {
     let refusals = RefusalModel()
     /// What's in the capture field. Kept when the panel closes.
     var draft = ""
+    /// The list picked for it. Nil for Today.
+    var destinationID: UUID?
+    /// The name of a new list for it, while that's being typed.
+    var newListTitle: String?
 
     @ObservationIgnored private let database: MarginDatabase
     @ObservationIgnored private let commands: CommandLog
@@ -90,35 +94,45 @@ final class HomeModel {
         }
     }
 
+    var lists: [TaskList] {
+        contents?.lists.map(\.list) ?? []
+    }
+
     // MARK: - Actions
 
-    /// ↵ in the capture field: adds a to-do to Today, or to the `#list` it names.
+    /// ↵ in the capture field: adds a to-do to the picked list, or to the `#list` it names.
     func addDraft() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         draft = ""
+        let list = destination
         Task {
-            if await !add(text), draft.isEmpty {
+            if await !add(text, to: list), draft.isEmpty {
                 // Give the text back rather than lose it.
                 draft = text
             }
         }
     }
 
-    /// Adds a task from typed text, with any date, priority or `#list` in it. It goes to `place`
-    /// (the end of Today when nil) unless it names another list. Says where it went, except when
-    /// it's in `place`, where you can see it arrive. False if it couldn't be saved.
-    func add(_ text: String, id: UUID = UUID(), at place: Placement? = nil) async -> Bool {
+    /// Adds a task from typed text, with any date, priority or `#list` in it. It goes to `place`,
+    /// or the end of `list` (Today when nil), unless it names another list. Says where it went,
+    /// except when it's in `place`, where you can see it arrive. False if it couldn't be saved.
+    func add(
+        _ text: String,
+        id: UUID = UUID(),
+        at place: Placement? = nil,
+        to list: TaskList? = nil
+    ) async -> Bool {
         let (capture, named) = read(text)
         let item = NewItem(id: id, text: capture.title, due: capture.due, priority: capture.priority)
-        var destination = place ?? Placement()
+        var destination = place ?? Placement(list: list?.id ?? TaskList.todayID)
         if let named, named.id != destination.listID {
             destination = Placement(list: named.id)
         }
         do {
             let entry = try await commands.perform(.add(item, to: destination))
             if destination != place {
-                let message = Self.confirmation(list: named?.title ?? "Today", due: capture.due)
+                let message = Self.confirmation(list: (named ?? list)?.title ?? "Today", due: capture.due)
                 toasts.show(message, undoes: entry?.id)
             }
             return true
@@ -135,7 +149,7 @@ final class HomeModel {
     }
 
     private func read(_ text: String) -> (capture: CaptureResult, list: TaskList?) {
-        let lists = contents?.lists.map(\.list) ?? []
+        let lists = lists
         let capture = CaptureParser.parse(
             text,
             now: Date(),
@@ -147,6 +161,26 @@ final class HomeModel {
             .flatMap { ListMatcher.bestMatch(for: $0, in: lists.map(\.title)) }
             .map { lists[$0] }
         return (capture, list)
+    }
+
+    /// Makes a list. Returns it once it's among `lists`, or nil if it wasn't saved.
+    func addList(_ title: String) async -> TaskList? {
+        let id = UUID()
+        do {
+            let entry = try await commands.perform(.addList(id: id, title: title))
+            toasts.show("List created", undoes: entry?.id)
+        } catch {
+            report(error)
+            return nil
+        }
+        let deadline = ContinuousClock.now + .milliseconds(400)
+        while ContinuousClock.now < deadline {
+            if let list = lists.first(where: { $0.id == id }) {
+                return list
+            }
+            try? await Task.sleep(for: .milliseconds(4))
+        }
+        return nil
     }
 
     func complete(_ item: Item) {

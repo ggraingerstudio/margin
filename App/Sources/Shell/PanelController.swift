@@ -168,6 +168,7 @@ final class PanelController {
         removeMonitors()
         model.toasts.dismiss()
         lists.menu.close()
+        home.resetDestination()
         menuHeight = 0
         withAnimation(Self.panelAnimation, completionCriteria: .logicallyComplete) {
             model.isOpen = false
@@ -266,14 +267,16 @@ final class PanelController {
         eventMonitors = [outside, keys].compactMap(\.self)
     }
 
-    /// Esc closes, or first an open menu or a list's renaming; ⌘Z and ⇧⌘Z undo and redo; ⌘N makes a list
+    /// Esc closes, or first an open menu or a list's name being typed; ⌘Z and ⇧⌘Z undo and redo; ⌘N makes a list
     /// (on Notes it will make a note); ⌘1 ⌘2 ⌘3 ⌘F ⌘, move around the nav row.
     /// Returns true when handled.
     private func handlePanelKey(_ event: NSEvent) -> Bool {
         // Collapsing an open detail first comes with task details (GGS-114).
         if event.keyCode == KeyCode.escape {
-            if lists.menuContent != nil {
+            if lists.menuContent != nil || lists.menu.openID == HomeModel.destinationMenuID {
                 lists.menu.close()
+            } else if home.newListTitle != nil {
+                home.newListTitle = nil
             } else if lists.renaming != nil {
                 lists.renaming = nil
             } else if lists.editor.dueDraft != nil {

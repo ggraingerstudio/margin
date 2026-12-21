@@ -142,7 +142,8 @@ Home is the dashboard: today's date and progress, the capture field, Up next (th
 
 - ⌥Space from anywhere opens Home with the field focused. The field hint: "Add a todo or note…".
 - As you type, tokens become chips: dates ("tomorrow 9am", "fri", "in 2 weeks", "dec 4"), `#list` (matches an existing list, fuzzy), `!high` / `!1`–`!3` priority. Chips can be removed with Backspace and the text goes back to plain words.
-- ↵ adds a to-do (to Today, or to the `#list`). ⇧↵ saves the text as a new note instead.
+- The end of the field names the list the to-do is going to ("↵ Today"). Clicking the name picks another list or makes a new one. `#list` in the text changes it too. It goes back to Today when the panel closes, unless something is still typed.
+- ↵ adds a to-do to that list. ⇧↵ saves the text as a new note instead.
 - A toast confirms ("Added to Personal · Tomorrow 9:00 · Undo") for 4 s. The field clears and stays focused for the next thought.
 - Parsing runs in `MarginKit` and is locale-aware for dates. Ambiguous text stays text: no field is ever required.
 
