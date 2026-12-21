@@ -1,0 +1,38 @@
+# SwiftLint config for Margin. SwiftFormat owns layout; SwiftLint catches code smells.
+included:
+  - App
+  - Packages
+
+excluded:
+  - build
+  - "**/.build"
+  - "**/Tokens.generated.swift"
+
+disabled_rules:
+  - trailing_comma          # SwiftFormat adds trailing commas
+  - opening_brace           # layout is SwiftFormat's job
+  - todo                    # TODOs that reference a GGS issue are fine
+
+opt_in_rules:
+  - empty_count
+  - first_where
+  - force_unwrapping
+  - implicitly_unwrapped_optional
+  - modifier_order
+  - redundant_type_annotation
+
+line_length:
+  warning: 120
+  error: 160
+  ignores_urls: true
+  ignores_comments: true
+
+identifier_name:
+  min_length: 2
+  excluded: [id, x, y]
+
+type_body_length:
+  warning: 300
+
+file_length:
+  warning: 500

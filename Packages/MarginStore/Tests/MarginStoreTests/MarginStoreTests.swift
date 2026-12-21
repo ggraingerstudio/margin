@@ -2,7 +2,7 @@ import GRDB
 import Testing
 @testable import MarginStore
 
-@Suite struct MarginStoreTests {
+struct MarginStoreTests {
     @Test func defaultDatabaseLivesInApplicationSupport() throws {
         let url = try MarginStore.defaultDatabaseURL()
         #expect(url.lastPathComponent == "margin.sqlite")

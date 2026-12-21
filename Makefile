@@ -5,7 +5,7 @@ DERIVED_DATA   := build/DerivedData
 APP            := $(DERIVED_DATA)/Build/Products/$(CONFIGURATION)/Margin.app
 PACKAGES       := MarginKit MarginStore MarginDesign MarginMCP
 
-.PHONY: help bootstrap project build test test-kit test-linux run tokens clean
+.PHONY: help bootstrap project build test test-xcode test-kit test-linux lint format run tokens clean
 
 help: ## List the make targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -28,8 +28,20 @@ test-kit: ## Run only MarginKit's tests (fast; also runs on Linux)
 	swift test --package-path Packages/MarginKit
 
 test-linux: ## Run MarginKit's tests in a Linux container (needs Docker)
-	docker run --rm -v "$(CURDIR)/Packages/MarginKit:/src" -w /src swift:6.1 \
+	docker run --rm -v "$(CURDIR)/Packages/MarginKit:/src" -w /src swift:6.4 \
 		bash -c 'swift test --scratch-path /tmp/build'
+
+test-xcode: project ## Run every test target through the Margin scheme (what CI runs)
+	xcodebuild test -project $(PROJECT) -scheme $(SCHEME) -destination 'platform=macOS' \
+		-derivedDataPath $(DERIVED_DATA) -resultBundlePath build/TestResults.xcresult | $(XCPRETTY)
+
+lint: ## Check formatting and lint (SwiftFormat + SwiftLint), as CI does
+	swiftformat --lint .
+	swiftlint lint --strict
+
+format: ## Apply SwiftFormat and SwiftLint autocorrections
+	swiftformat .
+	swiftlint lint --fix
 
 run: build ## Build and launch Margin
 	@pkill -x Margin 2>/dev/null || true

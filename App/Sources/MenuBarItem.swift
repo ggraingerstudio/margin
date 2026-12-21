@@ -42,6 +42,11 @@ final class MenuBarItem: NSObject {
         return menu
     }
 
-    @objc private func openMargin() { onOpen() }
-    @objc private func openSettings() { onSettings() }
+    @objc private func openMargin() {
+        onOpen()
+    }
+
+    @objc private func openSettings() {
+        onSettings()
+    }
 }
