@@ -35,7 +35,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         #if DEBUG
             // `open Margin.app --args -MarginOpenOnLaunch YES` opens the panel right away.
-            if UserDefaults.standard.bool(forKey: "MarginOpenOnLaunch") { panel.open() }
+            if UserDefaults.standard.bool(forKey: "MarginOpenOnLaunch") {
+                panel.open()
+            }
         #endif
 
         menuBarItem = MenuBarItem(

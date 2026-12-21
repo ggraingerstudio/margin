@@ -11,6 +11,7 @@ final class PanelController {
     private let model: NotchModel
     private var eventMonitors: [Any] = []
     private var screenObserver: NSObjectProtocol?
+    private var isOpening = false
 
     var isOpen: Bool {
         model.isOpen
@@ -51,12 +52,21 @@ final class PanelController {
     }
 
     func open() {
-        guard !model.isOpen else { return }
+        guard !model.isOpen, !isOpening else { return }
+        isOpening = true
+        // Grow the window first and let SwiftUI lay out the closed shape at the new size
+        // before the spring starts. Otherwise the resize lands inside the animation and the
+        // shape slides in from the window's corner instead of growing out of the notch.
         panel.setFrame(model.geometry.openFrame(height: model.openHeight), display: true)
+        panel.contentView?.layoutSubtreeIfNeeded()
         panel.orderFrontRegardless()
         panel.makeKey()
-        withAnimation(Self.animation) { model.isOpen = true }
-        installMonitors()
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            isOpening = false
+            withAnimation(Self.animation) { self.model.isOpen = true }
+            installMonitors()
+        }
     }
 
     func close() {
