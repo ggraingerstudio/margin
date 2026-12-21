@@ -1,4 +1,5 @@
 import AppKit
+import MarginDesign
 import SwiftUI
 
 /// Quick actions: Lists · Home · Notes floating under the chin (GGS-160), shown by resting on
@@ -71,23 +72,48 @@ extension PanelController {
         }
         DispatchQueue.main.async { [weak self] in
             guard let self, !model.isOpen else { return }
-            withAnimation(Self.reduceMotion ? nil : QuickActionsMetrics.showAnimation) {
+            let reduceMotion = Self.reduceMotion
+            withAnimation(reduceMotion ? nil : QuickActionsMetrics.showAnimation) {
                 self.model.quickActionsEngaged = false
                 self.model.quickActionFocus = fromKeyboard ? self.model.screen : nil
                 self.model.showsQuickActions = true
+                if reduceMotion {
+                    self.model.quickActionsSidesOut = true
+                }
             }
             installQuickActionMonitors()
+            guard !reduceMotion else { return }
+            Task { [weak self] in
+                try? await Task.sleep(for: QuickActionsMetrics.sidesDelay)
+                guard let self, model.showsQuickActions, !model.isOpen else { return }
+                withAnimation(QuickActionsMetrics.sidesOutAnimation) { self.model.quickActionsSidesOut = true }
+            }
         }
     }
 
+    /// Lists and Notes tuck behind the logo button, then it shrinks back up into the chin.
     func hideQuickActions() {
         guard model.showsQuickActions, !model.isOpen else { return }
         cancelHoverTimers()
         removeMonitors()
-        withAnimation(
-            Self.reduceMotion ? nil : QuickActionsMetrics.hideAnimation,
-            completionCriteria: .logicallyComplete
-        ) {
+        guard !Self.reduceMotion else {
+            model.quickActionsSidesOut = false
+            model.showsQuickActions = false
+            model.quickActionFocus = nil
+            settleClosed()
+            return
+        }
+        withAnimation(QuickActionsMetrics.sidesInAnimation, completionCriteria: .logicallyComplete) {
+            model.quickActionsSidesOut = false
+        } completion: { [weak self] in
+            self?.retractLogoButton()
+        }
+    }
+
+    private func retractLogoButton() {
+        // Shown again, or opened, while the sides were tucking in.
+        guard model.showsQuickActions, !model.isOpen, !model.quickActionsSidesOut else { return }
+        withAnimation(QuickActionsMetrics.hideAnimation, completionCriteria: .logicallyComplete) {
             model.showsQuickActions = false
             model.quickActionFocus = nil
         } completion: { [weak self] in

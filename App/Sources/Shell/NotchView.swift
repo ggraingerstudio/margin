@@ -15,6 +15,11 @@ final class NotchModel {
     var quickActionFocus: PanelScreen?
     /// The pointer has rested on a Quick actions button since they last appeared.
     var quickActionsEngaged = false
+    /// Lists and Notes have slid out from behind the logo button.
+    var quickActionsSidesOut = false
+    /// Open tasks in Up next. The dots arrive with GGS-106; until then there are none, so the
+    /// chin shows the Margin mark.
+    var upNextCount = 0
     /// The page the panel shows; also where a click on the notch reopens it.
     var screen: PanelScreen = .home
     /// Height of the open panel's content. Screens set this once the router lands (GGS-104).
@@ -58,6 +63,16 @@ struct NotchView: View {
                 .frame(width: model.chinWidth, height: metrics.chinHeight)
                 .offset(y: notch.height)
 
+            // With no tasks the chin shows the Margin mark; the dots replace it (GGS-106).
+            if model.upNextCount == 0 {
+                MarginGlyph()
+                    .fill(Color.Margin.textPrimary)
+                    .frame(width: Size.dot, height: Size.dot)
+                    .scaleEffect(model.isOpen ? Size.dotScaleOpen : 1, anchor: .top)
+                    .offset(y: notch.height + (metrics.chinHeight - Size.dot) / 2)
+                    .allowsHitTesting(false)
+            }
+
             // The click target for the closed notch and chin, above the shapes.
             Color.clear
                 .frame(width: max(notch.width, model.chinWidth), height: notch.height + metrics.chinHeight)
@@ -71,6 +86,7 @@ struct NotchView: View {
             if model.showsQuickActions, !model.isOpen {
                 QuickActionsRow(
                     focus: model.quickActionFocus,
+                    sidesOut: model.quickActionsSidesOut,
                     onPick: onPick,
                     onButtonHover: { model.quickActionsEngaged = true }
                 )

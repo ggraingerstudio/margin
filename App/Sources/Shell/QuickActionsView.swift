@@ -21,6 +21,9 @@ enum PanelScreen: String, CaseIterable, Sendable {
 struct QuickActionsRow: View {
     /// The button picked with ← → when Quick actions came from the keyboard.
     let focus: PanelScreen?
+    /// False while only the logo button shows: Lists and Notes hide behind it, then slide
+    /// out sideways.
+    let sidesOut: Bool
     let onPick: (PanelScreen) -> Void
     /// Called when the pointer first rests on a button.
     let onButtonHover: () -> Void
@@ -28,17 +31,36 @@ struct QuickActionsRow: View {
     var body: some View {
         HStack(spacing: QuickActionsMetrics.spacing) {
             ForEach(PanelScreen.allCases, id: \.self) { screen in
-                Button { onPick(screen) } label: { label(for: screen) }
-                    .buttonStyle(FocusableMarginButtonStyle(kind: kind(for: screen), isFocused: focus == screen))
-                    .accessibilityLabel(screen.title)
-                    .onHover {
-                        if $0 {
-                            onButtonHover()
-                        }
-                    }
+                button(for: screen)
+                    .offset(x: sidesOut ? 0 : tuck(screen))
+                    .scaleEffect(sidesOut || screen == .home ? 1 : 0.5)
+                    .opacity(sidesOut || screen == .home ? 1 : 0)
+                    .zIndex(screen == .home ? 1 : 0)
             }
         }
         .frame(width: QuickActionsMetrics.rowSize.width, height: QuickActionsMetrics.rowSize.height)
+    }
+
+    private func button(for screen: PanelScreen) -> some View {
+        Button { onPick(screen) } label: { label(for: screen) }
+            .buttonStyle(FocusableMarginButtonStyle(kind: kind(for: screen), isFocused: focus == screen))
+            .accessibilityLabel(screen.title)
+            .onHover {
+                if $0 {
+                    onButtonHover()
+                }
+            }
+            .allowsHitTesting(sidesOut || screen == .home)
+    }
+
+    /// How far a side button moves to sit behind the logo button.
+    private func tuck(_ screen: PanelScreen) -> CGFloat {
+        let distance = Size.navPillWidth / 2 + QuickActionsMetrics.spacing + Size.logoButton / 2
+        switch screen {
+        case .lists: return distance
+        case .notes: return -distance
+        case .home: return 0
+        }
     }
 
     private func kind(for screen: PanelScreen) -> MarginButtonKind {
@@ -48,8 +70,7 @@ struct QuickActionsRow: View {
     @ViewBuilder
     private func label(for screen: PanelScreen) -> some View {
         if screen == .home {
-            // Placeholder until the Logo / Glyph asset lands (GGS-88).
-            Image(systemName: "line.diagonal").font(.system(size: 18, weight: .bold))
+            MarginGlyph().fill(Color.Margin.textPrimary)
         } else {
             Text(screen.title)
         }
@@ -71,9 +92,15 @@ enum QuickActionsMetrics {
     /// the pointer has been on a button. Recorded in docs/decisions/0005.
     static let dismissGrace: Duration = .milliseconds(300)
     static let dismissGraceAfterButtonHover: Duration = .milliseconds(1500)
-    /// Pop in: quick, with a little overshoot.
+    /// The logo button drops out of the chin: quick, with a little overshoot.
     static let showAnimation = Animation.spring(duration: 0.24, bounce: 0.12)
-    /// Shrink back up into the chin.
+    /// Lists and Notes start sliding out this long after the logo button.
+    static let sidesDelay: Duration = .milliseconds(80)
+    /// Lists and Notes slide out sideways from behind the logo button.
+    static let sidesOutAnimation = Animation.spring(duration: 0.22, bounce: 0.15)
+    /// Lists and Notes tuck back behind the logo button before it retracts.
+    static let sidesInAnimation = Animation.easeIn(duration: 0.1)
+    /// The logo button shrinks back up into the chin.
     static let hideAnimation = Animation.easeIn(duration: 0.16)
 }
 

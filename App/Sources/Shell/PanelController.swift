@@ -74,6 +74,7 @@ final class PanelController {
                     self.model.screen = screen
                 }
                 self.model.showsQuickActions = false
+                self.model.quickActionsSidesOut = false
                 self.model.quickActionFocus = nil
                 self.model.isOpen = true
             }
