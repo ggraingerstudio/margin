@@ -1,38 +1,24 @@
 import MarginDesign
+import MarginKit
 import SwiftUI
-
-/// The pages the panel can open on. The router (GGS-104) replaces this with full routes.
-enum PanelScreen: String, CaseIterable, Sendable {
-    case lists
-    case home
-    case notes
-
-    var title: String {
-        switch self {
-        case .lists: "Lists"
-        case .home: "Home"
-        case .notes: "Notes"
-        }
-    }
-}
 
 /// Lists pill · Logo button · Notes pill, floating under the chin with no panel.
 /// Figma 24:1548 ("01 · Quick actions"), Float variants of the nav buttons.
 struct QuickActionsRow: View {
     /// The button picked with ← → when Quick actions came from the keyboard.
-    let focus: PanelScreen?
+    let focus: PanelSection?
     /// False while only the logo button shows: Lists and Notes hide behind it, then slide
     /// out sideways.
     let sidesOut: Bool
     /// Shared with the chin, so its mark travels down into the logo button.
     let glyphSpace: Namespace.ID
-    let onPick: (PanelScreen) -> Void
+    let onPick: (PanelSection) -> Void
     /// Called when the pointer first rests on a button.
     let onButtonHover: () -> Void
 
     var body: some View {
         HStack(spacing: QuickActionsMetrics.spacing) {
-            ForEach(PanelScreen.allCases, id: \.self) { screen in
+            ForEach(PanelSection.quickActions, id: \.self) { screen in
                 button(for: screen)
                     .offset(x: sidesOut ? 0 : tuck(screen))
                     .scaleEffect(sidesOut || screen == .home ? 1 : 0.5)
@@ -43,7 +29,7 @@ struct QuickActionsRow: View {
         .frame(width: QuickActionsMetrics.rowSize.width, height: QuickActionsMetrics.rowSize.height)
     }
 
-    private func button(for screen: PanelScreen) -> some View {
+    private func button(for screen: PanelSection) -> some View {
         Button { onPick(screen) } label: { label(for: screen) }
             .buttonStyle(FocusableMarginButtonStyle(kind: kind(for: screen), isFocused: focus == screen))
             .accessibilityLabel(screen.title)
@@ -56,21 +42,21 @@ struct QuickActionsRow: View {
     }
 
     /// How far a side button moves to sit behind the logo button.
-    private func tuck(_ screen: PanelScreen) -> CGFloat {
+    private func tuck(_ screen: PanelSection) -> CGFloat {
         let distance = Size.navPillWidth / 2 + QuickActionsMetrics.spacing + Size.logoButton / 2
         switch screen {
         case .lists: return distance
         case .notes: return -distance
-        case .home: return 0
+        default: return 0
         }
     }
 
-    private func kind(for screen: PanelScreen) -> MarginButtonKind {
+    private func kind(for screen: PanelSection) -> MarginButtonKind {
         screen == .home ? .logo(context: .float) : .navPill(context: .float)
     }
 
     @ViewBuilder
-    private func label(for screen: PanelScreen) -> some View {
+    private func label(for screen: PanelSection) -> some View {
         if screen == .home {
             MarginGlyph()
                 .fill(Color.Margin.textPrimary)
@@ -78,6 +64,26 @@ struct QuickActionsRow: View {
         } else {
             Text(screen.title)
         }
+    }
+}
+
+/// Quick actions grow out of the chin and shrink back into it. When the panel opens they
+/// fade into the nav row's buttons instead, which sit slightly lower.
+///
+/// Reads the model as it runs, because SwiftUI keeps the transition a view was inserted with.
+struct QuickActionsTransition: Transition {
+    let model: NotchModel
+
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        let isHidden = !phase.isIdentity
+        let becomesNavRow = model.quickActionsBecomeNavRow
+        let hiddenOffset = becomesNavRow
+            ? (Size.navRowHeight - QuickActionsMetrics.rowSize.height) / 2 - QuickActionsMetrics.gap
+            : -QuickActionsMetrics.gap - QuickActionsMetrics.rowSize.height / 2
+        content
+            .scaleEffect(isHidden && !becomesNavRow ? 0.3 : 1, anchor: .top)
+            .offset(y: isHidden ? hiddenOffset : 0)
+            .opacity(isHidden ? 0 : 1)
     }
 }
 

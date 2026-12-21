@@ -50,6 +50,9 @@ targets:
         LSApplicationCategoryType: public.app-category.productivity
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
         LSUIElement: true
+        CFBundleURLTypes:
+          - CFBundleURLName: studio.ggrainger.margin
+            CFBundleURLSchemes: [margin]
         NSHumanReadableCopyright: "Copyright © 2026 Garrett Grainger. MIT License."
     settings:
       base:

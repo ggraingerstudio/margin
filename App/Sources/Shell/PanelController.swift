@@ -32,8 +32,8 @@ final class PanelController {
         // Wired after init so the closures can capture self.
         hosting.rootView = NotchView(
             model: model,
-            onTapNotch: { [weak self] in self?.open() },
-            onPick: { [weak self] screen in self?.open(on: screen) }
+            onTapNotch: { [weak self] in self?.toggle() },
+            onPick: { [weak self] section in self?.open(on: PanelRoute(section)) }
         )
         hosting.onHoverChange = { [weak self] inside in self?.pointerMoved(inside: inside) }
 
@@ -47,16 +47,53 @@ final class PanelController {
         registerHotkeys()
     }
 
-    /// Shows the closed notch and chin. Call once at launch.
+    /// Puts the panel on the notch; the chin then pops out of it, followed by the mark.
+    /// Call once at launch.
     func show() {
         panel.setFrame(model.geometry.closedFrame, display: true)
+        panel.contentView?.layoutSubtreeIfNeeded()
         panel.orderFrontRegardless()
+        DispatchQueue.main.async { [model] in
+            let reduceMotion = Self.reduceMotion
+            withAnimation(reduceMotion ? nil : LaunchMotion.chinOut) { model.showsChin = true }
+            withAnimation(reduceMotion ? nil : LaunchMotion.markIn) { model.showsChinMark = true }
+        }
     }
 
-    /// Opens the panel on `screen`, or on the last screen when nil (Home on first open).
-    func open(on screen: PanelScreen? = nil) {
-        guard !model.isOpen, !isOpening else { return }
+    /// The launch animation in reverse, closing the panel first if it is open. Returns how
+    /// long it takes, so quitting can wait for it.
+    func retractForQuit() -> TimeInterval {
+        cancelHoverTimers()
+        removeMonitors()
+        guard !Self.reduceMotion else { return 0 }
+        var delay: TimeInterval = 0
+        if model.isOpen || model.showsQuickActions {
+            delay = LaunchMotion.panelCloseTime
+            withAnimation(Self.panelAnimation) {
+                model.isOpen = false
+                model.quickActionsSidesOut = false
+                model.showsQuickActions = false
+            }
+        }
+        withAnimation(LaunchMotion.markOut.delay(delay)) { model.showsChinMark = false }
+        withAnimation(LaunchMotion.chinIn.delay(delay)) { model.showsChin = false }
+        return delay + LaunchMotion.quitTime
+    }
+
+    /// Opens the panel on `route`, or on the last screen when nil (Home on first open).
+    /// If the panel is already open, goes to `route`.
+    func open(on route: PanelRoute? = nil) {
+        guard !model.isOpen, !isOpening else {
+            if let route {
+                model.router.go(to: route)
+            }
+            return
+        }
         isOpening = true
+        model.quickActionsBecomeNavRow = true
+        if let route {
+            model.router.go(to: route)
+        }
         cancelHoverTimers()
         removeMonitors()
         KeyboardShortcuts.disable(.quickActions)
@@ -70,15 +107,21 @@ final class PanelController {
             guard let self else { return }
             isOpening = false
             withAnimation(Self.panelAnimation) {
-                if let screen {
-                    self.model.screen = screen
-                }
                 self.model.showsQuickActions = false
                 self.model.quickActionsSidesOut = false
                 self.model.quickActionFocus = nil
                 self.model.isOpen = true
             }
             installOpenMonitors()
+        }
+    }
+
+    /// A click on the notch or chin.
+    private func toggle() {
+        if model.isOpen {
+            close()
+        } else {
+            open()
         }
     }
 
@@ -93,8 +136,7 @@ final class PanelController {
     }
 
     func openSettings() {
-        // The Settings screen and the router arrive in GGS-125 and GGS-104.
-        open()
+        open(on: .settings)
     }
 
     // MARK: - Shared with PanelController+QuickActions
@@ -148,13 +190,26 @@ final class PanelController {
         let outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             MainActor.assumeIsolated { self?.close() }
         }
-        let escape = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            // Collapsing an open detail first comes with task details (GGS-111).
-            guard event.keyCode == KeyCode.escape else { return event }
-            MainActor.assumeIsolated { self?.close() }
-            return nil
+        let keys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            MainActor.assumeIsolated { self?.handlePanelKey(event) ?? false } ? nil : event
         }
-        eventMonitors = [outside, escape].compactMap(\.self)
+        eventMonitors = [outside, keys].compactMap(\.self)
+    }
+
+    /// Esc closes; ⌘1 ⌘2 ⌘3 ⌘F ⌘, move around the nav row. Returns true when handled.
+    private func handlePanelKey(_ event: NSEvent) -> Bool {
+        // Collapsing an open detail first comes with task details (GGS-114).
+        if event.keyCode == KeyCode.escape {
+            close()
+            return true
+        }
+        let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        guard modifiers == .command,
+              let key = event.charactersIgnoringModifiers?.lowercased(),
+              let section = PanelSection.allCases.first(where: { $0.shortcutKey == key })
+        else { return false }
+        model.router.go(to: PanelRoute(section))
+        return true
     }
 
     private func screensChanged() {
@@ -193,6 +248,18 @@ final class PanelController {
             metrics: NotchMetrics.geometryMetrics
         )
     }
+}
+
+/// The chin popping out of the notch at launch, and back in on quit.
+enum LaunchMotion {
+    static let chinOut = Animation.spring(duration: 0.35, bounce: 0.3).delay(0.25)
+    static let markIn = Motion.pop.delay(0.45)
+    static let markOut = Animation.easeIn(duration: 0.14)
+    static let chinIn = Animation.easeIn(duration: 0.18).delay(0.1)
+    /// How long the open panel gets to close before the chin retracts.
+    static let panelCloseTime: TimeInterval = 0.3
+    /// `markOut` and `chinIn` together, plus a frame or two.
+    static let quitTime: TimeInterval = 0.32
 }
 
 enum KeyCode {
