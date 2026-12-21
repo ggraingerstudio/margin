@@ -210,7 +210,13 @@ A note is a title and Markdown text; any line can become a to-do without leaving
 | N2 · Line → to-do | ⌘↵ on a line promotes it to Today: a dot enters the chin (motion E) and the line gets a linked checkbox. ⌘⇧↵ opens a list picker first. Checking either copy checks both. | [N2.1–N2.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=51-6117) |
 | N3 · Search & tags | Search (nav, or ⌘F in the panel) covers notes and to-dos together with highlighted matches, grouped by type. Starting the query with `#` switches to tag chips. | [N3.1–N3.2](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=51-6592) |
 | N4 · Pin & organize | More menu: Pin, Add tag, Move into a list, Make every line a to-do, Copy link (`margin://note/<id>`), Delete (with Undo). Pinned notes also show on Home. | [N4.1–N4.2](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=51-7005) |
+| N5 · Nested lists | Tab / ⇧Tab indent and outdent bullets, boxes and numbered items, up to 4 levels, with indent guides. ↵ keeps the level; ↵ on an empty item steps out a level, then ends the list. Saved as 2 spaces per level. | To design |
+| N6 · Formatting | Numbered lists, **bold**, *italic*, ~~strike~~, `code`, quotes, dividers and code blocks, styled live with markers hidden except on the line being edited. ⌘B ⌘I ⌘⇧X ⌘E wrap the selection. Still plain Markdown. | To design |
+| N7 · `/` in a note | `/` at the start of a line lists what it can become (heading, bullet, numbered, box, quote, code, divider, table), filtered as you type; ↵ or Tab picks. | To design |
+| N8 · Tables | `/table` or a `\| a \| b \|` row makes a grid; Tab moves between cells and adds rows. Saved as a GitHub Markdown table. | To design |
+| N9 · Paste & links | Rich text pasted in becomes Markdown (headings, lists, links, bold, italic); ⌘⇧V pastes plain. URLs are clickable. | — |
 
+- Open question (GGS-186, decide before N6): keep the title field, or make the first line of the text the title as in Apple Notes and Bear.
 - Editor: a TextKit 2 `NSTextView` wrapped for SwiftUI, with live Markdown styling for headings, bullets, checkboxes, `#tags` and `[[links]]`. The text stays plain Markdown: `## ` markers are hidden, headings are drawn in capitals, `- ` is drawn as a bullet and `- [ ] ` as a box. ↵ continues a list; ↵ on an empty item ends it. `[[` opens a note picker (↑ ↓, ↵ or Tab picks, Esc closes); clicking a link opens that note, or makes one with that title.
 - A note's tags are the `#tags` in its text (a letter first, then letters, digits, `-` or `_`). They're kept in step on every save; a tag keeps the spelling it was first used with.
 - Typing in a note isn't a ⌘Z step outside the note: the text has its own undo.
@@ -409,7 +415,7 @@ The work is 55 issues across nine milestones in the [Margin project](https://lin
 | M1 · Design & brand | Concept UI, logo, design system (mostly done in Figma) | GGS-85, 86, 88, 89 |
 | M2 · Notch shell | Panel on the notch, open/close, ⌥Space, no-notch pill, launch at login, nav, chin | GGS-91, 92, 93, 94, 95, 104, 105, 160 |
 | M3 · Data, Home & capture | GRDB store, parser, undo, Home, H1, H2 | GGS-96, 106, 107, 108, 109, 110 |
-| M4 · Lists & Notes | L1, L2, L3, L5, N1–N4 | GGS-111, 112, 113, 114, 115, 116, 117, 118, 161, 164 |
+| M4 · Lists & Notes | L1, L2, L3, L5, N1–N9 | GGS-111, 112, 113, 114, 115, 116, 117, 118, 161, 164, 181–186 |
 | M5 · Notch dots & motion | Ranking engine, chin and row dots, motion A–M, overdue scheduler, panel spring | GGS-119, 120, 121, 122, 123, 162 |
 | M6 · Templates, Settings & MCP | L4, H3.1, MCP server, H3.2 | GGS-124, 125, 126, 127, 163 |
 | M7 · 1.0 release | Release pipeline, Sparkle, accessibility and performance, public name | GGS-99, 128, 129, 130 |
