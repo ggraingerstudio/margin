@@ -99,7 +99,7 @@ All data lives in one local SQLite file (GRDB) at `~/Library/Application Support
 - **Ordering:** fractional `sortKey` strings, so a drag rewrites one row.
 - **Search:** an FTS5 virtual table over note titles and bodies and item text.
 - **Undo:** every user action goes through one `Command` type that records its inverse. ⌘Z works in every screen; toasts with Undo call the same path.
-- **Dot ranking input:** the "Up next" order is the user's order of open tasks in Today plus any task due today or overdue in other lists. The rule itself lives in `MarginKit` (see Notch dots).
+- **Dot ranking input:** the "Up next" order is the user's order of open tasks in Today plus any task due today or overdue in other lists. While another list is tracked, it is that list's open tasks instead. The rule itself lives in `MarginKit` (see Notch dots).
 - **Migrations:** GRDB `DatabaseMigrator`, never edit a shipped migration.
 
 ## Notch shell & global nav
@@ -136,7 +136,7 @@ On external displays and Macs without a notch, Margin shows a black top-center p
 
 ## Home & quick capture
 
-Home is the dashboard: today's date and progress, the capture field, Up next (the top 5, matching the dots), Recent notes, Lists with progress bars, and pinned notes. Figma: [Margin / Home](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=24-1696).
+Home is the dashboard: today's date and progress, the capture field, Up next (the top 5 of the tracked list, matching the dots), Recent notes, Lists with progress bars, and pinned notes. Figma: [Margin / Home](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=24-1696).
 
 **H1 · Quick capture** ([H1.1](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=52-6969) → [H1.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=52-7420))
 
@@ -172,6 +172,12 @@ A list is a title and lines; Tab makes a hierarchy and ` ## ` makes a section. F
 | L5 · Task details | Click, → on a selected row, or ⌘↓ while editing expands a row inline (never a modal): notes, due date in natural language, priority, links. Pasting a ticket URL makes a chip with the ID (MRG-51). | [L5.1–L5.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=50-4773) |
 | L6 · Share (post-1.0) | Share sheet, shared header with avatars and sync state, live toasts. Shared tasks don't affect your dots unless assigned to you. | [L6.1–L6.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=50-5506) |
 
+**Tracking and the ••• menu**
+
+- One list is tracked at a time, and its tasks are the notch dots. It is Today until you pick another. A yellow dot marks it on the Lists page.
+- Hovering a list's count ("10/12") shows •••, with Track in notch, Rename and, apart from them, Hold to delete. The list's own page has the same menu.
+- Deleting takes a press of about a second, and the toast can undo it. Today can only be tracked.
+
 **Row rules**
 
 - A row that has a notch dot shows the same colored dot just left of its text. Rows outside the top 5, and done rows, show none.
@@ -204,7 +210,7 @@ One dot is one task, at most 5, always the top 5 of Up next: red for overdue (al
 
 **Ranking rule (in `MarginKit`, unit-tested against every motion frame)**
 
-1. Take open tasks in Up next order (Today's order, then due-today and overdue tasks from other lists by due time).
+1. Take open tasks in Up next order (Today's order, then due-today and overdue tasks from other lists by due time). If another list is tracked, take all of its open tasks in list order instead, whenever they are due, and none from other lists.
 2. Move overdue tasks to the front, keeping their relative order.
 3. Take the first 5. The first non-overdue one is yellow; the rest are gray.
 4. Shared tasks count only if assigned to you (post-1.0).

@@ -100,11 +100,10 @@ struct NotchView: View {
                 .offset(y: notch.height)
 
             if !dots.isEmpty {
-                ChinDots(dots: dots)
+                ChinDots(dots: dots, isOut: model.showsChinMark)
                     .opacity(home.dots.groupOpacity)
                     .frame(height: metrics.chinHeight)
                     .scaleEffect(model.isOpen ? Size.dotScaleOpen : 1)
-                    .scaleEffect(model.showsChinMark ? 1 : 0)
                     // The open panel's close arrow takes their place on hover.
                     .opacity(!model.showsChinMark || showsCloseArrow ? 0 : 1)
                     .offset(y: notch.height)
@@ -193,6 +192,8 @@ struct NotchView: View {
                     .frame(width: model.geometry.openFrame(height: model.openHeight).width)
                     .padding(.top, notch.height + metrics.chinHeight)
                     .frame(height: model.openHeight, alignment: .top)
+                    .overlayPreferenceValue(ListMenuAnchor.self) { ListMenuOverlay(anchor: $0, lists: lists) }
+                    .onChange(of: model.router.current) { lists.closeMenu() }
                     .transition(.opacity)
                 }
             }
@@ -219,7 +220,7 @@ struct NotchView: View {
             HomeView(model: home) { model.router.push($0) }
         case .lists:
             ListsView(
-                lists: lists.index,
+                model: lists,
                 onOpen: { model.router.push(.list(id: $0.uuidString)) },
                 onNewList: { model.router.push(.list(id: lists.startDraft().uuidString)) }
             )

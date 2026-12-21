@@ -34,7 +34,7 @@ public struct NotesIndex: Hashable, Sendable {
 }
 
 public extension MarginDatabase {
-    /// Open tasks in Up next order. The first five are the notch dots.
+    /// What's planned for today, in Up next order.
     ///
     /// Values are worked out when data changes. When the day changes, ask for a new stream.
     func upNext(
@@ -100,7 +100,7 @@ extension MarginDatabase {
         """, arguments: [pinned, limit])
     }
 
-    private static func fetchItems(_ db: Database, inList id: UUID) throws -> [Item] {
+    static func fetchItems(_ db: Database, inList id: UUID) throws -> [Item] {
         try Item.filter(Column("listId") == id && Column("deletedAt") == nil).fetchAll(db)
     }
 }

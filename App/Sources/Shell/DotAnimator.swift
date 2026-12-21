@@ -185,7 +185,7 @@ final class DotAnimator {
         await recolorFirst(diff, goal: goal)
         await move(diff, goal: goal)
         await recolorAfter(diff)
-        await enter(diff)
+        await enter(diff, goal: goal)
 
         if goal.ranked.isEmpty {
             withAnimation(.easeOut(duration: 0.33)) { showsMark = true }
@@ -271,23 +271,26 @@ final class DotAnimator {
         withAnimation(.easeOut(duration: 0.16)) { tint(late) }
     }
 
-    private func enter(_ diff: DotDiff) async {
+    /// New dots come in one at a time, left to right.
+    private func enter(_ diff: DotDiff, goal: DotState) async {
         guard !diff.entrances.isEmpty else {
             await pause(0.16)
             return
         }
         await pause(0.06)
-        for (id, entrance) in diff.entrances {
-            withAnimation(.easeOut(duration: 0.12)) { change(id) { $0.opacity = 1 } }
+        let entering = goal.ranked.compactMap { task in diff.entrances[task.id].map { (task.id, $0) } }
+        for (index, (id, entrance)) in entering.enumerated() {
+            let delay = Double(index) * DotMotion.stagger
+            withAnimation(.easeOut(duration: 0.12).delay(delay)) { change(id) { $0.opacity = 1 } }
             switch entrance {
             case .fromNotch:
-                withAnimation(.easeOut(duration: 0.32)) { change(id) { $0.offset = .zero } }
+                withAnimation(.easeOut(duration: 0.32).delay(delay)) { change(id) { $0.offset = .zero } }
             case .fromRight:
-                withAnimation(.easeOut(duration: 0.26)) { change(id) { $0.offset = .zero } }
-                withAnimation(Motion.pop(duration: 0.26)) { change(id) { $0.scale = 1 } }
+                withAnimation(.easeOut(duration: 0.26).delay(delay)) { change(id) { $0.offset = .zero } }
+                withAnimation(Motion.pop(duration: 0.26).delay(delay)) { change(id) { $0.scale = 1 } }
             }
         }
-        await pause(0.28)
+        await pause(0.28 + Double(entering.count - 1) * DotMotion.stagger)
     }
 
     // MARK: - Reduced motion
@@ -362,6 +365,8 @@ enum DotMotion {
     static let chin = Animation.spring(duration: 0.17, bounce: 0)
     /// How far under the notch new dots and the mark start.
     static let underNotch: CGFloat = 9
+    /// Between one new dot and the next.
+    static let stagger = 0.08
     static let rollIn: CGFloat = 9.5
     static let drop: CGFloat = 5
     static let glowRadius: CGFloat = 8

@@ -123,21 +123,11 @@ struct ListDetailView: View {
             } else {
                 PageTitle(title: list.displayTitle, detail: detail(list, progress, skipped: skipped))
             }
-            if id != TaskList.todayID {
-                Menu {
-                    Button("Rename") { model.renaming = list.title }
-                    Divider()
-                    Button("Delete List", role: .destructive) { model.delete(list) }
-                } label: {
-                    Image("icon-more")
-                }
-                .menuStyle(.button)
-                .menuIndicator(.hidden)
+            Button { model.openMenu(for: id) } label: { Image("icon-more") }
                 .buttonStyle(.margin(.icon))
-                .fixedSize()
+                .listMenuAnchor(isOpen: model.menuID == id)
                 .help("More")
                 .accessibilityLabel("More")
-            }
         }
     }
 

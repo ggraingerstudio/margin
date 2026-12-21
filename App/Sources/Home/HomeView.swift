@@ -16,8 +16,9 @@ struct HomeView: View {
                 UpNextCard(
                     dots: model.dots.dots,
                     total: contents.upNext.count,
+                    list: contents.lists.first { $0.id == contents.trackedListID }?.list,
                     onComplete: model.complete,
-                    onOpenToday: { onOpen(.list(id: TaskList.todayID.uuidString)) }
+                    onOpenList: { onOpen(.list(id: contents.trackedListID.uuidString)) }
                 )
                 if !contents.pinnedNotes.isEmpty {
                     NotesCard(title: "Pinned", notes: contents.pinnedNotes, onOpen: open)
@@ -53,7 +54,7 @@ struct HomeView: View {
 
     private var progress: String {
         guard let contents = model.contents else { return " " }
-        let total = contents.doneToday.count + contents.upNext.count
+        let total = contents.doneToday.count + contents.today.count
         return total == 0 ? "Nothing planned" : "\(contents.doneToday.count) of \(total) done today"
     }
 

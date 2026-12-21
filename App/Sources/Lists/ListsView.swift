@@ -5,9 +5,13 @@ import SwiftUI
 
 /// Every list with its progress, Today first (Figma 25:1842). Templates join it with GGS-124.
 struct ListsView: View {
-    let lists: [ListProgress]
+    let model: ListsModel
     let onOpen: (UUID) -> Void
     let onNewList: () -> Void
+
+    private var lists: [ListProgress] {
+        model.index
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -33,8 +37,7 @@ struct ListsView: View {
                     .padding(.horizontal, 8)
                 VStack(spacing: 8) {
                     ForEach(lists) { list in
-                        Button { onOpen(list.id) } label: { ListCard(list: list) }
-                            .buttonStyle(ListCardStyle())
+                        ListCard(list: list, model: model) { onOpen(list.id) }
                     }
                 }
             }
@@ -66,18 +69,52 @@ struct PageTitle: View {
     }
 }
 
+/// A list on the Lists page. Clicking it opens the list; its count turns into ••• on hover.
 private struct ListCard: View {
     let list: ListProgress
+    let model: ListsModel
+    let onOpen: () -> Void
+    @State private var isHovered = false
+
+    private var isTracked: Bool {
+        model.trackedID == list.id
+    }
 
     var body: some View {
+        // The count is a button of its own, so it sits beside the card's button, not in it.
+        ZStack(alignment: .trailing) {
+            if model.renaming != nil, model.renamingID == list.id {
+                content(isRenaming: true)
+                    .background(Color.Margin.bgRaised, in: RoundedRectangle(cornerRadius: NotchMetrics.cardRadius))
+            } else {
+                Button(action: onOpen) { content(isRenaming: false) }
+                    .buttonStyle(ListCardStyle(isHovered: isHovered))
+            }
+            ListCount(list: list, isMenuOpen: model.menuID == list.id) { model.openMenu(for: list.id) }
+        }
+        .onHover { isHovered = $0 }
+    }
+
+    private func content(isRenaming: Bool) -> some View {
         HStack(spacing: 12) {
             ProgressRing(value: list.fraction)
             VStack(alignment: .leading, spacing: 2) {
-                Text(list.list.displayTitle)
-                    .marginText(.bodyStrong)
-                    .foregroundStyle(Color.Margin.textPrimary)
+                if isRenaming {
+                    RenameField(list: list.list, model: model)
+                } else {
+                    HStack(spacing: 8) {
+                        Text(list.list.displayTitle)
+                            .marginText(.bodyStrong)
+                            .foregroundStyle(Color.Margin.textPrimary)
+                        if isTracked {
+                            TrackedDot()
+                                .transition(.opacity)
+                        }
+                    }
                     .frame(height: 18)
-                Text(detail)
+                    .animation(Motion.hover, value: isTracked)
+                }
+                Text(isRenaming ? "↵ to rename · esc to cancel" : detail)
                     .marginText(.small)
                     .foregroundStyle(Color.Margin.textMuted)
                     .frame(height: 16)
@@ -89,13 +126,14 @@ private struct ListCard: View {
                     .marginText(.monoMeta)
                     .foregroundStyle(Color.Margin.statusOverdue)
             }
-            Text("\(list.done)/\(list.total)")
-                .marginText(.monoMeta)
-                .foregroundStyle(Color.Margin.textSecondary)
-                .accessibilityLabel("\(list.done) of \(list.total) done")
+            // Room for the count, which is drawn on top.
+            ListCount.Label(list: list)
+                .frame(minWidth: Size.buttonHeight)
+                .hidden()
         }
         .padding(12)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: isRenaming ? .contain : .combine)
+        .accessibilityValue(isTracked ? "Tracked in the notch" : "")
     }
 
     /// "Due Fri, Dec 4 · 4 open", "No dates · 14 open", "All done".
@@ -107,6 +145,82 @@ private struct ListCard: View {
         }
         let isUndated = open > 0 && !list.hasDates && list.id != TaskList.todayID
         return isUndated ? "No dates · \(count)" : count
+    }
+}
+
+/// "10/12" at the end of a card. Hovering it shows ••• instead.
+private struct ListCount: View {
+    let list: ListProgress
+    let isMenuOpen: Bool
+    let onOpenMenu: () -> Void
+    @State private var isHovered = false
+
+    struct Label: View {
+        let list: ListProgress
+
+        var body: some View {
+            Text("\(list.done)/\(list.total)")
+                .marginText(.monoMeta)
+                .foregroundStyle(Color.Margin.textSecondary)
+                .fixedSize()
+        }
+    }
+
+    var body: some View {
+        let showsMore = isHovered || isMenuOpen
+        Button(action: onOpenMenu) {
+            Label(list: list)
+                .opacity(showsMore ? 0 : 1)
+                .overlay(alignment: .trailing) {
+                    Image("icon-more")
+                        .foregroundStyle(Color.Margin.textPrimary)
+                        .frame(width: Size.buttonHeight, height: Size.buttonHeight)
+                        .background(
+                            Color.Margin.stateHover,
+                            in: RoundedRectangle(cornerRadius: Size.radiusMd, style: .continuous)
+                        )
+                        .listMenuAnchor(isOpen: isMenuOpen)
+                        .opacity(showsMore ? 1 : 0)
+                }
+                // The card's whole right end, so it's easy to hit.
+                .padding(.horizontal, 12)
+                .frame(minWidth: 52)
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .animation(Motion.hover, value: showsMore)
+        .onHover { isHovered = $0 }
+        .help("Track, rename or delete")
+        .accessibilityLabel("\(list.list.title) options, \(list.done) of \(list.total) done")
+    }
+}
+
+/// The title of a card while it's being renamed. Clicking away saves it.
+private struct RenameField: View {
+    let list: TaskList
+    let model: ListsModel
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        TextField(
+            "Title",
+            text: Binding { model.renaming ?? "" } set: { model.setNewTitle($0) },
+            prompt: Text("List name").foregroundStyle(Color.Margin.textDim)
+        )
+        .textFieldStyle(.plain)
+        .marginText(.bodyStrong)
+        .foregroundStyle(Color.Margin.textPrimary)
+        .tint(Color.Margin.accentHighlighter)
+        .focused($isFocused)
+        .onSubmit { model.finishRenaming(list) }
+        .onAppear { isFocused = true }
+        .onChange(of: isFocused) { _, isFocused in
+            if !isFocused {
+                model.finishRenaming(list)
+            }
+        }
+        .frame(height: 18)
     }
 }
 
@@ -131,13 +245,16 @@ struct ProgressRing: View {
 }
 
 private struct ListCardStyle: ButtonStyle {
+    /// Over the card or its count.
+    let isHovered: Bool
+
     func makeBody(configuration: Configuration) -> some View {
-        Card(configuration: configuration)
+        Card(configuration: configuration, isHovered: isHovered)
     }
 
     private struct Card: View {
         let configuration: ButtonStyleConfiguration
-        @State private var isHovered = false
+        let isHovered: Bool
 
         private var background: Color {
             if configuration.isPressed {
@@ -152,7 +269,6 @@ private struct ListCardStyle: ButtonStyle {
                 .background(background, in: shape)
                 .contentShape(shape)
                 .animation(configuration.isPressed ? Motion.press : Motion.hover, value: background)
-                .onHover { isHovered = $0 }
         }
     }
 }
