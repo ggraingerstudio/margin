@@ -149,9 +149,14 @@ struct NotchView: View {
         PanelShape(bottomRadius: model.isOpen ? metrics.panelRadius : metrics.notchRadius)
             .fill(Color.Margin.bgNotch)
             .frame(
-                width: model.isOpen ? model.geometry.openFrame(height: model.openHeight).width : notch.width,
+                width: model.isOpen ? model.geometry.openFrame(height: model.openHeight).width : closedBodyWidth,
                 height: model.isOpen ? model.openHeight : notch.height
             )
+    }
+
+    /// With no notch, the panel grows out of the pill, so it starts at the pill's width.
+    private var closedBodyWidth: CGFloat {
+        model.geometry.hasNotch ? notch.width : model.chinWidth
     }
 
     /// The open panel's chin closes it. With no tasks the arrow always shows; with tasks the
