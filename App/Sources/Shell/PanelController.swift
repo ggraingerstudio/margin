@@ -2,6 +2,8 @@ import AppKit
 import KeyboardShortcuts
 import MarginDesign
 import MarginKit
+import MarginStore
+import OSLog
 import SwiftUI
 
 /// Owns the notch panel: where it sits, and moving it between closed, Quick actions and
@@ -10,6 +12,7 @@ import SwiftUI
 final class PanelController {
     let panel: NotchPanel
     let model: NotchModel
+    let commands: CommandLog
     /// Event monitors for the current state; replaced on every state change.
     var eventMonitors: [Any] = []
     var hoverTask: Task<Void, Never>?
@@ -22,19 +25,26 @@ final class PanelController {
         model.isOpen
     }
 
-    init() {
+    init(commands: CommandLog) {
+        self.commands = commands
         let geometry = Self.currentGeometry() ?? Self.noDisplayGeometry
         model = NotchModel(geometry: geometry)
         panel = NotchPanel(contentRect: geometry.closedFrame)
 
-        let hosting = NotchHostingView(rootView: NotchView(model: model, onTapNotch: {}, onPick: { _ in }))
+        let hosting = NotchHostingView(rootView: NotchView(
+            model: model,
+            onTapNotch: {},
+            onPick: { _ in },
+            onUndo: { _ in }
+        ))
         hosting.sizingOptions = []
         panel.contentView = hosting
         // Wired after init so the closures can capture self.
         hosting.rootView = NotchView(
             model: model,
             onTapNotch: { [weak self] in self?.toggle() },
-            onPick: { [weak self] section in self?.open(on: PanelRoute(section)) }
+            onPick: { [weak self] section in self?.open(on: PanelRoute(section)) },
+            onUndo: { [weak self] entry in self?.undo(entry) }
         )
         hosting.onHoverChange = { [weak self] inside in self?.pointerMoved(inside: inside) }
 
@@ -94,7 +104,7 @@ final class PanelController {
         KeyboardShortcuts.disable(.quickActions)
         // Grow the window first and let SwiftUI lay out at the new size before the spring
         // starts, so the shape grows out of the notch instead of sliding in from a corner.
-        panel.setFrame(model.geometry.openFrame(height: model.openHeight), display: true)
+        panel.setFrame(Self.openWindowFrame(model.geometry, panelHeight: model.openHeight), display: true)
         panel.contentView?.layoutSubtreeIfNeeded()
         panel.orderFrontRegardless()
         panel.makeKey()
@@ -123,6 +133,7 @@ final class PanelController {
     func close() {
         guard model.isOpen else { return }
         removeMonitors()
+        model.toasts.dismiss()
         withAnimation(Self.panelAnimation, completionCriteria: .logicallyComplete) {
             model.isOpen = false
         } completion: { [weak self] in
@@ -191,7 +202,8 @@ final class PanelController {
         eventMonitors = [outside, keys].compactMap(\.self)
     }
 
-    /// Esc closes; ⌘1 ⌘2 ⌘3 ⌘F ⌘, move around the nav row. Returns true when handled.
+    /// Esc closes; ⌘Z and ⇧⌘Z undo and redo; ⌘1 ⌘2 ⌘3 ⌘F ⌘, move around the nav row.
+    /// Returns true when handled.
     private func handlePanelKey(_ event: NSEvent) -> Bool {
         // Collapsing an open detail first comes with task details (GGS-114).
         if event.keyCode == KeyCode.escape {
@@ -199,12 +211,64 @@ final class PanelController {
             return true
         }
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        let key = event.charactersIgnoringModifiers?.lowercased()
+        if key == "z", modifiers == .command || modifiers == [.command, .shift] {
+            return handleUndoKey(isRedo: modifiers.contains(.shift))
+        }
         guard modifiers == .command,
-              let key = event.charactersIgnoringModifiers?.lowercased(),
               let section = PanelSection.allCases.first(where: { $0.shortcutKey == key })
         else { return false }
         model.router.go(to: PanelRoute(section))
         return true
+    }
+}
+
+// MARK: - Undo
+
+extension PanelController {
+    /// While typing, ⌘Z belongs to the text until there's nothing left there to undo.
+    private func handleUndoKey(isRedo: Bool) -> Bool {
+        if let text = panel.firstResponder as? NSTextView, let manager = text.undoManager,
+           isRedo ? manager.canRedo : manager.canUndo
+        {
+            return false
+        }
+        if isRedo {
+            redo()
+        } else {
+            undo()
+        }
+        return true
+    }
+
+    /// Undoes the latest change, or the one a toast belongs to.
+    func undo(_ entry: CommandLog.Entry.ID? = nil) {
+        Task {
+            do {
+                let undone = try await commands.undo(entry)
+                if let undone, undone.id == model.toasts.current?.undoes {
+                    model.toasts.dismiss()
+                }
+            } catch {
+                report(error, doing: "undo")
+            }
+        }
+    }
+
+    func redo() {
+        Task {
+            do {
+                try await commands.redo()
+            } catch {
+                report(error, doing: "redo")
+            }
+        }
+    }
+
+    private func report(_ error: any Error, doing action: String) {
+        Logger(subsystem: "studio.ggrainger.margin", category: "commands")
+            .error("Couldn't \(action, privacy: .public): \(error.localizedDescription)")
+        NSSound.beep()
     }
 }
 

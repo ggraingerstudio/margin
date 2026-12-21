@@ -1,5 +1,6 @@
 import MarginDesign
 import MarginKit
+import MarginStore
 import Observation
 import SwiftUI
 
@@ -29,6 +30,8 @@ final class NotchModel {
     var upNextCount = 0
     /// The panel's screen stack; also where a click on the notch reopens it.
     var router = PanelRouter()
+    /// The message under the open panel.
+    let toasts = ToastModel()
     /// Height of the open panel. Screens set this once they have real content (GGS-108).
     var openHeight: CGFloat = 320
     /// Chin width: the logo width until the dots arrive (GGS-120).
@@ -48,6 +51,7 @@ struct NotchView: View {
     /// Clicking the notch or chin: opens the closed panel, closes the open one.
     let onTapNotch: () -> Void
     let onPick: (PanelSection) -> Void
+    let onUndo: (CommandLog.Entry.ID) -> Void
     /// Links the chin's mark and the logo button's, so the mark travels between them.
     @Namespace private var glyphSpace
     @State private var isChinHovered = false
@@ -138,6 +142,13 @@ struct NotchView: View {
                 }
             }
             .mask(alignment: .top) { panelBody }
+
+            if model.isOpen, let toast = model.toasts.current {
+                ToastView(toast: toast, onUndo: onUndo)
+                    .offset(y: model.openHeight + ToastMetrics.gap)
+                    .transition(ToastTransition())
+                    .id(toast.id)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .accessibilityElement(children: .contain)

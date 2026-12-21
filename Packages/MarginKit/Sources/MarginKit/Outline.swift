@@ -16,6 +16,9 @@ public struct OutlineRow: Identifiable, Hashable, Sendable {
 }
 
 public enum Outline {
+    /// Levels a list can nest (spec § Lists, L2).
+    public static let maxDepth = 4
+
     /// Items from one list in reading order: each parent, then its children. A child whose
     /// parent isn't in `items` shows at the top level rather than disappearing.
     public static func rows(_ items: [Item]) -> [OutlineRow] {

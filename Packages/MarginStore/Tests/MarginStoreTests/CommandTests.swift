@@ -1,0 +1,205 @@
+import Foundation
+import GRDB
+import MarginKit
+import Testing
+@testable import MarginStore
+
+struct CommandTests {
+    private let database: MarginDatabase
+    private let log: CommandLog
+
+    init() throws {
+        database = try MarginDatabase.inMemory()
+        log = CommandLog(database, now: { testNow })
+    }
+
+    @Test func addsInOrder() async throws {
+        let first = try await add("a")
+        try await add("c")
+        try await add("b", at: Placement(.after(first)))
+        try await add("z", at: Placement(.first))
+        #expect(try await outline() == ["z", "a", "b", "c"])
+    }
+
+    @Test func everyCommandUndoesAndRedoesExactly() async throws {
+        let note = makeNote("Standup")
+        let other = makeList("Other")
+        try await database.writer.write { db in
+            try note.insert(db)
+            try other.insert(db)
+        }
+        let one = try await add("one")
+        let two = try await add("two")
+        let child = try await add("child", at: Placement(parent: two))
+        let three = try await add("three")
+
+        let commands: [Command] = [
+            .add(NewItem(text: "new", due: DueDate(date: testNow, hasTime: true), priority: .high), to: Placement()),
+            .editText(item: one, text: "uno"),
+            .setState(item: one, .done),
+            .setState(item: two, .skipped),
+            .delete(item: two),
+            .move(item: three, to: Placement(.first)),
+            .move(item: two, to: Placement(list: other.id)),
+            .indent(item: three),
+            .outdent(item: child),
+            .stamp([NewItem(kind: .section, text: "Build", children: [NewItem(text: "Tag")])], to: Placement()),
+            .promote(line: .init(noteID: note.id, lineID: "l1"), NewItem(text: "from note"), to: Placement()),
+        ]
+        for command in commands {
+            let before = try await liveItems()
+            try #require(try await log.perform(command) != nil, "\(command)")
+            let after = try await liveItems()
+            #expect(before != after, "\(command)")
+            try await log.undo()
+            #expect(try await liveItems() == before, "undo \(command)")
+            try await log.redo()
+            #expect(try await liveItems() == after, "redo \(command)")
+            try await log.undo()
+        }
+    }
+
+    @Test func deletingTakesChildrenAndUndoBringsBackOnlyThose() async throws {
+        let parent = try await add("parent")
+        let early = try await add("deleted earlier", at: Placement(parent: parent))
+        try await add("child", at: Placement(parent: parent))
+        try await add("after")
+        try await log.perform(.delete(item: early))
+        try await log.perform(.delete(item: parent))
+        #expect(try await outline() == ["after"])
+        try await log.undo()
+        #expect(try await outline() == ["parent", "  child", "after"])
+    }
+
+    @Test func aDeletedRowKeepsItsPlace() async throws {
+        let one = try await add("one")
+        let two = try await add("two")
+        try await add("three")
+        let deletion = try #require(try await log.perform(.delete(item: two)))
+        try await add("new", at: Placement(.after(one)))
+        try await log.undo(deletion.id)
+        #expect(try await outline() == ["one", "new", "two", "three"])
+    }
+
+    @Test func undoLeavesLaterEditsAlone() async throws {
+        let item = try await add("milk")
+        let check = try #require(try await log.perform(.setState(item: item, .done)))
+        try await log.perform(.editText(item: item, text: "oat milk"))
+        try await log.undo(check.id)
+        let row = try #require(try await liveItems().first)
+        #expect(row.text == "oat milk")
+        #expect(row.state == .open)
+        #expect(row.completedAt == nil)
+    }
+
+    @Test func indentAndOutdent() async throws {
+        try await add("a")
+        let second = try await add("b")
+        let third = try await add("c")
+        try await log.perform(.indent(item: second))
+        try await log.perform(.indent(item: third))
+        #expect(try await outline() == ["a", "  b", "  c"])
+        try await log.perform(.outdent(item: second))
+        #expect(try await outline() == ["a", "  c", "b"])
+        // Nothing above to go under, and nothing to come out of.
+        try await #expect(log.perform(.indent(item: third)) == nil)
+        try await #expect(log.perform(.outdent(item: second)) == nil)
+    }
+
+    @Test func nestingStopsAtFourLevels() async throws {
+        var parent: UUID?
+        for level in 1 ... 4 {
+            parent = try await add("level \(level)", at: Placement(parent: parent))
+        }
+        let deepest = parent
+        await #expect(throws: CommandError.tooDeep) { try await add("level 5", at: Placement(parent: deepest)) }
+
+        let pair = try await add("pair")
+        try await add("inner", at: Placement(parent: pair))
+        let third = try #require(try await liveItems().first { $0.text == "level 3" }).id
+        await #expect(throws: CommandError.tooDeep) {
+            try await log.perform(.move(item: pair, to: Placement(parent: third)))
+        }
+    }
+
+    @Test func impossibleMovesChangeNothing() async throws {
+        let parent = try await add("parent")
+        let child = try await add("child", at: Placement(parent: parent))
+        let before = try await liveItems()
+        await #expect(throws: CommandError.insideItself) {
+            try await log.perform(.move(item: parent, to: Placement(parent: child)))
+        }
+        await #expect(throws: CommandError.insideItself) {
+            try await log.perform(.move(item: parent, to: Placement(parent: parent)))
+        }
+        let missing = UUID()
+        await #expect(throws: CommandError.notFound(missing)) {
+            try await log.perform(.move(item: parent, to: Placement(list: missing)))
+        }
+        await #expect(throws: CommandError.notFound(missing)) { try await log.perform(.delete(item: missing)) }
+        #expect(try await liveItems() == before)
+    }
+
+    @Test func movingToAnotherListBringsChildren() async throws {
+        let other = makeList("Other")
+        try await database.writer.write { try other.insert($0) }
+        let parent = try await add("parent")
+        try await add("child", at: Placement(parent: parent))
+        try await log.perform(.move(item: parent, to: Placement(list: other.id)))
+        #expect(try await outline().isEmpty)
+        #expect(try await outline(of: other.id) == ["parent", "  child"])
+    }
+
+    @Test func aNewCommandClearsRedoAndNothingHappensAtTheEnds() async throws {
+        try await #expect(log.undo() == nil)
+        try await #expect(log.redo() == nil)
+        try await add("a")
+        try await log.undo()
+        try await add("b")
+        try await #expect(log.redo() == nil)
+        #expect(try await outline() == ["b"])
+    }
+
+    @Test func toastUndoWorksOnceAndOnlyOnItsOwnCommand() async throws {
+        let entry = try #require(try await log.perform(.add(NewItem(text: "toast"), to: Placement())))
+        try await add("later")
+        try await #expect(log.undo(entry.id) != nil)
+        try await #expect(log.undo(entry.id) == nil)
+        #expect(try await outline() == ["later"])
+    }
+
+    @Test func changesFromAppsAreLabeled() async throws {
+        let entry = try await log.perform(.add(NewItem(text: "from claude"), to: Placement()), by: .mcp(app: "Claude"))
+        #expect(entry?.source == .mcp(app: "Claude"))
+        #expect(try await liveItems().map(\.source) == [.mcp(app: "Claude")])
+        try await log.undo()
+        #expect(try await liveItems().isEmpty)
+    }
+
+    @Test func sectionsCannotBeChecked() async throws {
+        let section = UUID()
+        try await log.perform(.add(NewItem(id: section, kind: .section, text: "Build"), to: Placement()))
+        await #expect(throws: CommandError.notATask) { try await log.perform(.setState(item: section, .done)) }
+    }
+
+    // MARK: - Helpers
+
+    @discardableResult
+    private func add(_ text: String, at placement: Placement = Placement()) async throws -> UUID {
+        let item = NewItem(text: text)
+        try await log.perform(.add(item, to: placement))
+        return item.id
+    }
+
+    private func liveItems() async throws -> [Item] {
+        try await database.writer.read { db in
+            try Item.filter(Column("deletedAt") == nil).order(Column("id")).fetchAll(db)
+        }
+    }
+
+    /// The list as indented text.
+    private func outline(of list: UUID = TaskList.todayID) async throws -> [String] {
+        let contents = try await database.writer.read { try MarginDatabase.fetchContents($0, ofList: list) }
+        return (contents?.rows ?? []).map { String(repeating: "  ", count: $0.depth) + $0.item.text }
+    }
+}
