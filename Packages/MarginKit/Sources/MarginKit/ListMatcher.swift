@@ -6,15 +6,25 @@ public enum ListMatcher {
     /// of a later word, and ties go to the earlier list. Ignores case, accents, spaces and
     /// punctuation.
     public static func bestMatch(for token: String, in titles: [String]) -> Int? {
+        normalized(token).isEmpty ? nil : ranked(for: token, in: titles).first
+    }
+
+    /// Indexes of every title `token` matches, best first. An empty token matches them all,
+    /// in order.
+    public static func ranked(for token: String, in titles: [String]) -> [Int] {
         let wanted = normalized(token)
-        guard !wanted.isEmpty else { return nil }
-        var best: (index: Int, score: Int)?
-        for (index, title) in titles.enumerated() {
-            if let score = score(wanted, title), score < best?.score ?? Int.max {
-                best = (index, score)
-            }
+        guard !wanted.isEmpty else { return Array(titles.indices) }
+        let scored = titles.enumerated().compactMap { index, title in
+            score(wanted, title).map { (index: index, score: $0) }
         }
-        return best?.index
+        // Ties keep the lists' order.
+        return scored.sorted { ($0.score, $0.index) < ($1.score, $1.index) }.map(\.index)
+    }
+
+    /// How to type `title` after `#` so it's read as one word that finds it again:
+    /// "Release v0.3" is `#Releasev03`.
+    public static func token(for title: String) -> String {
+        title.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }
     }
 
     /// Lower is better; nil means no match.

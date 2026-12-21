@@ -42,7 +42,7 @@ Last checked against spec revision 20, Figma Concept UI and Linear on 2026-12-20
 | Feature | Figma | Trailer | How it works | Technology | Issue |
 | --- | --- | --- | --- | --- | --- |
 | Home dashboard | `24:1696` | 07 | Date and "3 of 8 done today", the capture field, Up next (the same 5 as the dots), Recent notes, and Lists with progress bars. | SwiftUI, store observation | GGS-108 |
-| H1 Quick capture | H1.1–H1.3 `52:6969`–`52:7420` | 08–10 | Type a sentence and dates, `#list` and `!priority` become chips. ↵ adds a to-do. A toast confirms, and the field clears and keeps focus. | Hand-written parser in `MarginKit` (`NSDataDetector` doesn't exist on Linux) | GGS-106, GGS-109. ✅ ⇧↵ saves a note (**D2**) |
+| H1 Quick capture | H1.1–H1.3 `52:6969`–`52:7420` | 08–10 | Type a sentence and dates, `#list` and `!priority` become chips. ↵ adds a to-do. A toast confirms, and the field clears and keeps focus. | Hand-written parser in `MarginKit` (`NSDataDetector` doesn't exist on Linux) | GGS-106, GGS-109. ✅ ⇧↵ saves a note (**D2**). ✅ `/n` `/t` switch the field; `/` `!` `#` suggest (GGS-179) |
 | H2 First run and all done | H2.1 `52:7643`, H2.2 `52:7817` | 04, 30 | First run teaches "a to-do is just a line". All done shows "All clear" and a peek at tomorrow. | — | GGS-110. Where "see tomorrow" leads isn't defined |
 
 ## Lists

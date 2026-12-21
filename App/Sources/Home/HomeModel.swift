@@ -18,8 +18,32 @@ final class HomeModel {
     let dots = DotAnimator()
     /// Tasks that can't be checked off yet, here and in lists.
     let refusals = RefusalModel()
-    /// What's in the capture field. Kept when the panel closes.
-    var draft = ""
+    /// What's in the capture field. Kept when the panel closes. Typing `/n` or `/t` and a space
+    /// switches what it makes.
+    var draft = "" {
+        didSet {
+            if let typed = CaptureSuggester.typedCommand(in: draft) {
+                draft = CaptureSuggester.apply(
+                    .init(label: "", detail: "", action: .mode(typed.mode)),
+                    to: draft,
+                    at: typed.range
+                )
+                mode = typed.mode
+            }
+            if draft != oldValue {
+                highlightedSuggestion = 0
+            }
+        }
+    }
+
+    /// Whether the field makes a to-do or a note.
+    var mode: CaptureMode = .todo
+    /// True while the capture field has the cursor, which lights up where it's going in the nav.
+    var isCapturing = false
+    /// The suggestion ↵ or Tab would pick.
+    var highlightedSuggestion = 0
+    /// The text Esc hid the suggestions for. They come back once it changes.
+    var dismissedSuggestionsFor: String?
     /// The list picked for it. Nil for Today.
     var destinationID: UUID?
     /// The name of a new list for it, while that's being typed.
@@ -100,8 +124,12 @@ final class HomeModel {
 
     // MARK: - Actions
 
-    /// ↵ in the capture field: adds a to-do to the picked list, or to the `#list` it names.
+    /// ↵ in the capture field: adds a to-do to the picked list, or to the `#list` it names,
+    /// or saves a note when the field is making notes.
     func addDraft() {
+        if mode == .note {
+            return saveDraftAsNote()
+        }
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         draft = ""
@@ -139,6 +167,27 @@ final class HomeModel {
         } catch {
             report(error)
             return false
+        }
+    }
+
+    /// ⇧↵, or ↵ after `/n`: saves what's typed as a new note, titled with it, and the field goes
+    /// back to making to-dos.
+    func saveDraftAsNote() {
+        let title = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return }
+        draft = ""
+        mode = .todo
+        Task {
+            do {
+                let entry = try await commands.perform(.addNote(id: UUID(), title: title, body: ""))
+                toasts.show("Saved to Notes", undoes: entry?.id)
+            } catch {
+                report(error)
+                if draft.isEmpty {
+                    draft = title
+                    mode = .note
+                }
+            }
         }
     }
 
