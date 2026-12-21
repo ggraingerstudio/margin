@@ -40,6 +40,8 @@ struct NotchView: View {
     let model: NotchModel
     let onTapNotch: () -> Void
     let onPick: (PanelScreen) -> Void
+    /// Links the chin's mark and the logo button's, so the mark travels between them.
+    @Namespace private var glyphSpace
 
     private var notch: CGRect {
         model.geometry.notch
@@ -64,9 +66,11 @@ struct NotchView: View {
                 .offset(y: notch.height)
 
             // With no tasks the chin shows the Margin mark; the dots replace it (GGS-106).
-            if model.upNextCount == 0 {
+            // While Quick actions are out, the mark lives on the logo button instead.
+            if model.upNextCount == 0, !model.showsQuickActions {
                 MarginGlyph()
                     .fill(Color.Margin.textPrimary)
+                    .matchedGeometryEffect(id: GlyphID.mark, in: glyphSpace)
                     .frame(width: Size.dot, height: Size.dot)
                     .scaleEffect(model.isOpen ? Size.dotScaleOpen : 1, anchor: .top)
                     .offset(y: notch.height + (metrics.chinHeight - Size.dot) / 2)
@@ -87,6 +91,7 @@ struct NotchView: View {
                 QuickActionsRow(
                     focus: model.quickActionFocus,
                     sidesOut: model.quickActionsSidesOut,
+                    glyphSpace: glyphSpace,
                     onPick: onPick,
                     onButtonHover: { model.quickActionsEngaged = true }
                 )
@@ -111,6 +116,11 @@ struct NotchView: View {
         .accessibilityLabel("Margin")
         .accessibilityAddTraits(model.isOpen ? [] : .isButton)
     }
+}
+
+/// Ids for `matchedGeometryEffect` between the chin and Quick actions.
+enum GlyphID {
+    static let mark = "margin.mark"
 }
 
 /// Stand-in content until the global nav (GGS-105) and Home (GGS-108) exist.

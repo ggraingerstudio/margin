@@ -24,6 +24,8 @@ struct QuickActionsRow: View {
     /// False while only the logo button shows: Lists and Notes hide behind it, then slide
     /// out sideways.
     let sidesOut: Bool
+    /// Shared with the chin, so its mark travels down into the logo button.
+    let glyphSpace: Namespace.ID
     let onPick: (PanelScreen) -> Void
     /// Called when the pointer first rests on a button.
     let onButtonHover: () -> Void
@@ -70,7 +72,9 @@ struct QuickActionsRow: View {
     @ViewBuilder
     private func label(for screen: PanelScreen) -> some View {
         if screen == .home {
-            MarginGlyph().fill(Color.Margin.textPrimary)
+            MarginGlyph()
+                .fill(Color.Margin.textPrimary)
+                .matchedGeometryEffect(id: GlyphID.mark, in: glyphSpace)
         } else {
             Text(screen.title)
         }
