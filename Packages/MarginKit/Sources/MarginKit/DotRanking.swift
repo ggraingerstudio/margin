@@ -7,6 +7,8 @@ public struct RankedTask: Identifiable, Hashable, Sendable {
         case overdue
         /// Yellow: the first task that isn't overdue.
         case next
+        /// Hollow yellow: a task under the next one, to finish before it.
+        case nextSubtask
         /// Gray.
         case later
     }
@@ -33,9 +35,29 @@ public extension UpNext {
     static func ranked(_ tasks: [Item], now: Date, calendar: Calendar) -> [RankedTask] {
         let overdue = tasks.filter { $0.due?.isOverdue(now: now, calendar: calendar) == true }
         let rest = tasks.filter { $0.due?.isOverdue(now: now, calendar: calendar) != true }
+        let parents = Dictionary(tasks.compactMap { item in item.parentID.map { (item.id, $0) } }) { first, _ in first }
         let ranked = overdue.map { RankedTask(item: $0, dot: .overdue) }
-            + rest.enumerated().map { RankedTask(item: $1, dot: $0 == 0 ? .next : .later) }
+            + rest.enumerated().map { index, item in
+                RankedTask(
+                    item: item,
+                    dot: index == 0 ? .next : isUnder(rest[0], item, in: parents) ? .nextSubtask : .later
+                )
+            }
         return Array(ranked.prefix(dotLimit))
+    }
+
+    /// Whether `item` is nested under `top`, at any depth.
+    private static func isUnder(_ top: Item, _ item: Item, in parents: [UUID: UUID]) -> Bool {
+        var parent = item.parentID
+        // Lists are only a few levels deep; the limit is in case of a loop.
+        for _ in 0 ..< Outline.maxDepth {
+            guard let id = parent else { return false }
+            if id == top.id {
+                return true
+            }
+            parent = parents[id]
+        }
+        return false
     }
 
     /// When the ranking can next change by itself: a task falls due, or the day ends.

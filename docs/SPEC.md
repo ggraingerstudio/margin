@@ -213,7 +213,7 @@ A note is a title and Markdown text; any line can become a to-do without leaving
 
 ## Notch dots
 
-One dot is one task, at most 5, always the top 5 of Up next: red for overdue (always at the front), yellow for the next task that isn't overdue, gray for the rest, green only briefly on completion before the dot pops. With no tasks the chin shows the Margin mark. This is "Option C · Focus".
+One dot is one task, at most 5, always the top 5 of Up next: red for overdue (always at the front), yellow for the next task that isn't overdue, hollow yellow for the open tasks under that one (they have to be finished first), gray for the rest, green only briefly on completion before the dot pops. With no tasks the chin shows the Margin mark. This is "Option C · Focus".
 
 **Ranking rule (in `MarginKit`, unit-tested against every motion frame)**
 

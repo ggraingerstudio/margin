@@ -61,7 +61,12 @@ private struct DotView: View {
 
     var body: some View {
         Circle()
-            .fill(dot.tint.color)
+            .fill(dot.tint.color.opacity(dot.tint.isHollow ? 0 : 1))
+            .overlay {
+                Circle()
+                    .strokeBorder(dot.tint.color, lineWidth: ChinDotMetrics.hollowLine)
+                    .opacity(dot.tint.isHollow ? 1 : 0)
+            }
             .frame(width: ChinDotMetrics.size, height: ChinDotMetrics.size)
             .shadow(
                 color: Color.Margin.statusOnline.opacity(dot.glow * 0.9),
@@ -87,17 +92,22 @@ private extension ShownDot.Tint {
     var color: Color {
         switch self {
         case .ranked(.overdue): Color.Margin.statusOverdue
-        case .ranked(.next): Color.Margin.accentHighlighter
+        case .ranked(.next), .ranked(.nextSubtask): Color.Margin.accentHighlighter
         case .ranked(.later): Color.Margin.textDim
         case .done: Color.Margin.statusOnline
         case .dimmed: Color.Margin.borderRule
         }
+    }
+
+    var isHollow: Bool {
+        self == .ranked(.nextSubtask)
     }
 }
 
 /// Taken from the motion frames (Figma 33:2425), which draw the chin at 1.7× our size.
 enum ChinDotMetrics {
     static let size: CGFloat = 6
+    static let hollowLine: CGFloat = 1.25
     /// Center to center.
     static let pitch: CGFloat = 10.5
 }

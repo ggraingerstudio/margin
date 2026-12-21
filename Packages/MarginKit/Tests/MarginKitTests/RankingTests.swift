@@ -20,6 +20,22 @@ struct RankingTests {
         #expect(ranked.map(\.dot) == [.overdue, .overdue, .next, .later, .later])
     }
 
+    @Test func openTasksUnderTheNextOneAreMarked() {
+        let party = task("party"), other = task("other")
+        var cake = task("cake"), eggs = task("eggs"), candles = task("candles", hours: -1), wrap = task("wrap")
+        cake.parentID = party.id
+        eggs.parentID = cake.id
+        candles.parentID = party.id
+        wrap.parentID = other.id
+        let ranked = UpNext.ranked([party, cake, eggs, candles, other, wrap], now: now, calendar: calendar)
+        #expect(ranked.map(\.item.text) == ["candles", "party", "cake", "eggs", "other"])
+        #expect(ranked.map(\.dot) == [.overdue, .next, .nextSubtask, .nextSubtask, .later])
+
+        // Once the first is done, the mark moves on to the next one's.
+        let after = UpNext.ranked([other, wrap], now: now, calendar: calendar)
+        #expect(after.map(\.dot) == [.next, .nextSubtask])
+    }
+
     @Test func stopsAtFive() {
         let tasks = (0 ..< 8).map { task("\($0)") }
         #expect(UpNext.ranked(tasks, now: now, calendar: calendar).count == 5)
