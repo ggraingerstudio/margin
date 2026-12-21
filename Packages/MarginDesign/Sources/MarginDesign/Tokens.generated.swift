@@ -147,10 +147,10 @@ public enum Size {
     public static let buttonHeight: CGFloat = 28
     /// `button/icon`. Source: Icons 45:20
     public static let buttonIcon: CGFloat = 16
-    /// `chin/width-logo`. Source: spec § Notch shell
-    public static let chinWidthLogo: CGFloat = 54
-    /// `chin/width-max`. Source: spec § Notch shell (5 dots)
-    public static let chinWidthMax: CGFloat = 82
+    /// `chin/width-logo`. Source: spec § Notch shell: 1.5× the 54 pt frames, per review of the first build
+    public static let chinWidthLogo: CGFloat = 81
+    /// `chin/width-max`. Source: spec § Notch shell (5 dots): 1.5× the 82 pt frames, per review of the first build
+    public static let chinWidthMax: CGFloat = 123
     /// `dot`. Source: Notch / Dot 20:19
     public static let dot: CGFloat = 10
     /// `dot/scale-open`. Source: spec § Notch shell
@@ -161,8 +161,8 @@ public enum Size {
     public static let navPillWidth: CGFloat = 84
     /// `nav-row/height`. Source: spec § Notch shell
     public static let navRowHeight: CGFloat = 68
-    /// `panel/width`. Source: Minimum open width: 1.5× the 520 pt Concept UI frames, per review of the first build
-    public static let panelWidth: CGFloat = 780
+    /// `panel/width`. Source: spec § Notch shell, Concept UI frames
+    public static let panelWidth: CGFloat = 520
     /// `radius/logo-button`. Source: Button / Logo 45:114
     public static let radiusLogoButton: CGFloat = 12
     /// `radius/md`. Source: Figma variable

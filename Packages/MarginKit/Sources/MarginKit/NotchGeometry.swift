@@ -17,7 +17,7 @@ public struct NotchGeometry: Equatable, Sendable {
         public var chinWidthMax: CGFloat
         /// Chin height below the notch line.
         public var chinHeight: CGFloat
-        /// Minimum open panel width.
+        /// Open panel width.
         public var panelWidth: CGFloat
         /// Radius of the open panel's bottom corners.
         public var panelRadius: CGFloat
