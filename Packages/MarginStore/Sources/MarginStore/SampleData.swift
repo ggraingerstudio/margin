@@ -32,7 +32,14 @@
             }
             for (var task, key) in zip(tasks, SortKey.sequence(tasks.count)) {
                 task.sortKey = key
+                if task.text == "Windows installer" {
+                    task.notes = "Signed build needs testing on a clean Windows 11 VM before Friday."
+                }
                 try task.insert(db)
+                let number = ["Windows installer": 51, "Update ticket after standup": 48][task.text]
+                if let ticket = number.flatMap({ TicketLink("https://linear.app/margin/issue/MRG-\($0)") }) {
+                    try ItemLink(itemID: task.id, ticket: ticket, record: RecordInfo(createdAt: now)).insert(db)
+                }
             }
         }
 

@@ -89,8 +89,8 @@ Hover a row to see its drag handle, a date shortcut and **More**.
 | Check off | Click the box | Space or ⌘↵ |
 | Skip (cross out, no celebration) | More | − (+ brings it back), or ⌘⌫ while typing |
 | Reorder | Drag the handle | ⇧↑ / ⇧↓ |
-| Open details | Click the row | → on a selected row, ⌘↓ while typing in it |
-| Close details, then the panel | — | Esc |
+| Open details | More | → on a selected row, ⌘↓ while typing in it |
+| Close details | More | ← or Esc |
 
 The task's ••• menu shows these keys next to each option, and they also work while it's open.
 
@@ -98,11 +98,13 @@ A checked task strikes through, its dot pulses green and pops, and about 600 ms 
 
 ### Task details
 
-Details open in place, never in a window. Every field is optional and only shows once it's set:
-- a note
+Details open in place, never in a window, one task at a time. Every field is optional:
+- notes. ↵ starts a new line; Esc, ⌘↵ or a click elsewhere saves
 - a due date, typed naturally ("fri 4pm")
 - priority
-- links. Pasting a Linear, GitHub or Jira URL makes a chip with the ticket ID (for example `MRG-51`).
+- a ticket. Paste a Linear, GitHub or Jira URL to get a chip with its ID (for example `MRG-51`). Click the chip to open the ticket.
+
+↑ and ↓ move between the fields and ↵ changes one. To link a ticket without opening the details, copy its URL, select the task and press ⌘V.
 
 ### Templates
 
@@ -195,7 +197,9 @@ Anything an AI app adds shows a small "from Claude" label on its row.
 | D | Selected task | Add or change the due date |
 | Tab / ⇧Tab | Task line | Nest / un-nest |
 | ⇧↑ / ⇧↓ | Task | Move up / down |
-| → / ⌘↓ | Selected task / while editing | Open details |
+| → / ⌘↓ | Selected task / while editing | Open details. → again goes to ••• |
+| ← | Task with open details | Close them |
+| ⌘V | Task, with a ticket's URL copied | Link the ticket |
 | ⌘. | Section | Fold / unfold |
 | / | Empty line | Template picker (→ preview, ↵ stamp) |
 | ⌘↵ / ⌘⇧↵ | Note line | Make it a to-do in Today / pick a list |

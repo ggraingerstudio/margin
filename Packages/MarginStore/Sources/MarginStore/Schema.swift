@@ -20,6 +20,16 @@ enum Schema {
                 table.add(column: "folded", .boolean).notNull().defaults(to: false)
             }
         }
+        migrator.registerMigration("v3-task-notes") { db in
+            try db.alter(table: "item") { table in
+                table.add(column: "notes", .text).notNull().defaults(to: "")
+            }
+            // Search finds a task by its notes too. They're all empty now, so there's nothing to index.
+            for event in ["insert", "update", "delete"] {
+                try db.execute(sql: "DROP TRIGGER item_search_\(event)")
+            }
+            try createSearchTriggers(db, on: "item", title: "text", body: "notes")
+        }
         return migrator
     }
 

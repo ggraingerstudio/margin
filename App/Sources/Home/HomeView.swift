@@ -26,6 +26,7 @@ struct HomeView: View {
             if let contents = model.contents {
                 UpNextCard(
                     dots: model.dots.dots,
+                    links: contents.links,
                     refusals: model.refusals,
                     total: contents.upNext.count,
                     list: contents.lists.first { $0.id == contents.trackedListID }?.list,

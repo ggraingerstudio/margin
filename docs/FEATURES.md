@@ -54,7 +54,7 @@ Last checked against spec revision 20, Figma Concept UI and Linear on 2026-12-20
 | L2 Nest and sections | L2.1–L2.4 `49:2490` | — | Tab and ⇧Tab nest and un-nest (max depth 4). `## ` makes a section with a done count. Click a section or press ⌘. to fold it. | Outline editor: SwiftUI rows with `FocusState`, outline ops in `MarginKit` | GGS-112 (⌘. adopted, **D4**) |
 | L3 Complete, skip, reorder | L3.1–L3.5 `49:3337` | 13–16 | Hovering a row shows a drag handle, a date shortcut and More. Checking strikes the row through, its dot pulses green, and about 600 ms later it moves to "Done today". ⌘⌫ skips. Drag to reorder; list order is dot order. | SwiftUI drag and drop (`draggable` / `dropDestination`) | GGS-113; the row More menu is GGS-161 |
 | L4 Templates | L4.1–L4.4 `50:3857` | 18–20 | `/` on an empty line opens the picker, → previews, ↵ stamps (relative dates resolve). More → Save as template. | Stamping in `MarginKit` | GGS-124 |
-| L5 Task details | L5.1–L5.3 `50:4773` | — | Click, → on a selected row, or ⌘↓ while editing expands the row in place. Note, due date, priority, links. A pasted ticket URL becomes an ID chip. | URL parsing in `MarginKit`; lookups are post-1.0 | GGS-114. ✅ **D3** |
+| L5 Task details | L5.1–L5.3 `50:4773` | — | → on a selected row, ⌘↓ while editing, or ••• expands the row in place. Note, due date, priority, links. A pasted ticket URL becomes an ID chip. | URL parsing in `MarginKit`; lookups are post-1.0 | GGS-114. ✅ **D3** |
 | L6 Share | L6.1–L6.3 | 12 (ignore) | Post-1.0. | — | GGS-131 |
 | List More menu | Shown on list detail | — | Save as template, rename and delete are specced; the menu itself isn't designed. | — | GGS-161 (design), GGS-111, GGS-124 |
 
@@ -114,7 +114,7 @@ Settled on 2026-12-20 and written into the spec (revision 37). The full record i
 | --- | --- | --- |
 | D1 | What opens Quick actions | Hovering the notch for 500 ms, or ⌥↓ (rebindable). Clicking the notch opens the panel on the last screen. ⌥Space goes straight to Home. A trackpad gesture comes later (GGS-165). |
 | D2 | Capture-field key for "save as a note" | ⇧↵ |
-| D3 | Key that expands a task's details | → on a selected row, ⌘↓ while editing, plus click |
+| D3 | Key that expands a task's details | → on a selected row, ⌘↓ while editing. A click selects or edits instead (2026-12-21) |
 | D4 | Shortcuts only Figma had | ⌘N (new list or note) and ⌘. (fold a section) are adopted |
 
 ## Still open

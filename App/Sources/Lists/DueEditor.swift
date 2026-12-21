@@ -26,8 +26,7 @@ struct DueDraft: Equatable {
     }
 }
 
-/// Setting a task's due date, right under it (Figma 50:5199 and 50:5207). The rest of the
-/// task's details join it with GGS-114.
+/// Setting a task's due date (Figma 50:5199 and 50:5207), in its details or right under it.
 struct DueEditor: View {
     let draft: DueDraft
     let editor: OutlineEditor
@@ -38,10 +37,6 @@ struct DueEditor: View {
             field
             suggestions
         }
-        .padding(.leading, 41)
-        .padding(.trailing, 13)
-        .padding(.top, 4)
-        .padding(.bottom, 8)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Due date for \(draft.item.text)")
     }
@@ -50,32 +45,17 @@ struct DueEditor: View {
     private static let notADate = "not a date yet · try tmrw, mon 9am, in 2 weeks"
 
     private var field: some View {
-        let shape = RoundedRectangle(cornerRadius: 10)
-        return HStack(spacing: 8) {
-            Text("DUE")
-                .marginText(.monoLabel)
-                .foregroundStyle(Color.Margin.textDim)
-                .frame(width: 70, alignment: .leading)
-                .accessibilityHidden(true)
-            Image("icon-calendar")
-                .foregroundStyle(Color.Margin.textMuted)
-                .accessibilityHidden(true)
-            TextField(
-                "Due date",
-                text: Binding { draft.text } set: { editor.dueDraft?.text = $0 },
-                prompt: Text("Type a date…").foregroundStyle(Color.Margin.textDim)
-            )
-            .textFieldStyle(.plain)
-            .marginText(.body)
-            .foregroundStyle(Color.Margin.textPrimary)
-            .tint(Color.Margin.accentHighlighter)
-            .focused(focus, equals: .due)
-            .onSubmit { editor.submitDue() }
+        DetailInput(
+            label: "DUE",
+            icon: "icon-calendar",
+            name: "Due date",
+            prompt: "Type a date…",
+            text: Binding { draft.text } set: { editor.dueDraft?.text = $0 },
+            focus: focus,
+            field: .due
+        ) {
+            editor.submitDue()
         }
-        .padding(.horizontal, 13)
-        .frame(height: 40)
-        .background(Color.Margin.bgPanel, in: shape)
-        .overlay(shape.strokeBorder(Color.Margin.accentHighlighter))
     }
 
     private var suggestions: some View {

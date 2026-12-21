@@ -17,18 +17,25 @@ struct CapturePreview: Equatable {
     }
 
     var priorityLabel: String? {
-        switch priority {
-        case .none: nil
-        case .low: "Low"
-        case .medium: "Medium"
-        case .high: "High"
-        }
+        priority.label
     }
 
     /// "Fri · Personal", for the end of a line in a list.
     var summary: String? {
         let labels = [dueLabel, list?.displayTitle, priorityLabel].compactMap(\.self)
         return labels.isEmpty ? nil : labels.joined(separator: " · ")
+    }
+}
+
+extension Priority {
+    /// Nil when there's none.
+    var label: String? {
+        switch self {
+        case .none: nil
+        case .low: "Low"
+        case .medium: "Medium"
+        case .high: "High"
+        }
     }
 }
 

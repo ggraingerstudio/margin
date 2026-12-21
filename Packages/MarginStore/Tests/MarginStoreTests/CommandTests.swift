@@ -37,6 +37,8 @@ struct CommandTests {
             .add(NewItem(text: "new", due: DueDate(date: testNow, hasTime: true), priority: .high), to: Placement()),
             .editText(item: one, text: "uno"),
             .setState(item: one, .done),
+            .setPriority(item: one, .high),
+            .setNotes(item: one, "ask Sam"),
             .setState(item: two, .skipped),
             .delete(item: two),
             .move(item: three, to: Placement(.first)),

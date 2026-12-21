@@ -211,6 +211,11 @@ struct NotchView: View {
                     .padding(.top, notch.height + metrics.chinHeight)
                     .frame(height: model.openHeight, alignment: .top)
                     .tracksKeyTargets(model.keys)
+                    // A link opens in the browser, so get out of its way.
+                    .environment(\.openURL, OpenURLAction { _ in
+                        onTapNotch()
+                        return .systemAction
+                    })
                     .overlayPreferenceValue(MenuAnchor.self) { anchor in
                         MenuOverlay(
                             anchor: anchor,

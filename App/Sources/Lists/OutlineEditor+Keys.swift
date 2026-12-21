@@ -7,11 +7,16 @@ extension OutlineEditor {
     func handle(_ event: NSEvent, in field: NSTextView?) -> Bool {
         guard let focus, focus != .title, let field, !field.hasMarkedText() else { return false }
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
-        if focus == .due {
-            guard modifiers.isEmpty, [KeyCode.upArrow, KeyCode.downArrow].contains(event.keyCode) else { return false }
-            moveDueSelection(by: event.keyCode == KeyCode.upArrow ? -1 : 1)
-            return true
+        switch focus {
+        case .due: return handleDueKey(event.keyCode, modifiers)
+        case .notes: return handleNotesKey(event.keyCode, modifiers, in: field)
+        case .ticket: return false
+        default: return handleLineKey(event, modifiers, in: field)
         }
+    }
+
+    /// Keys in a row, or in a line being added.
+    private func handleLineKey(_ event: NSEvent, _ modifiers: NSEvent.ModifierFlags, in field: NSTextView) -> Bool {
         switch (event.keyCode, modifiers) {
         case (KeyCode.tab, []), (KeyCode.tab, .shift):
             nestFocused(out: modifiers == .shift)
@@ -32,7 +37,27 @@ extension OutlineEditor {
         return false
     }
 
-    /// ⇧↑ ⇧↓ (or ⌥↑ ⌥↓) move the row, ⌘↵ checks it off, ⌘⌫ skips it.
+    /// ↑ and ↓ pick a suggestion.
+    private func handleDueKey(_ key: UInt16, _ modifiers: NSEvent.ModifierFlags) -> Bool {
+        guard modifiers.isEmpty, [KeyCode.upArrow, KeyCode.downArrow].contains(key) else { return false }
+        moveDueSelection(by: key == KeyCode.upArrow ? -1 : 1)
+        return true
+    }
+
+    /// ↵ starts a new line in notes. ⌘↵ and Tab are done with them.
+    private func handleNotesKey(_ key: UInt16, _ modifiers: NSEvent.ModifierFlags, in field: NSTextView) -> Bool {
+        let isReturn = key == KeyCode.returnKey || key == KeyCode.keypadEnter
+        if isReturn, modifiers.isEmpty || modifiers == .shift {
+            field.insertNewlineIgnoringFieldEditor(nil)
+        } else if (isReturn && modifiers == .command) || (key == KeyCode.tab && modifiers.isEmpty) {
+            focus = nil
+        } else {
+            return false
+        }
+        return true
+    }
+
+    /// ⇧↑ ⇧↓ (or ⌥↑ ⌥↓) move the row, ⌘↵ checks it off, ⌘⌫ skips it, ⌘↓ shows its details.
     private func handleRowKey(_ key: UInt16, _ modifiers: NSEvent.ModifierFlags, _ item: Item) -> Bool {
         switch (key, modifiers) {
         case (KeyCode.upArrow, .shift), (KeyCode.downArrow, .shift),
@@ -42,6 +67,8 @@ extension OutlineEditor {
             toggle(item)
         case (KeyCode.delete, .command):
             skip(item)
+        case (KeyCode.downArrow, .command) where item.kind == .task:
+            toggleDetails(item.id)
         default:
             return false
         }
@@ -54,6 +81,9 @@ extension OutlineEditor {
             foldFocused()
             return true
         case "v":
+            if case let .row(id) = focus, pasteTicket(on: id) {
+                return true
+            }
             return NSPasteboard.general.string(forType: .string).map(paste) ?? false
         default:
             return false
@@ -148,7 +178,7 @@ extension OutlineEditor {
                     editor.focus = .row(last.id)
                 }
             }
-        case .title, .due, nil:
+        case .title, .due, .notes, .ticket, nil:
             return false
         }
         return true

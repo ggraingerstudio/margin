@@ -35,18 +35,30 @@ struct CommandRunner {
             try indent(item(id))
         case let .outdent(id):
             try outdent(item(id))
-        case .setDue, .makeSection, .addSection, .addList, .renameList, .deleteList:
+        case .setDue, .setPriority, .setNotes, .setLink, .makeSection, .addSection, .addList, .renameList, .deleteList:
             try runOther(command)
+        }
+    }
+
+    /// What's in a task's details.
+    private mutating func setDetail(_ command: Command) throws {
+        switch command {
+        case let .setDue(id, due):
+            try update(task(id)) { $0.due = due }
+        case let .setPriority(id, priority):
+            try update(task(id)) { $0.priority = priority }
+        case let .setNotes(id, notes):
+            try update(task(id)) { $0.notes = notes }
+        case let .setLink(id, ticket):
+            try setLink(of: task(id), to: ticket)
+        default:
+            break
         }
     }
 
     /// The rest of `run`, which would be too long in one piece.
     private mutating func runOther(_ command: Command) throws {
         switch command {
-        case let .setDue(id, due):
-            let item = try item(id)
-            guard item.kind == .task else { throw CommandError.notATask }
-            try update(item) { $0.due = due }
         case let .makeSection(id, title):
             try makeSection(item(id), title: title)
         case let .addSection(new, placement):
@@ -60,7 +72,7 @@ struct CommandRunner {
             let now = now
             try update(ownList(id)) { $0.record.deletedAt = now }
         default:
-            break
+            try setDetail(command)
         }
     }
 
@@ -132,6 +144,24 @@ struct CommandRunner {
         let now = now
         for row in try subtree(of: item) {
             try update(row) { $0.record.deletedAt = now }
+        }
+    }
+
+    private mutating func setLink(of item: Item, to ticket: TicketLink?) throws {
+        let old = try ItemLink
+            .filter(Column("itemId") == item.id && Column("deletedAt") == nil)
+            .fetchAll(db)
+        guard old.map(\.url) != [ticket?.url.absoluteString].compactMap(\.self) else { return }
+        for link in old {
+            var gone = link
+            gone.record.deletedAt = now
+            gone.record.updatedAt = now
+            try save(gone, over: link)
+        }
+        if let ticket {
+            let link = ItemLink(itemID: item.id, ticket: ticket, record: RecordInfo(createdAt: now))
+            try link.insert(db)
+            changes.append(RowChange(added: link.id, to: ItemLink.databaseTableName, at: now))
         }
     }
 
@@ -236,6 +266,12 @@ struct CommandRunner {
         guard let item = try Item.fetchOne(db, id: id), item.record.deletedAt == nil else {
             throw CommandError.notFound(id)
         }
+        return item
+    }
+
+    private func task(_ id: UUID) throws -> Item {
+        let item = try item(id)
+        guard item.kind == .task else { throw CommandError.notATask }
         return item
     }
 
