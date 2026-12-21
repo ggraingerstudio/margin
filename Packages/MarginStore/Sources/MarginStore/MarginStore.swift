@@ -2,7 +2,7 @@ import Foundation
 import GRDB
 import MarginKit
 
-/// Local storage for Margin. The schema and migrations land in GGS-96.
+/// Local storage for Margin. `MarginDatabase` is the way in.
 public enum MarginStore {
     /// `~/Library/Application Support/Margin/margin.sqlite`, shared by the app and the MCP server.
     public static func defaultDatabaseURL(fileManager: FileManager = .default) throws -> URL {

@@ -43,6 +43,9 @@ public struct DueDate: Hashable, Codable, Sendable {
 
 /// A list: a title and lines. "Today" is a built-in one that always exists.
 public struct TaskList: Identifiable, Hashable, Codable, Sendable {
+    /// The built-in Today list has the same id on every Mac.
+    public static let todayID = UUID(uuid: (0, 0, 0, 0, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, 0, 1))
+
     public var id: UUID
     public var title: String
     public var emoji: String?
