@@ -49,7 +49,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if DEBUG
             // `open Margin.app --args -MarginOpenOnLaunch YES` opens the panel right away;
             // `-MarginQuickActionsOnLaunch YES` shows Quick actions as ⌥↓ would;
-            // `-MarginSampleData YES` uses made-up data that is thrown away, not your own.
+            // `-MarginSampleData YES` uses made-up data that is thrown away, not your own;
+            // `-MarginPlayDots ABC` plays those motion frames in the notch, one after another.
+            if let letters = UserDefaults.standard.string(forKey: "MarginPlayDots") {
+                panel.home.play(DotFrame.all.filter { letters.contains($0.id) })
+            }
             if UserDefaults.standard.bool(forKey: "MarginOpenOnLaunch") {
                 panel.open()
             } else if UserDefaults.standard.bool(forKey: "MarginQuickActionsOnLaunch") {
@@ -59,7 +63,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         menuBarItem = MenuBarItem(
             onOpen: { [weak panel] in panel?.open() },
-            onSettings: { [weak panel] in panel?.openSettings() }
+            onSettings: { [weak panel] in panel?.openSettings() },
+            onPlayFrame: { [weak panel] in panel?.home.play([$0]) }
         )
     }
 

@@ -14,6 +14,8 @@ final class HomeModel {
     private(set) var contents: HomeContents?
     /// The dots' tasks, ranked when `contents` last changed or a task fell due.
     private(set) var upNext: [RankedTask] = []
+    /// The dots in the notch and on the rows, which take a moment to follow `upNext`.
+    let dots = DotAnimator()
     /// What's in the capture field. Kept when the panel closes.
     var draft = ""
 
@@ -21,6 +23,8 @@ final class HomeModel {
     @ObservationIgnored private let commands: CommandLog
     @ObservationIgnored private let toasts: ToastModel
     @ObservationIgnored private var follower: Task<Void, Never>?
+    @ObservationIgnored private var latest: DotState?
+    @ObservationIgnored private var preview: Task<Void, Never>?
     @ObservationIgnored private var refresh: Task<Void, Never>?
 
     init(database: MarginDatabase, commands: CommandLog, toasts: ToastModel) {
@@ -56,10 +60,24 @@ final class HomeModel {
 
     private func update(_ contents: HomeContents) {
         let now = Date()
+        let state = DotState(
+            upNext: contents.upNext,
+            done: contents.doneToday,
+            now: now,
+            calendar: .autoupdatingCurrent
+        )
+        latest = state
         // Nothing to animate from on the first load.
+        if preview != nil {
+            // `play` shows the latest when it ends.
+        } else if self.contents == nil {
+            dots.set(state)
+        } else {
+            dots.show(state)
+        }
         withAnimation(self.contents == nil ? nil : Motion.move) {
             self.contents = contents
-            upNext = UpNext.ranked(contents.upNext, now: now, calendar: .autoupdatingCurrent)
+            upNext = state.ranked
         }
         let next = UpNext.nextChange(in: contents.upNext, now: now, calendar: .autoupdatingCurrent)
         refresh?.cancel()
@@ -109,6 +127,27 @@ final class HomeModel {
                 try await commands.perform(.setState(item: item.id, .done))
             } catch {
                 report(error)
+            }
+        }
+    }
+
+    /// Plays motion frames in the notch with made-up tasks, then goes back to the real ones.
+    /// Only debug builds offer it.
+    func play(_ frames: [DotFrame]) {
+        preview?.cancel()
+        preview = Task {
+            for frame in frames {
+                dots.set(frame.steps[0])
+                try? await Task.sleep(for: .seconds(1))
+                for step in frame.steps.dropFirst() where !Task.isCancelled {
+                    dots.show(step)
+                    try? await Task.sleep(for: .seconds(frame.steps.count > 2 ? 0.8 : 1.8))
+                }
+            }
+            guard !Task.isCancelled else { return }
+            preview = nil
+            if let latest {
+                dots.set(latest)
             }
         }
     }

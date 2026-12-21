@@ -98,7 +98,7 @@ struct StreamTests {
         var stream = database.home(calendar: utcCalendar, now: { testNow }).makeAsyncIterator()
         let home = try #require(try await stream.next())
         #expect(home.upNext.map(\.text) == ["open"])
-        #expect(home.doneToday == 1)
+        #expect(home.doneToday.count == 1)
         #expect(home.pinnedNotes.map(\.title) == ["pinned"])
         #expect(home.recentNotes.map(\.title) == ["note 0", "note 1", "note 2"])
         #expect(home.lists.map(\.list.title) == ["Today", "Errands", "Work"])

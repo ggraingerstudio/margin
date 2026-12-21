@@ -14,7 +14,7 @@ struct HomeView: View {
             CaptureField(text: $model.draft, onSubmit: model.addDraft)
             if let contents = model.contents {
                 UpNextCard(
-                    tasks: model.upNext,
+                    dots: model.dots.dots,
                     total: contents.upNext.count,
                     onComplete: model.complete,
                     onOpenToday: { onOpen(.list(id: TaskList.todayID.uuidString)) }
@@ -53,8 +53,8 @@ struct HomeView: View {
 
     private var progress: String {
         guard let contents = model.contents else { return " " }
-        let total = contents.doneToday + contents.upNext.count
-        return total == 0 ? "Nothing planned" : "\(contents.doneToday) of \(total) done today"
+        let total = contents.doneToday.count + contents.upNext.count
+        return total == 0 ? "Nothing planned" : "\(contents.doneToday.count) of \(total) done today"
     }
 
     private func open(_ note: NoteSummary) {

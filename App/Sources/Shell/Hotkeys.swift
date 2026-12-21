@@ -18,15 +18,21 @@ enum ShellPreferences {
     static let displayChoiceKey = "showOnDisplay"
     /// "Show task dots", on by default. Read by `NotchView`.
     static let showTaskDotsKey = "showTaskDots"
+    static let animateDotsKey = "animateDots"
 
     /// Registers defaults. Call once at launch.
     static func register(in defaults: UserDefaults = .standard) {
-        defaults.register(defaults: [showQuickActionsOnHoverKey: true, showTaskDotsKey: true])
+        defaults.register(defaults: [showQuickActionsOnHoverKey: true, showTaskDotsKey: true, animateDotsKey: true])
     }
 
     /// "Show quick actions on hover", on by default.
     static var showQuickActionsOnHover: Bool {
         UserDefaults.standard.bool(forKey: showQuickActionsOnHoverKey)
+    }
+
+    /// "Animate changes", on by default. When off, the dots crossfade.
+    static var animatesDots: Bool {
+        UserDefaults.standard.bool(forKey: animateDotsKey)
     }
 
     /// "Show on", the main display by default.

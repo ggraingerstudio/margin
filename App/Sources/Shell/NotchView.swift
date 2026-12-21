@@ -56,12 +56,17 @@ struct NotchView: View {
     @AppStorage(ShellPreferences.showTaskDotsKey) private var showsTaskDots = true
 
     /// Empty when there are no tasks or the setting is off; the chin then shows the Margin mark.
-    private var dots: [RankedTask] {
-        showsTaskDots ? home.upNext : []
+    private var dots: [ShownDot] {
+        showsTaskDots ? home.dots.dots : []
+    }
+
+    /// Tucked up under the notch while there are tasks.
+    private var isMarkTucked: Bool {
+        showsTaskDots && !home.dots.showsMark
     }
 
     private var chinWidth: CGFloat {
-        ChinDots.chinWidth(dots: dots.count)
+        ChinDots.chinWidth(dots: showsTaskDots ? home.dots.slots : 0)
     }
 
     private var notch: CGRect {
@@ -83,7 +88,8 @@ struct NotchView: View {
                 .offset(y: notch.height)
 
             if !dots.isEmpty {
-                ChinDots(tasks: dots)
+                ChinDots(dots: dots)
+                    .opacity(home.dots.groupOpacity)
                     .frame(height: metrics.chinHeight)
                     .scaleEffect(model.isOpen ? Size.dotScaleOpen : 1)
                     .scaleEffect(model.showsChinMark ? 1 : 0)
@@ -103,7 +109,8 @@ struct NotchView: View {
                     .matchedGeometryEffect(id: GlyphID.mark, in: glyphSpace)
                     .frame(width: Size.dot, height: Size.dot)
                     .scaleEffect(model.showsChinMark ? 1 : 0)
-                    .opacity(model.showsChinMark ? 1 : 0)
+                    .opacity(model.showsChinMark && !isMarkTucked ? 1 : 0)
+                    .offset(y: isMarkTucked && !DotAnimator.isReduced ? -DotMotion.underNotch : 0)
                     .offset(y: notch.height + (metrics.chinHeight - Size.dot) / 2)
                     .allowsHitTesting(false)
             }
@@ -129,7 +136,10 @@ struct NotchView: View {
                 }
                 .accessibilityElement()
                 .accessibilityLabel(model.isOpen ? "Close Margin" : "Open Margin")
-                .accessibilityValue(ChinDots.summary(dots, total: home.contents?.upNext.count ?? 0))
+                .accessibilityValue(ChinDots.summary(
+                    showsTaskDots ? home.upNext : [],
+                    total: home.contents?.upNext.count ?? 0
+                ))
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction(.default, onTapNotch)
 

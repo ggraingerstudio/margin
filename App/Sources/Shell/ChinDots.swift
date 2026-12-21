@@ -3,20 +3,19 @@ import MarginKit
 import SwiftUI
 
 /// One dot per task in the top five of Up next, centered in the chin (Figma "Notch / Dot").
-///
-/// Each dot belongs to its task, so when the order changes the dots slide to their new places.
-/// The full choreography (motion frames A–M) comes with GGS-121.
 struct ChinDots: View {
-    let tasks: [RankedTask]
+    let dots: [ShownDot]
 
     var body: some View {
         ZStack {
-            ForEach(Array(tasks.enumerated()), id: \.element.id) { index, task in
-                Circle()
-                    .fill(task.dot.color)
-                    .frame(width: ChinDotMetrics.size, height: ChinDotMetrics.size)
-                    .transition(.scale(scale: 0.2).combined(with: .opacity))
-                    .offset(x: (CGFloat(index) - CGFloat(tasks.count - 1) / 2) * ChinDotMetrics.pitch)
+            ForEach(dots) { dot in
+                DotView(dot: dot)
+                    .scaleEffect(dot.scale)
+                    .opacity(dot.opacity)
+                    .background { DotRing(dot: dot) }
+                    .offset(x: dot.slot * ChinDotMetrics.pitch + dot.offset.width, y: dot.offset.height)
+                    // The animator fades dots in and out itself.
+                    .transition(.identity)
             }
         }
     }
@@ -35,13 +34,54 @@ struct ChinDots: View {
     }
 }
 
-extension RankedTask.Dot {
-    /// The same color in the notch and beside the task's row.
+/// The dot beside a task's row: the same color as its notch dot, and it pops with it.
+struct RowDot: View {
+    let dot: ShownDot
+
+    var body: some View {
+        DotView(dot: dot)
+            .scaleEffect(dot.isFinishing ? dot.scale : 1)
+            .opacity(dot.isFinishing ? dot.opacity : 1)
+            .background { DotRing(dot: dot) }
+            .accessibilityHidden(true)
+    }
+}
+
+private struct DotView: View {
+    let dot: ShownDot
+
+    var body: some View {
+        Circle()
+            .fill(dot.tint.color)
+            .frame(width: ChinDotMetrics.size, height: ChinDotMetrics.size)
+            .shadow(
+                color: Color.Margin.statusOnline.opacity(dot.glow * 0.9),
+                radius: DotMotion.glowRadius / 2
+            )
+    }
+}
+
+/// The ring that spreads from a finished dot as it pops.
+private struct DotRing: View {
+    let dot: ShownDot
+
+    var body: some View {
+        Circle()
+            .stroke(Color.Margin.statusOnline, lineWidth: 1)
+            .frame(width: ChinDotMetrics.size, height: ChinDotMetrics.size)
+            .scaleEffect(dot.ringScale)
+            .opacity(dot.ringOpacity)
+    }
+}
+
+private extension ShownDot.Tint {
     var color: Color {
         switch self {
-        case .overdue: Color.Margin.statusOverdue
-        case .next: Color.Margin.accentHighlighter
-        case .later: Color.Margin.textDim
+        case .ranked(.overdue): Color.Margin.statusOverdue
+        case .ranked(.next): Color.Margin.accentHighlighter
+        case .ranked(.later): Color.Margin.textDim
+        case .done: Color.Margin.statusOnline
+        case .dimmed: Color.Margin.borderRule
         }
     }
 }
