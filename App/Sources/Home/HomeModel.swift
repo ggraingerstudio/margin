@@ -16,6 +16,8 @@ final class HomeModel {
     private(set) var upNext: [RankedTask] = []
     /// The dots in the notch and on the rows, which take a moment to follow `upNext`.
     let dots = DotAnimator()
+    /// Tasks that can't be checked off yet, here and in lists.
+    let refusals = RefusalModel()
     /// What's in the capture field. Kept when the panel closes.
     var draft = ""
 
@@ -151,10 +153,18 @@ final class HomeModel {
         Task {
             do {
                 try await commands.perform(.setState(item: item.id, .done))
+            } catch let CommandError.openSubtasks(id, blockers) {
+                refuse(id, blockers: blockers)
             } catch {
                 report(error)
             }
         }
+    }
+
+    /// Says no to checking off a task with others under it still open.
+    func refuse(_ id: UUID, blockers: [UUID]) {
+        refusals.refuse(id, blockers: blockers)
+        toasts.show(RefusalModel.message(blockers: blockers.count), icon: .none)
     }
 
     /// Plays motion frames in the notch with made-up tasks, then goes back to the real ones.

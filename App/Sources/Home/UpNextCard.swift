@@ -5,6 +5,7 @@ import SwiftUI
 /// The top five tasks, the same ones as the notch dots, in the same order and colors.
 struct UpNextCard: View {
     let dots: [ShownDot]
+    let refusals: RefusalModel
     /// Every task in Up next, including the ones past the top five.
     let total: Int
     /// The tracked list, which they come from.
@@ -29,7 +30,8 @@ struct UpNextCard: View {
                     : "Nothing left in \(list?.title ?? "this list").")
             }
             ForEach(dots) { dot in
-                TodoRow(dot: dot) { onComplete(dot.item) }
+                TodoRow(dot: dot, isBlocking: refusals.blockers.contains(dot.id)) { onComplete(dot.item) }
+                    .shakes(refusals.counts[dot.id] ?? 0)
                     // Gone before the row below slides over it.
                     .transition(.asymmetric(
                         insertion: .opacity,
@@ -44,6 +46,8 @@ struct UpNextCard: View {
 /// Checked off, it's struck through until its dot has popped.
 struct TodoRow: View {
     let dot: ShownDot
+    /// In the way of the task above it, which was just refused.
+    let isBlocking: Bool
     let onComplete: () -> Void
 
     private var item: Item {
@@ -54,7 +58,7 @@ struct TodoRow: View {
         HStack(spacing: 8) {
             HStack(spacing: 10) {
                 Button(action: onComplete) {
-                    Image(dot.isFinishing ? "icon-checkbox-done" : "icon-checkbox")
+                    CheckboxIcon(name: dot.isFinishing ? "icon-checkbox-done" : "icon-checkbox", isBlocking: isBlocking)
                 }
                 .buttonStyle(CheckboxStyle())
                 .allowsHitTesting(!dot.isFinishing)
@@ -99,6 +103,21 @@ struct SourceBadge: View {
         .padding(.horizontal, 9)
         .frame(height: 20)
         .overlay(Capsule().strokeBorder(Color.Margin.borderRule))
+    }
+}
+
+/// A checkbox, red-orange while it's what keeps another task from being done.
+struct CheckboxIcon: View {
+    let name: String
+    let isBlocking: Bool
+
+    var body: some View {
+        Image(name)
+            .overlay {
+                Image(name)
+                    .foregroundStyle(Color.Margin.statusOverdue)
+                    .opacity(isBlocking ? 1 : 0)
+            }
     }
 }
 

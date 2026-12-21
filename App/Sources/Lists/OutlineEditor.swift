@@ -90,6 +90,11 @@ final class OutlineEditor {
         Outline.unfolded(page.rows)
     }
 
+    /// Tasks just refused, and the ones in their way.
+    var refusals: RefusalModel {
+        home.refusals
+    }
+
     func isFinishing(_ item: Item) -> Bool {
         item.state == .done && finishing.contains(item.id)
     }
@@ -327,6 +332,8 @@ final class OutlineEditor {
                 toasts.show(toast, undoes: entry?.id, icon: icon)
             }
             return true
+        } catch let CommandError.openSubtasks(id, blockers) {
+            home.refuse(id, blockers: blockers)
         } catch CommandError.tooDeep {
             NSSound.beep()
             toasts.show("Lists go \(Outline.maxDepth) levels deep at most", icon: .none)

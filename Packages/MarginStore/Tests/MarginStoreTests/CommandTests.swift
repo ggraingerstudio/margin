@@ -194,6 +194,28 @@ struct CommandTests {
         await #expect(throws: CommandError.notATask) { try await log.perform(.setDue(item: section, due)) }
     }
 
+    @Test func subtasksComeBeforeTheirParent() async throws {
+        let ids = (0 ..< 4).map { _ in UUID() }
+        let grandchild = NewItem(id: ids[3], text: "grandchild")
+        let parent = NewItem(id: ids[0], text: "parent", children: [
+            NewItem(id: ids[1], text: "skipped"),
+            NewItem(id: ids[2], text: "child", children: [grandchild]),
+        ])
+        try await log.perform(.add(parent, to: Placement()))
+        try await log.perform(.setState(item: ids[1], .skipped))
+        await #expect(throws: CommandError.openSubtasks(of: ids[0], [ids[2], ids[3]])) {
+            try await log.perform(.setState(item: ids[0], .done))
+        }
+        // Skipping it is still fine.
+        try await log.perform(.setState(item: ids[0], .skipped))
+        try await log.perform(.setState(item: ids[0], .open))
+
+        for id in [ids[3], ids[2], ids[0]] {
+            try await log.perform(.setState(item: id, .done))
+        }
+        #expect(try await liveItems().filter { $0.state == .open }.isEmpty)
+    }
+
     @Test func sectionsCannotBeChecked() async throws {
         let section = UUID()
         try await log.perform(.add(NewItem(id: section, kind: .section, text: "Build"), to: Placement()))

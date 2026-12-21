@@ -181,6 +181,7 @@ struct ListDetailView: View {
     private func row(_ row: OutlineRow, in rows: [OutlineRow], count: (done: Int, total: Int)?) -> some View {
         VStack(spacing: 0) {
             line(row, in: rows, count: count)
+                .shakes(editor.refusals.counts[row.id] ?? 0)
             if let draft = editor.dueDraft, draft.item.id == row.id {
                 DueEditor(draft: draft, editor: editor, focus: $focus)
                     .transition(.opacity)

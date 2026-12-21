@@ -6,7 +6,8 @@ import MarginKit
 public enum Command: Hashable, Sendable {
     case add(NewItem, to: Placement)
     case editText(item: UUID, text: String)
-    /// Check, skip or reopen a task. Its children are left alone.
+    /// Check, skip or reopen a task. Its children are left alone, and it can't be checked while
+    /// any of them are open.
     case setState(item: UUID, Item.State)
     /// Sets a task's due date, or removes it with nil.
     case setDue(item: UUID, DueDate?)
@@ -115,6 +116,8 @@ public enum CommandError: Error, Equatable {
     case insideItself
     /// Only tasks can be checked, skipped or due, not section headings.
     case notATask
+    /// A task can't be finished before the ones under it. Has the ones still open.
+    case openSubtasks(of: UUID, [UUID])
     /// Today is built in: it can't be renamed or deleted.
     case builtInList
 }
