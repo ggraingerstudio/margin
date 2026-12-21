@@ -11,7 +11,9 @@ The feature map ([FEATURES.md](../FEATURES.md)) cross-checked the Figma Concept 
 
 1. **How you get into Margin.**
    - **Hover:** rest the pointer on the notch or chin for **500 ms** and **Quick actions** appear: the Lists, logo (Home) and Notes buttons floating under the chin (Figma `24:1548`). Click one to open the panel on that page.
+     - When the pointer leaves, they stay for a **300 ms** grace period, so moving from the notch down to a button doesn't drop them. A click elsewhere dismisses them at once. Hover never takes keyboard focus from the app you're in.
    - **Shortcut:** **⌥↓** also opens Quick actions. It's rebindable, and every other shortcut becomes customizable later.
+     - From the shortcut, Quick actions take keyboard focus: ← → pick a button, ↵ opens it, and Esc or ⌥↓ again dismisses them. Moving the pointer doesn't dismiss them.
      - It's only registered while the panel is closed, so inside the panel ⌥↓ still moves a task down.
      - While Margin runs, other apps lose ⌥↓, which macOS text fields normally use for "end of paragraph". If that gets annoying, rebind it.
    - **⌥Space** still opens the panel straight to Home with the capture field focused.
