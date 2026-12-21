@@ -1,0 +1,203 @@
+# Margin user manual
+
+Margin keeps your to-dos and notes in a panel that grows out of the MacBook notch. There is no window: everything happens in the notch and the panel under it.
+
+> **Draft for v1.0.** This manual describes the app as designed, not what's built yet. It includes the [2026-12-20 decisions](decisions/0005-quick-actions-and-shortcuts.md). The map of screens is in [IA.md](IA.md).
+
+## The three states
+
+| State | What you see | How you get there |
+| --- | --- | --- |
+| **Closed** | The notch and a small chin under it. The chin shows up to 5 dots, one per task in Up next, or the Margin mark when you have none. | Esc, a click outside the panel, or ⌥Space again |
+| **Quick actions** | Three floating buttons under the chin: **Lists**, the **logo** (Home) and **Notes**. | Rest the pointer on the notch for half a second, or press ⌥↓ |
+| **Panel** | The full panel, with the nav row on top and a page below it. | Pick a quick action, click the notch (opens the last page), or press ⌥Space (opens Home) |
+
+Closing never loses text: anything you were typing is kept as a draft. The app you were working in keeps focus the whole time.
+
+Without a notch (an external display or an older Mac), Margin shows a black pill at the top center of the screen instead, and everything else works the same.
+
+## Reading the dots
+
+- **One dot is one task**, at most 5. Together they're your Up next: Today's tasks in your order, plus anything due today or overdue in other lists.
+- **Red** is overdue. Overdue tasks always come first.
+- **Yellow** is the next task that isn't overdue.
+- **Gray** is the rest.
+- **Green** flashes when you complete a task, then the dot pops and the others slide over.
+- **The Margin mark** means nothing is left for today.
+
+The same dot appears beside the task's row in the panel, so you can tell which row is which dot.
+
+## The nav row
+
+Every page has the same row at the top:
+
+**Search** · **Lists** · **Logo (Home)** · **Notes** · **Settings**
+
+The selected page's button is filled white. ⌘1, ⌘2 and ⌘3 jump to Lists, Home and Notes.
+
+## Home
+
+Home is the dashboard:
+- the date and how many tasks are done today
+- the capture field
+- **Up next**: the same 5 tasks as the dots
+- **Recent notes** and pinned notes
+- your **Lists**, with progress bars
+
+### Capturing
+
+Press ⌥Space from any app, type a sentence, and press ↵.
+
+| You type | Margin understands |
+| --- | --- |
+| `tomorrow 9am`, `fri`, `in 2 weeks`, `dec 4` | A due date and time |
+| `#personal` | The list (fuzzy match on your lists) |
+| `!high`, `!1`–`!3` | Priority |
+
+Recognized words turn into chips as you type. Backspace on a chip turns it back into plain text. Nothing is required: text Margin doesn't recognize just stays text.
+
+| Key | Result |
+| --- | --- |
+| ↵ | Adds a to-do (to Today, or to the `#list`) |
+| ⇧↵ | Saves the text as a new note instead |
+
+A toast confirms where it went ("Added to Personal · Tomorrow 9:00 · Undo"), and the field clears for the next thought. Tasks due tomorrow don't take a dot today.
+
+## Lists
+
+The Lists page shows **Today** first, then your lists with their progress, then your **templates**.
+
+**New list** (or ⌘N): type a title, press ↵, and start typing tasks. A list is just a title and lines.
+
+### Writing a list
+
+| Key | Result |
+| --- | --- |
+| ↵ | New line |
+| Tab / ⇧Tab | Nest under the line above / un-nest (up to 4 levels) |
+| `## ` at the start of a line | Turns the line into a section with a done count, such as "Build 3/3" |
+| ⌘. or click a section | Fold or unfold it (Margin remembers) |
+| `/` on an empty line | Template picker; → previews, ↵ stamps |
+
+### Working through a list
+
+Hover a row to see its drag handle, a date shortcut and **More**.
+
+| Action | Mouse | Keyboard |
+| --- | --- | --- |
+| Move between rows | — | ↑ ↓ |
+| Check off | Click the box | Space or ⌘↵ |
+| Skip (cross out, no celebration) | More | ⌘⌫ |
+| Reorder | Drag the handle | ⌥↑ / ⌥↓ |
+| Open details | Click the row | → on a selected row, ⌘↓ while typing in it |
+| Close details, then the panel | — | Esc |
+
+A checked task strikes through, its dot pulses green and pops, and about 600 ms later the row slides into **Done today**. Checking a parent doesn't check its children. List order is dot order, so dragging a task up moves its dot too.
+
+### Task details
+
+Details open in place, never in a window. Every field is optional and only shows once it's set:
+- a note
+- a due date, typed naturally ("fri 4pm")
+- priority
+- links. Pasting a Linear, GitHub or Jira URL makes a chip with the ticket ID (for example `MRG-51`).
+
+### Templates
+
+1. Build a list once.
+2. Choose More → **Save as template** and give it a command such as `/release`.
+3. In any list, type `/release` on an empty line to stamp the whole outline.
+
+Relative dates ("+2d", "Fri before due") resolve against the list's due date. A toast says how many tasks were stamped and offers Undo.
+
+## Notes
+
+The Notes page shows **Pinned** notes, then **Recent** ones, with a search field on top.
+
+**New note** (⌘N on the Notes tab): type a title, then write. Margin saves as you type. Notes are Markdown, styled as you write:
+
+| Type | Get |
+| --- | --- |
+| `# `, `## ` | Headings |
+| `- ` | A bullet |
+| `#tag` | A tag (used to filter in Search) |
+| `[[` | Pick a note to link to |
+
+### Turning a line into a to-do
+
+| Key | Result |
+| --- | --- |
+| ⌘↵ on a line | It becomes a to-do in Today, with a linked checkbox. A new dot drops into the chin. |
+| ⌘⇧↵ on a line | Choose which list it goes to first |
+
+Checking either copy, in the note or in the list, checks both.
+
+### Note More menu
+
+Pin · Add tag · Move into a list · Make every line a to-do · Copy link (`margin://note/…`) · Delete (with Undo)
+
+## Search
+
+Press ⌘F, or the search button. Search covers notes and to-dos together, grouped by type, with matches highlighted. Start the query with `#` to filter by tags instead.
+
+## Settings
+
+Press ⌘, or the right-hand nav button.
+
+| Group | Setting | Default |
+| --- | --- | --- |
+| General | Open Margin shortcut | ⌥Space |
+| General | Launch at login | On |
+| General | Quick actions shortcut | ⌥↓ |
+| General | Show quick actions on hover | On |
+| Notch | Show task dots | On |
+| Notch | Dot style: Focus / Urgency / Fill | Focus |
+| Notch | Animate changes | On (off when Reduce Motion is on) |
+| Notch | Show on: main display / display with the pointer | Main display |
+| Connections | Claude, ChatGPT, any MCP client | Not connected |
+| About | Version, check for updates, GitHub, Quit | — |
+
+## Connecting an AI app
+
+Margin runs a small server on your Mac, and only while Margin is running. Nothing leaves your computer.
+
+1. In Settings → Connections, choose **Connect** next to the app.
+2. Copy the config snippet into that app, for example Claude or ChatGPT.
+3. Choose what it may do:
+   - **Add to-dos** (on)
+   - **Read lists and notes** (on)
+   - **Complete or delete to-dos** (off)
+
+Anything an AI app adds shows a small "from Claude" label on its row.
+
+## All shortcuts
+
+| Keys | Where | Action |
+| --- | --- | --- |
+| ⌥Space | Anywhere | Open Margin at Home, or close it |
+| ⌥↓ | Anywhere, panel closed | Show Quick actions; ← → and ↵ pick one |
+| Esc | Panel | Close details, then the panel |
+| ⌘1 / ⌘2 / ⌘3 | Panel | Lists / Home / Notes |
+| ⌘F | Panel | Search |
+| ⌘, | Panel | Settings |
+| ⌘N | Lists / Notes | New list / new note |
+| ⌘Z / ⇧⌘Z | Panel | Undo / redo |
+| ↵ | Capture field | Add a to-do |
+| ⇧↵ | Capture field | Save as a note |
+| ↑ ↓ | Lists, Home | Move between rows |
+| Space or ⌘↵ | Selected task | Check off |
+| ⌘⌫ | Task | Skip, with Undo |
+| Tab / ⇧Tab | Task line | Nest / un-nest |
+| ⌥↑ / ⌥↓ | Task | Move up / down |
+| → / ⌘↓ | Selected task / while editing | Open details |
+| ⌘. | Section | Fold / unfold |
+| / | Empty line | Template picker (→ preview, ↵ stamp) |
+| ⌘↵ / ⌘⇧↵ | Note line | Make it a to-do in Today / pick a list |
+
+## Customizing shortcuts
+
+⌥Space and ⌥↓ can be changed in Settings. Every other shortcut becomes customizable later. ⌥↓ only works while the panel is closed; inside the panel it moves a task down.
+
+## Menu bar
+
+Margin also adds a small icon to the menu bar, with **Open Margin**, **Settings…** and **Quit Margin**. Use it if the notch is ever out of reach.

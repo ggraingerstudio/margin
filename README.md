@@ -19,7 +19,7 @@
 ## Requirements
 
 - macOS 14 Sonoma or later
-- To build: Xcode 26 or later, [XcodeGen](https://github.com/yonaskolb/XcodeGen) and Homebrew
+- To build: Xcode 27 or later (full Xcode, not only the Command Line Tools), [XcodeGen](https://github.com/yonaskolb/XcodeGen) and Homebrew
 
 ## Build from source
 
