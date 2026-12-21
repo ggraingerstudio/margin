@@ -31,9 +31,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         MarginFonts.register()
         ShellPreferences.register()
+
+        guard let database = openDatabase() else {
+            NSApp.terminate(nil)
+            return
+        }
         LoginItem.enableOnFirstRun()
 
-        let panel = PanelController()
+        let panel = PanelController(commands: CommandLog(database))
         panel.show()
         panelController = panel
 
@@ -43,11 +48,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         #if DEBUG
             // `open Margin.app --args -MarginOpenOnLaunch YES` opens the panel right away;
-            // `-MarginQuickActionsOnLaunch YES` shows Quick actions as ⌥↓ would.
+            // `-MarginQuickActionsOnLaunch YES` shows Quick actions as ⌥↓ would;
+            // `-MarginDemoToast YES` shows a toast, on a database that is thrown away.
             if UserDefaults.standard.bool(forKey: "MarginOpenOnLaunch") {
                 panel.open()
             } else if UserDefaults.standard.bool(forKey: "MarginQuickActionsOnLaunch") {
                 panel.showQuickActions(fromKeyboard: true)
+            } else if UserDefaults.standard.bool(forKey: "MarginDemoToast") {
+                panel.open()
+                panel.demoToast()
             }
         #endif
 
@@ -55,6 +64,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onOpen: { [weak panel] in panel?.open() },
             onSettings: { [weak panel] in panel?.openSettings() }
         )
+    }
+
+    /// Opens the user's data. Margin can't do anything without it, so if that fails it says why
+    /// and quits rather than run with nowhere to save.
+    private func openDatabase() -> MarginDatabase? {
+        do {
+            #if DEBUG
+                if UserDefaults.standard.bool(forKey: "MarginDemoToast") {
+                    return try MarginDatabase.inMemory()
+                }
+            #endif
+            return try MarginDatabase(url: MarginStore.defaultDatabaseURL())
+        } catch {
+            let alert = NSAlert()
+            alert.alertStyle = .critical
+            alert.messageText = "Margin can't open your to-dos and notes"
+            alert.informativeText = "Nothing was changed. \(error.localizedDescription)"
+            alert.addButton(withTitle: "Quit")
+            NSApp.activate()
+            alert.runModal()
+            return nil
+        }
     }
 
     /// Lets the chin slide back into the notch before Margin quits.

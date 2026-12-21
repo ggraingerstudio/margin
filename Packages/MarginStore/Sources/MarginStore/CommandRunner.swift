@@ -1,0 +1,208 @@
+import Foundation
+import GRDB
+import MarginKit
+
+/// Carries out one command inside a transaction and collects the rows it changed.
+struct CommandRunner {
+    let db: Database
+    let source: Item.Source
+    let now: Date
+    private(set) var changes: [RowChange] = []
+
+    init(_ db: Database, source: Item.Source, now: Date) {
+        self.db = db
+        self.source = source
+        self.now = now
+    }
+
+    mutating func run(_ command: Command) throws {
+        switch command {
+        case let .add(item, placement):
+            try insert([item], at: placement)
+        case let .stamp(items, placement):
+            try insert(items, at: placement)
+        case let .promote(line, item, placement):
+            try promote(line, as: item, at: placement)
+        case let .editText(id, text):
+            try update(item(id)) { $0.text = text }
+        case let .setState(id, state):
+            try setState(of: item(id), to: state)
+        case let .delete(id):
+            try delete(item(id))
+        case let .move(id, placement):
+            try move(item(id), to: placement)
+        case let .indent(id):
+            try indent(item(id))
+        case let .outdent(id):
+            try outdent(item(id))
+        }
+    }
+
+    // MARK: - Commands
+
+    private mutating func insert(_ items: [NewItem], at placement: Placement, noteLine: Item.NoteLine? = nil) throws {
+        let depth = try depth(ofRowsIn: placement)
+        guard items.allSatisfy({ depth + Self.height($0) <= Outline.maxDepth }) else { throw CommandError.tooDeep }
+        let bounds = try bounds(for: placement)
+        let keys = SortKey.sequence(items.count, after: bounds.lower, before: bounds.upper)
+        for (new, key) in zip(items, keys) {
+            let item = Item(
+                id: new.id,
+                listID: placement.listID,
+                parentID: placement.parentID,
+                kind: new.kind,
+                text: new.text,
+                sortKey: key,
+                due: new.due,
+                priority: new.priority,
+                source: source,
+                noteLine: noteLine,
+                record: RecordInfo(createdAt: now)
+            )
+            try item.insert(db)
+            changes.append(RowChange(added: item.id, to: Item.databaseTableName, at: now))
+            try insert(new.children, at: Placement(list: placement.listID, parent: item.id))
+        }
+    }
+
+    private mutating func promote(_ line: Item.NoteLine, as item: NewItem, at placement: Placement) throws {
+        guard let note = try Note.fetchOne(db, id: line.noteID), note.record.deletedAt == nil else {
+            throw CommandError.notFound(line.noteID)
+        }
+        try insert([item], at: placement, noteLine: line)
+    }
+
+    private mutating func delete(_ item: Item) throws {
+        let now = now
+        for row in try subtree(of: item) {
+            try update(row) { $0.record.deletedAt = now }
+        }
+    }
+
+    private mutating func setState(of item: Item, to state: Item.State) throws {
+        guard item.kind == .task else { throw CommandError.notATask }
+        guard item.state != state else { return }
+        let now = now
+        try update(item) {
+            $0.state = state
+            $0.completedAt = state == .done ? now : nil
+        }
+    }
+
+    private mutating func move(_ item: Item, to placement: Placement) throws {
+        guard placement.position != .after(item.id) else { return }
+        let rows = try subtree(of: item)
+        if let parentID = placement.parentID, rows.contains(where: { $0.id == parentID }) {
+            throw CommandError.insideItself
+        }
+        guard try depth(ofRowsIn: placement) + Self.height(rows) <= Outline.maxDepth else {
+            throw CommandError.tooDeep
+        }
+        let bounds = try bounds(for: placement, moving: item.id)
+        try update(item) {
+            $0.listID = placement.listID
+            $0.parentID = placement.parentID
+            $0.sortKey = SortKey.between(bounds.lower, bounds.upper)
+        }
+        for child in rows.dropFirst() where child.listID != placement.listID {
+            try update(child) { $0.listID = placement.listID }
+        }
+    }
+
+    private mutating func indent(_ item: Item) throws {
+        let siblings = try siblings(in: item.listID, under: item.parentID).filter { $0.record.deletedAt == nil }
+        guard let index = siblings.firstIndex(where: { $0.id == item.id }), index > 0 else { return }
+        try move(item, to: Placement(list: item.listID, parent: siblings[index - 1].id))
+    }
+
+    private mutating func outdent(_ item: Item) throws {
+        guard let parentID = item.parentID else { return }
+        let parent = try self.item(parentID)
+        try move(item, to: Placement(list: item.listID, parent: parent.parentID, .after(parentID)))
+    }
+
+    private mutating func update(_ item: Item, _ change: (inout Item) -> Void) throws {
+        var new = item
+        change(&new)
+        guard new != item else { return }
+        new.record.updatedAt = now
+        guard let rowChange = try RowChange(from: item, to: new) else { return }
+        try new.update(db)
+        changes.append(rowChange)
+    }
+
+    // MARK: - Reading the outline
+
+    private func item(_ id: UUID) throws -> Item {
+        guard let item = try Item.fetchOne(db, id: id), item.record.deletedAt == nil else {
+            throw CommandError.notFound(id)
+        }
+        return item
+    }
+
+    /// The item, then everything nested under it that isn't deleted.
+    private func subtree(of item: Item) throws -> [Item] {
+        var rows = [item]
+        var next = 0
+        while next < rows.count {
+            rows += try Item
+                .filter(Column("parentId") == rows[next].id && Column("deletedAt") == nil)
+                .fetchAll(db)
+            next += 1
+        }
+        return rows
+    }
+
+    /// Rows under one parent, in order. Includes deleted ones, whose place is kept for undo.
+    private func siblings(in listID: UUID, under parentID: UUID?) throws -> [Item] {
+        try Item
+            .filter(Column("listId") == listID && Column("parentId") == parentID)
+            .order(Column("sortKey"), Column("id"))
+            .fetchAll(db)
+    }
+
+    /// The sort keys on either side of `placement`.
+    private func bounds(
+        for placement: Placement,
+        moving moved: UUID? = nil
+    ) throws -> (lower: String?, upper: String?) {
+        let siblings = try siblings(in: placement.listID, under: placement.parentID).filter { $0.id != moved }
+        switch placement.position {
+        case .first:
+            return (nil, siblings.first?.sortKey)
+        case .last:
+            return (siblings.last?.sortKey, nil)
+        case let .after(id):
+            guard let row = siblings.first(where: { $0.id == id && $0.record.deletedAt == nil }) else {
+                throw CommandError.notFound(id)
+            }
+            // The next different key: two rows can share one after an undo.
+            return (row.sortKey, siblings.first { $0.sortKey > row.sortKey }?.sortKey)
+        }
+    }
+
+    /// How deep rows at `placement` sit; 0 is the top level. Checks that the spot exists.
+    private func depth(ofRowsIn placement: Placement) throws -> Int {
+        guard let list = try TaskList.fetchOne(db, id: placement.listID), list.record.deletedAt == nil else {
+            throw CommandError.notFound(placement.listID)
+        }
+        var depth = 0
+        var parentID = placement.parentID
+        while let id = parentID {
+            let parent = try item(id)
+            guard parent.listID == placement.listID else { throw CommandError.notFound(id) }
+            depth += 1
+            parentID = parent.parentID
+        }
+        return depth
+    }
+
+    /// Levels in a new line and its children: 1 for a line alone.
+    private static func height(_ item: NewItem) -> Int {
+        1 + (item.children.map(height).max() ?? 0)
+    }
+
+    private static func height(_ rows: [Item]) -> Int {
+        1 + (Outline.rows(rows).map(\.depth).max() ?? 0)
+    }
+}

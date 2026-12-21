@@ -25,12 +25,17 @@ extension PanelController {
         displayChoiceChanged()
     }
 
+    /// The window while open: the panel, plus clear space under it for a toast.
+    static func openWindowFrame(_ geometry: NotchGeometry, panelHeight: CGFloat) -> CGRect {
+        geometry.openFrame(height: panelHeight + ToastMetrics.windowSpace)
+    }
+
     /// Re-reads the displays and puts the window back where it belongs.
     func layoutForDisplays() {
         // No displays while they reconfigure: stay put until the next notification.
         guard let geometry = Self.currentGeometry() else { return }
         let frame = if model.isOpen {
-            geometry.openFrame(height: model.openHeight)
+            Self.openWindowFrame(geometry, panelHeight: model.openHeight)
         } else if model.showsQuickActions {
             geometry.quickActionsFrame(
                 rowSize: QuickActionsMetrics.rowSize,

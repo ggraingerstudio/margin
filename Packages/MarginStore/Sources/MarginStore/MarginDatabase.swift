@@ -4,7 +4,7 @@ import MarginKit
 
 /// Margin's database: opens the file, brings the schema up to date, and hands out live values.
 ///
-/// Changes go through commands (GGS-107), so there is no public way to write here.
+/// Changes go through `CommandLog`, so there is no public way to write here.
 public final class MarginDatabase: Sendable {
     let writer: any DatabaseWriter
 
