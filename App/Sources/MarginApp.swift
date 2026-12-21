@@ -38,7 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         LoginItem.enableOnFirstRun()
 
-        let panel = PanelController(commands: CommandLog(database))
+        let panel = PanelController(database: database)
         panel.show()
         panelController = panel
 
@@ -49,14 +49,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if DEBUG
             // `open Margin.app --args -MarginOpenOnLaunch YES` opens the panel right away;
             // `-MarginQuickActionsOnLaunch YES` shows Quick actions as ⌥↓ would;
-            // `-MarginDemoToast YES` shows a toast, on a database that is thrown away.
+            // `-MarginSampleData YES` uses made-up data that is thrown away, not your own.
             if UserDefaults.standard.bool(forKey: "MarginOpenOnLaunch") {
                 panel.open()
             } else if UserDefaults.standard.bool(forKey: "MarginQuickActionsOnLaunch") {
                 panel.showQuickActions(fromKeyboard: true)
-            } else if UserDefaults.standard.bool(forKey: "MarginDemoToast") {
-                panel.open()
-                panel.demoToast()
             }
         #endif
 
@@ -71,8 +68,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func openDatabase() -> MarginDatabase? {
         do {
             #if DEBUG
-                if UserDefaults.standard.bool(forKey: "MarginDemoToast") {
-                    return try MarginDatabase.inMemory()
+                if UserDefaults.standard.bool(forKey: "MarginSampleData") {
+                    return try MarginDatabase.sample()
                 }
             #endif
             return try MarginDatabase(url: MarginStore.defaultDatabaseURL())

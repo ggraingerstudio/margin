@@ -13,6 +13,7 @@ final class PanelController {
     let panel: NotchPanel
     let model: NotchModel
     let commands: CommandLog
+    let home: HomeModel
     /// Event monitors for the current state; replaced on every state change.
     var eventMonitors: [Any] = []
     var hoverTask: Task<Void, Never>?
@@ -25,26 +26,31 @@ final class PanelController {
         model.isOpen
     }
 
-    init(commands: CommandLog) {
-        self.commands = commands
+    init(database: MarginDatabase) {
+        commands = CommandLog(database)
         let geometry = Self.currentGeometry() ?? Self.noDisplayGeometry
         model = NotchModel(geometry: geometry)
+        home = HomeModel(database: database, commands: commands, toasts: model.toasts)
         panel = NotchPanel(contentRect: geometry.closedFrame)
 
         let hosting = NotchHostingView(rootView: NotchView(
             model: model,
+            home: home,
             onTapNotch: {},
             onPick: { _ in },
-            onUndo: { _ in }
+            onUndo: { _ in },
+            onScreenHeight: { _ in }
         ))
         hosting.sizingOptions = []
         panel.contentView = hosting
         // Wired after init so the closures can capture self.
         hosting.rootView = NotchView(
             model: model,
+            home: home,
             onTapNotch: { [weak self] in self?.toggle() },
             onPick: { [weak self] section in self?.open(on: PanelRoute(section)) },
-            onUndo: { [weak self] entry in self?.undo(entry) }
+            onUndo: { [weak self] entry in self?.undo(entry) },
+            onScreenHeight: { [weak self] height in self?.fitPanel(toScreen: height) }
         )
         hosting.onHoverChange = { [weak self] inside in self?.pointerMoved(inside: inside) }
 
@@ -141,6 +147,35 @@ final class PanelController {
         }
     }
 
+    /// Sizes the open panel to its screen, up to the bottom of the display; past that the
+    /// screen scrolls.
+    private func fitPanel(toScreen height: CGFloat) {
+        let geometry = model.geometry
+        let chrome = geometry.notch.height + geometry.metrics.chinHeight + Size.navRowHeight
+        let tallest = geometry.screenFrame.height - ToastMetrics.windowSpace
+        let panelHeight = min(chrome + height, tallest).rounded(.up)
+        guard panelHeight != model.openHeight else { return }
+        // This is called in the middle of a layout pass, so change the window after it.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, model.isOpen else { return }
+            // Make room before growing; give space back only once a shrink has finished.
+            let needed = Self.openWindowFrame(model.geometry, panelHeight: panelHeight)
+            if needed.height > panel.frame.height {
+                panel.setFrame(needed, display: true)
+                panel.contentView?.layoutSubtreeIfNeeded()
+            }
+            withAnimation(Self.panelAnimation, completionCriteria: .logicallyComplete) {
+                self.model.openHeight = panelHeight
+            } completion: { [weak self] in
+                guard let self, model.isOpen else { return }
+                panel.setFrame(
+                    Self.openWindowFrame(model.geometry, panelHeight: model.openHeight),
+                    display: true
+                )
+            }
+        }
+    }
+
     func openSettings() {
         open(on: .settings)
     }
@@ -182,8 +217,7 @@ final class PanelController {
         }
     }
 
-    /// ⌥Space: straight to Home, or close if open. The capture field to focus arrives with
-    /// Home (GGS-108).
+    /// ⌥Space: straight to Home, where the capture field takes the keyboard, or close if open.
     private func openHomeShortcut() {
         if model.isOpen {
             close()

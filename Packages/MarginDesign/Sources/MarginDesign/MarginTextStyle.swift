@@ -23,6 +23,13 @@ public struct MarginTextStyle: Hashable, Sendable {
     }
 }
 
+public extension MarginTextStyle {
+    /// Counts, ages and key hints: "5 of 5", "2m". Figma has no named style for it yet.
+    static let monoMeta = MarginTextStyle(family: .mono, weight: 500, size: 11, tracking: 0, lineHeight: 1)
+    /// The text in a source badge ("from Claude"), not yet a named style either.
+    static let badge = MarginTextStyle(family: .body, weight: 400, size: 11, tracking: 0, lineHeight: 1)
+}
+
 public extension View {
     /// Applies a Margin text style: font and letter spacing.
     func marginText(_ style: MarginTextStyle) -> some View {

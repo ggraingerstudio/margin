@@ -32,7 +32,7 @@ final class NotchModel {
     var router = PanelRouter()
     /// The message under the open panel.
     let toasts = ToastModel()
-    /// Height of the open panel. Screens set this once they have real content (GGS-108).
+    /// Height of the open panel. Follows the showing screen's content.
     var openHeight: CGFloat = 320
     /// Chin width: the logo width until the dots arrive (GGS-120).
     var chinWidth: CGFloat = Size.chinWidthLogo
@@ -48,10 +48,13 @@ final class NotchModel {
 /// itself switches between the closed and open frames.
 struct NotchView: View {
     let model: NotchModel
+    let home: HomeModel
     /// Clicking the notch or chin: opens the closed panel, closes the open one.
     let onTapNotch: () -> Void
     let onPick: (PanelSection) -> Void
     let onUndo: (CommandLog.Entry.ID) -> Void
+    /// The showing screen's full height changed, or a different screen is showing.
+    let onScreenHeight: (CGFloat) -> Void
     /// Links the chin's mark and the logo button's, so the mark travels between them.
     @Namespace private var glyphSpace
     @State private var isChinHovered = false
@@ -133,7 +136,15 @@ struct NotchView: View {
                         NavRow(selected: model.router.current.section, glyphSpace: glyphSpace) {
                             model.router.go(to: PanelRoute($0))
                         }
-                        PanelPlaceholder(router: model.router) { model.router.back() }
+                        ScrollView(.vertical) {
+                            screen
+                                .onGeometryChange(for: CGFloat.self, of: \.size.height, action: onScreenHeight)
+                                .id(model.router.current)
+                                .transition(.opacity)
+                        }
+                        .scrollBounceBehavior(.basedOnSize)
+                        .scrollIndicators(.never)
+                        .animation(Motion.hover, value: model.router.current)
                     }
                     .frame(width: model.geometry.openFrame(height: model.openHeight).width)
                     .padding(.top, notch.height + metrics.chinHeight)
@@ -153,6 +164,16 @@ struct NotchView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Margin")
+    }
+
+    @ViewBuilder
+    private var screen: some View {
+        switch model.router.current {
+        case .home:
+            HomeView(model: home) { model.router.push($0) }
+        default:
+            PanelPlaceholder(router: model.router) { model.router.back() }
+        }
     }
 
     /// The black shape: the hardware notch when closed, the whole panel when open.
@@ -198,6 +219,7 @@ private struct PanelPlaceholder: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 24)
+        .frame(height: 200, alignment: .top)
         .overlay(alignment: .topLeading) {
             if router.canGoBack {
                 Button(action: onBack) { Image(systemName: "chevron.left") }
@@ -224,8 +246,11 @@ enum NotchMetrics {
     static let chinHeight: CGFloat = 14
     /// How far the chin's shoulders curve in. Figma 181:8980 ("Chin shape").
     static let chinShoulder: CGFloat = 6
-    /// Open panel bottom corners, measured from the Home frame (Figma 24:1816).
-    static let panelRadius: CGFloat = 24
+    /// Open panel bottom corners (Figma 24:1816).
+    static let panelRadius: CGFloat = 28
+    /// Cards inside the panel. The panel's corner less the padding, so the two curves share a
+    /// center and the gap between them stays even all the way around.
+    static let cardRadius = panelRadius - panelPadding
     /// Side padding inside the open panel (Figma 24:1816).
     static let panelPadding: CGFloat = 16
     /// Hardware notch bottom corners on current MacBooks.
