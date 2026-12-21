@@ -39,6 +39,19 @@ final class MenuModel {
         highlighted = (step > 0 ? rows.first { $0 > current } : rows.last { $0 < current }) ?? current
     }
 
+    /// The key on the right of a row. False if this menu has no such keys.
+    func pick(_ shortcut: RowShortcut, in content: MenuContent) -> Bool {
+        let entries = content.groups.flatMap(\.self)
+        guard entries.contains(where: { $0.shortcut != nil }) else { return false }
+        if let entry = entries.first(where: { $0.shortcut == shortcut }), entry.isEnabled {
+            close()
+            entry.action()
+        } else {
+            NSSound.beep()
+        }
+        return true
+    }
+
     /// ↵. Deleting still takes holding it.
     func pickHighlighted(in content: MenuContent) {
         guard let highlighted else { return }
@@ -64,6 +77,8 @@ struct MenuContent {
     struct Entry {
         let title: String
         var mark: Mark?
+        /// Shown on the right. Picks it while the menu is open.
+        var shortcut: RowShortcut?
         var isEnabled = true
         let action: () -> Void
     }
@@ -169,6 +184,11 @@ private struct PanelMenu: View {
                 case .dot: TrackedDot()
                 case .check: Image("icon-check").accessibilityLabel("Selected")
                 case nil: EmptyView()
+                }
+                if let shortcut = entry.shortcut {
+                    Text(shortcut.label)
+                        .marginText(.body)
+                        .foregroundStyle(entry.isEnabled ? Color.Margin.textSecondary : Color.Margin.textMuted)
                 }
             }
         }

@@ -39,8 +39,8 @@ extension OutlineEditor {
     func menuContent(for id: UUID) -> MenuContent? {
         guard let item = row(id)?.item else { return nil }
         let move: [MenuContent.Entry] = [
-            .init(title: "Move up") { self.shift(id, down: false) },
-            .init(title: "Move down") { self.shift(id, down: true) },
+            .init(title: "Move up", shortcut: .moveUp) { self.shift(id, down: false) },
+            .init(title: "Move down", shortcut: .moveDown) { self.shift(id, down: true) },
         ]
         guard item.kind == .task else {
             return MenuContent(
@@ -49,14 +49,19 @@ extension OutlineEditor {
                 deletion: .init(title: "Hold to delete section", name: item.text) { self.delete(item) }
             )
         }
-        var state = [MenuContent.Entry(title: item.state == .skipped ? "Don't skip" : "Skip") { self.skip(item) }]
+        let isSkipped = item.state == .skipped
+        var state = [
+            MenuContent.Entry(title: isSkipped ? "Don't skip" : "Skip", shortcut: isSkipped ? .unskip : .skip) {
+                self.skip(item)
+            },
+        ]
         if item.state == .open {
             let title = item.due == nil ? "Add due date…" : "Change due date…"
-            state.insert(.init(title: title) { self.editDue(of: item) }, at: 0)
+            state.insert(.init(title: title, shortcut: .due) { self.editDue(of: item) }, at: 0)
         }
         let nest: [MenuContent.Entry] = [
-            .init(title: "Nest", isEnabled: Outline.nesting(id, in: rows) != nil) { self.nest(id) },
-            .init(title: "Un-nest", isEnabled: item.parentID != nil) { self.unnest(id) },
+            .init(title: "Nest", shortcut: .nest, isEnabled: Outline.nesting(id, in: rows) != nil) { self.nest(id) },
+            .init(title: "Un-nest", shortcut: .unnest, isEnabled: item.parentID != nil) { self.unnest(id) },
         ]
         return MenuContent(
             name: item.text,
