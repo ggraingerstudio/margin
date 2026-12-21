@@ -1,0 +1,387 @@
+<!--
+  Exported from the Claude Doc "Margin — Product & Build Spec (v1)", revision 20, on 2026-12-02.
+  Source: https://claude.ai/artifact/Ctxy6QXfPd9Mu1wiTqRPd6
+  Do not edit here. Change the Doc, then re-export over this file.
+-->
+
+# Margin — Product & Build Spec (v1)
+
+Dec 1, 2026 · Garrett Grainger
+
+## Overview
+
+Margin is an open-source macOS app for to-dos and notes that lives entirely in a panel that grows out of the MacBook notch. It sits between Apple Notes (fast, unstructured) and Linear or Jira (structured, heavy): one keystroke away, no required fields, and it points to tickets instead of replacing them.
+
+There is no main window. Every screen is a state of the notch panel.
+
+**The four opinions (product rules every feature must respect)**
+
+1. One keystroke away, always: click the notch, or press ⌥Space to go straight to Home.
+2. A to-do is just a line. No field is ever required.
+3. Tab makes a hierarchy. Any list can be saved as a template and stamped out again with `/`.
+4. Not Linear: it points to the ticket, it doesn't replace it.
+
+**Sources of truth**
+
+| What | Where | Rule |
+| --- | --- | --- |
+| UI, motion, tokens | [Figma: Margin](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin) (Concept UI, Components, Foundations) | Figma wins on anything visual. If code and Figma disagree, open an issue rather than guess. |
+| Behavior | This spec | Wins on behavior and scope. |
+| Work | [Linear: Margin project](https://linear.app/swearwords/project/margin-00bd55425c90) (team GGS) | One issue per PR. Branch names come from Linear. |
+| Code | [github.com/ggraingerstudio/Margin](https://github.com/ggraingerstudio/Margin) | `main` is always buildable. |
+| Walkthrough video | To be added to the Linear project resources | Reference for feel and pacing, not for exact values. |
+
+## Scope
+
+v1.0 is a single-user, local-first macOS app with Home, Lists, Notes, the notch dots, templates and a local MCP server. Sharing and ticket lookups come after 1.0.
+
+| Area | v1.0 | Later (post-1.0) |
+| --- | --- | --- |
+| Shell | Notch panel, chin, global nav, ⌥Space, launch at login, no-notch pill | Windows and Linux top-center pill |
+| Home | Dashboard, quick capture with parsing (H1), empty and all-done states (H2), Settings (H3) | — |
+| Lists | Create (L1), nest and sections (L2), complete, skip, reorder (L3), templates (L4), task details with due dates (L5) | Ticket URL lookup to ID, title and status (L5.3); sharing with live sync (L6) |
+| Notes | Create (N1), line to to-do (N2), search and tags (N3), pin and More menu (N4) | Rich media, attachments |
+| Dots | Focus style, motion A–M, row dots | Urgency and Fill styles if Focus ships first |
+| AI | Local MCP server, per-app permissions, "from \<app\>" label | Remote MCP, hosted sync |
+| Data | Local SQLite, export to Markdown | iCloud sync across your own Macs |
+
+**Non-goals:** a full-screen window, required fields, assignees and workflows inside Margin (that's what the linked ticket is for), and an App Store build in v1 (sandboxing would block the MCP server and the global window level).
+
+## Platform & architecture
+
+Margin is a native Swift 6 app (SwiftUI views hosted in AppKit) that runs as a menu-bar agent with no Dock icon, targeting macOS 14 Sonoma and later, built with the current Xcode (27.x).
+
+**Shell essentials**
+
+- Agent app: `LSUIElement = YES`. A menu-bar item (the Menu Bar Template glyph from Figma) gives Open, Settings and Quit as a fallback.
+- One `NSPanel` subclass: `[.borderless, .nonactivatingPanel]`, level `.statusBar`, `collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]`, clear background, no shadow, `canBecomeKey = true` so typing works without stealing focus from the frontmost app.
+- Notch rect from `NSScreen.safeAreaInsets.top` plus `auxiliaryTopLeftArea` / `auxiliaryTopRightArea`. No notch means the top-center pill fallback.
+- Re-layout on `NSApplication.didChangeScreenParametersNotification`, Space changes and wake.
+- Launch at login with `SMAppService.mainApp`.
+- Not sandboxed (Developer ID distribution), so the local MCP server and global hotkey work without entitlement fights.
+
+**Code layout (so agents can work in parallel without merge pain)**
+
+| Module | Kind | Holds | Depends on |
+| --- | --- | --- | --- |
+| `MarginKit` | SwiftPM package, no Apple-only frameworks | Models, natural-language parser, dot ranking, template stamping, outline ops. Pure logic, fully unit-tested. | Foundation only |
+| `MarginStore` | SwiftPM package | GRDB database, migrations, FTS5 search, observation streams, undo log | MarginKit, GRDB |
+| `MarginDesign` | SwiftPM package | Color, size and type tokens generated from Figma variables; fonts; button styles; motion curves | SwiftUI |
+| `MarginMCP` | SwiftPM package | Local MCP server, tool definitions, per-app permissions | MarginStore, MCP Swift SDK |
+| `Margin` (app) | Xcode target, generated by XcodeGen from `project.yml` | Panel, notch geometry, screens, hotkey, menu bar item, settings | All of the above |
+| `margin-mcp` | Command-line target | stdio bridge for MCP clients that only speak stdio | MarginMCP |
+
+Keeping `MarginKit` free of AppKit means its tests also run on Linux, so cloud agents can build and test the core logic without a Mac.
+
+**Dependencies (all permissive licenses; check before adding anything else)**
+
+- [GRDB.swift](https://github.com/groue/GRDB.swift) for SQLite.
+- [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) for the user-configurable ⌥Space hotkey.
+- [MCP Swift SDK](https://github.com/modelcontextprotocol/swift-sdk), the official SDK for MCP servers and clients.
+- [Sparkle](https://github.com/sparkle-project/Sparkle) for updates.
+- Prior art to read, not copy: boring.notch (GPL, do not reuse code), NotchDrop, DynamicNotchKit.
+
+## Data model & storage
+
+All data lives in one local SQLite file (GRDB) at `~/Library/Application Support/Margin/margin.sqlite`, shared by the app and the MCP server. Every row has a UUID, `createdAt`, `updatedAt` and a soft-delete `deletedAt`, so undo and future sync stay simple.
+
+| Table | Key fields | Notes |
+| --- | --- | --- |
+| `list` | id, title, emoji?, dueAt?, templateId?, sortKey, archivedAt? | "Today" is a built-in list that always exists. |
+| `item` | id, listId, parentId?, kind (`task` / `section`), text, sortKey, state (`open` / `done` / `skipped`), dueAt?, dueHasTime, priority (0–3), completedAt?, source (`user` / `mcp:<app>`), noteId?, noteLineId? | One table for tasks and ` ## ` sections. `parentId` + `sortKey` give the outline. |
+| `itemLink` | id, itemId, url, provider?, externalId?, title?, status?, fetchedAt? | Ticket links. v1 stores the URL and parses the ID; lookups come later. |
+| `note` | id, title, body (Markdown), pinned, sortKey | Body is plain Markdown so export is trivial. |
+| `tag` / `noteTag` | name; noteId, tagId | `#tag` in a note body syncs into these. |
+| `template` | id, name, command (`/release`), body (JSON outline with relative dates) | Stamped into new lists. |
+| `mcpClient` | id, name, canAdd, canRead, canComplete, lastSeenAt | Per-app permissions from Settings. |
+| `setting` | key, value (JSON) | Hotkey, notch behavior, dot style. |
+
+- **Ordering:** fractional `sortKey` strings, so a drag rewrites one row.
+- **Search:** an FTS5 virtual table over note titles and bodies and item text.
+- **Undo:** every user action goes through one `Command` type that records its inverse. ⌘Z works in every screen; toasts with Undo call the same path.
+- **Dot ranking input:** the "Up next" order is the user's order of open tasks in Today plus any task due today or overdue in other lists. The rule itself lives in `MarginKit` (see Notch dots).
+- **Migrations:** GRDB `DatabaseMigrator`, never edit a shipped migration.
+
+## Notch shell & global nav
+
+Closed, Margin is exactly the notch plus a small chin under it; open, the panel grows out of the notch and shrinks back into it. Figma: [Home — quick actions + home](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=44-1581), Components → Notch, Panel.
+
+**Closed state**
+
+- Nothing black is wider than the notch except the chin.
+- The chin holds up to 5 dots (82 px wide) or the Margin mark when there are no tasks (54 px, the width of 3 dots, which is its maximum).
+- The notch has no pixels: dots enter from under the notch edge and every effect stays below the notch line.
+
+**Open state**
+
+- The panel grows down and out from the notch (about 520 pt wide in the frames; take exact sizes from the "Margin / Size" variables).
+- The dots stay in the chin under the notch, scaled to 1.4×.
+- Global nav row, 68 px tall in both states: Search (left) · Lists pill · Logo button (Home) · Notes pill · Settings (right). Buttons are 28 px tall with an 8 px radius.
+
+**Opening and closing**
+
+| Trigger | Result |
+| --- | --- |
+| Click the notch or chin | Opens to the last screen (Home on first open) |
+| ⌥Space anywhere (rebindable) | Opens to Home with the capture field focused |
+| Hover the notch | Opens only if "Open on notch hover" is on in Settings (off by default), after a 150 ms intent delay |
+| Esc, click outside, or ⌥Space again | Closes. Unsaved text is kept as a draft. |
+| Logo button | Goes to Home |
+
+The panel never activates Margin as the frontmost app; the app you were in keeps focus when the panel closes.
+
+**Displays without a notch**
+
+On external displays and Macs without a notch, Margin shows a black top-center pill the same width as the chin, and the panel grows out of it. With several displays, Margin lives on the display that has the menu bar (setting: "Show on: main display / display with the pointer").
+
+## Home & quick capture
+
+Home is the dashboard: today's date and progress, the capture field, Up next (the top 5, matching the dots), Recent notes, Lists with progress bars, and pinned notes. Figma: [Margin / Home](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=24-1696).
+
+**H1 · Quick capture** ([H1.1](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=52-6969) → [H1.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=52-7420))
+
+- ⌥Space from anywhere opens Home with the field focused. The field hint: "Add a todo or note…".
+- As you type, tokens become chips: dates ("tomorrow 9am", "fri", "in 2 weeks", "dec 4"), `#list` (matches an existing list, fuzzy), `!high` / `!1`–`!3` priority. Chips can be removed with Backspace and the text goes back to plain words.
+- ↵ adds a to-do (to Today, or to the `#list`). ⌘↵ saves the text as a new note instead.
+- A toast confirms ("Added to Personal · Tomorrow 9:00 · Undo") for 4 s. The field clears and stays focused for the next thought.
+- Parsing runs in `MarginKit` and is locale-aware for dates. Ambiguous text stays text: no field is ever required.
+
+**H2 · Empty and all-done** ([H2.1](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=52-7643), [H2.2](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=52-7817))
+
+- First run: "Welcome to Margin", the capture field highlighted, empty cards for to-dos and notes with one-line hints.
+- All done today: the last dot pops, the chin shows the logo (motion H), Home shows "All clear" with a link to see tomorrow.
+
+**H3 · Settings** is covered under Settings & AI connections.
+
+**Acceptance**
+
+- [ ] From any app, including full-screen apps, ⌥Space to typing takes under 150 ms.
+- [ ] "Call dentist tmrw 4pm #personal !high" makes one task in Personal, due tomorrow 16:00, priority high.
+- [ ] Up next on Home always shows the same 5 tasks, in the same order and colors, as the chin.
+
+## Lists
+
+A list is a title and lines; Tab makes a hierarchy and ` ## ` makes a section. Figma: [Margin / Lists](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=25-1842) (index) and [List — Release v0.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=25-2059) (detail: back button, title, due and progress, template badge, More menu, yellow progress bar).
+
+| Flow | Behavior | Figma |
+| --- | --- | --- |
+| L1 · Create | "New list" → title focused → ↵ → first line. No fields. Toast on create. | [L1.1–L1.4](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=49-1655) |
+| L2 · Nest & structure | Tab / Shift-Tab indent and outdent (max depth 4). A line starting ` ## ` becomes a section with a done count ("Build 3/3"). Click a section's chevron to fold; folding is remembered. | [L2.1–L2.4](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=49-2490) |
+| L3 · Complete, skip, reorder | Hover shows row actions. Check: the row strikes through and its dot turns green and pulses; after about 600 ms it slides into "Done today". ⌘⌫ skips (strikethrough, "skipped" label) with Undo. Drag to reorder; list order is dot order. Checking a parent does not auto-check children. | [L3.1–L3.5](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=49-3337) |
+| L4 · Templates | Type `/` on an empty line for an inline picker; → previews; ↵ stamps it, resolving relative dates ("+2d", "Fri before due"). More → "Save as template" asks for a `/command`. | [L4.1–L4.4](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=50-3857) |
+| L5 · Task details | Click or ⌘↓ expands a row inline (never a modal): notes, due date in natural language, priority, links. Pasting a ticket URL makes a chip with the ID (MRG-51). | [L5.1–L5.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=50-4773) |
+| L6 · Share (post-1.0) | Share sheet, shared header with avatars and sync state, live toasts. Shared tasks don't affect your dots unless assigned to you. | [L6.1–L6.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=50-5506) |
+
+**Row rules**
+
+- A row that has a notch dot shows the same colored dot just left of its text. Rows outside the top 5, and done rows, show none.
+- Ticket chips use Sometype Mono. Due labels turn red-orange (#FF6B4A) only when overdue.
+- The "Add a task · tab to nest · / for a template" line is always last.
+
+**Acceptance**
+
+- [ ] Typing a 20-line nested list using only the keyboard needs no mouse and no dialogs.
+- [ ] Stamping `/release` with a due date of Friday creates the outline with dates resolved against that Friday.
+- [ ] Undo restores a skipped, checked or deleted row in its exact place.
+
+## Notes & search
+
+A note is a title and Markdown text; any line can become a to-do without leaving the note. Figma: [Margin / Notes](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=26-2184) and [Note — Standup](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=26-2394).
+
+| Flow | Behavior | Figma |
+| --- | --- | --- |
+| N1 · Create | "New note" → title focused. A one-time hint shows ⌘↵ / #tag / [[ and never comes back once dismissed. Autosaves on every keystroke (debounced 300 ms). | [N1.1–N1.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=51-5529) |
+| N2 · Line → to-do | ⌘↵ on a line promotes it to Today: a dot enters the chin (motion E) and the line gets a linked checkbox. ⌘⇧↵ opens a list picker first. Checking either copy checks both. | [N2.1–N2.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=51-6117) |
+| N3 · Search & tags | Search (nav, or ⌘F in the panel) covers notes and to-dos together with highlighted matches, grouped by type. Starting the query with `#` switches to tag chips. | [N3.1–N3.2](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=51-6592) |
+| N4 · Pin & organize | More menu: Pin, Add tag, Move into a list, Make every line a to-do, Copy link (`margin://note/<id>`), Delete (with Undo). Pinned notes also show on Home. | [N4.1–N4.2](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=51-7005) |
+
+- Editor: a TextKit 2 `NSTextView` wrapped for SwiftUI, with live Markdown styling for headings, bullets, checkboxes, `#tags` and `[[links]]`. `[[` opens a note picker.
+- Search uses SQLite FTS5 with prefix matching; results must appear within 50 ms for 10,000 notes.
+
+## Notch dots
+
+One dot is one task, at most 5, always the top 5 of Up next: red for overdue (always at the front), yellow for the next task that isn't overdue, gray for the rest, green only briefly on completion before the dot pops. With no tasks the chin shows the Margin mark. This is "Option C · Focus".
+
+**Ranking rule (in `MarginKit`, unit-tested against every motion frame)**
+
+1. Take open tasks in Up next order (Today's order, then due-today and overdue tasks from other lists by due time).
+2. Move overdue tasks to the front, keeping their relative order.
+3. Take the first 5. The first non-overdue one is yellow; the rest are gray.
+4. Shared tasks count only if assigned to you (post-1.0).
+
+Overdue is checked by a timer set to the next due time, plus on wake and on time-zone change, never by polling.
+
+**Motion (Figma: [Notch dots — motion](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=41-2431); play each frame)**
+
+| Frame | Event |
+| --- | --- |
+| [A](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=33-2425) | Complete the next task |
+| [B](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=33-2489) | Complete an overdue task |
+| [C](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=33-2550) | Complete a task further down |
+| [D](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=33-2605) | A task becomes overdue |
+| [E](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=33-2638) | A new task lands in the top 5 |
+| [F](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=33-2673) | Skip / cross out a task |
+| [G](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=33-2714) | Fewer than 5 left |
+| [H](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=33-2766) | Last task done → logo |
+| [I](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=34-2425) | Logo → first dot |
+| [J](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=34-2443) | Filling in, 1 → 5 |
+| [K](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=34-2501) | Next task turns overdue |
+| [L](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=34-2521) | A different task becomes next |
+| [M](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=34-2554) | Overdue cleared (red → gray) |
+
+**Motion rules**
+
+- A repositioning dot slides horizontally at 1.15×; dots in its way shrink to 0.55×. No arcs.
+- On completion the checked row's dot is green; the next task turns yellow only once the pop finishes.
+- Chin width animates with the dot count (54 px logo, 82 px at 5 dots).
+- Build every transition as a diff between two ranked states, so the animator never needs to know why the list changed.
+- Respect Reduce Motion: crossfade instead of slide and pop.
+
+## Settings & AI connections
+
+Settings is one scrolling panel screen behind the right-hand nav button, grouped into General, Notch and Connections. Figma: [H3.1 Settings](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=52-7985), [H3.2 Connect an AI app](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=52-8215).
+
+| Group | Setting | Default |
+| --- | --- | --- |
+| General | Open Margin shortcut | ⌥Space |
+| General | Launch at login | On |
+| General | Open on notch hover | Off |
+| Notch | Show task dots | On |
+| Notch | Dot style: Focus / Urgency / Fill | Focus (only Focus is required for 1.0) |
+| Notch | Animate changes | On (also off when Reduce Motion is on) |
+| Notch | Show on: main display / display with pointer | Main display |
+| Connections | Claude, ChatGPT, any MCP client | Not connected |
+| About | Version, check for updates, GitHub link, Quit | — |
+
+**MCP server**
+
+- Margin runs a local MCP server only while the app runs: Streamable HTTP on `127.0.0.1` (a fixed port chosen at first run), plus a bundled `margin-mcp` stdio binary for clients that only launch commands.
+- "Connect" shows a copyable config snippet for that client and a live "Server running on this Mac" status.
+- Each client gets its own token and three switches: Add to-dos (on), Read lists and notes (on), Complete or delete to-dos (off by default).
+- Tools: `add_todo`, `add_note`, `list_lists`, `get_list`, `search`, `complete_todo`, `get_up_next`. Writes are refused when the switch is off, with a clear error.
+- Everything an AI adds carries `source = mcp:<client>` and shows a small "from ChatGPT" label on the row.
+- Nothing leaves the Mac. No telemetry.
+
+## Keyboard, motion & states
+
+Everything can be done from the keyboard; the mouse is optional.
+
+| Keys | Where | Action |
+| --- | --- | --- |
+| ⌥Space | Anywhere | Open or close Margin at Home |
+| ⌘1 / ⌘2 / ⌘3 | Panel | Lists / Home / Notes |
+| ⌘F | Panel | Search |
+| ⌘, | Panel | Settings |
+| ↑ ↓ | Lists, Home | Move between rows |
+| Space or ⌘↵ | Selected task | Check off |
+| ⌘⌫ | Task | Skip, with Undo |
+| Tab / ⇧Tab | Task line | Nest / un-nest |
+| ⌥↑ / ⌥↓ | Task | Move up or down |
+| / | Empty line | Template picker |
+| ⌘↵ / ⌘⇧↵ | Note line | Promote to Today / choose a list |
+| ⌘Z / ⇧⌘Z | Panel | Undo / redo |
+| Esc | Panel | Collapse a detail, then close |
+
+**Interaction states (Components page):** Button / Icon, Primary, Nav Pill (Panel / Float / Selected) and Logo each have Default, Hover and Pressed. Hover eases in over 120 ms (ease-out), press over 60 ms, and both revert on release or mouse-out. Colors come from `state/hover`, `state/pressed`, `state/selected-hover`, `state/selected-pressed`, `accent/hover`, `accent/pressed`.
+
+**Panel motion:** open and close are one spring from the notch rect (target about 350 ms, no bounce past the notch line). Keycap glyphs ⌘ ⌥ ↵ render with the system font or key icons, since several mono fonts lack them.
+
+## Design system: Figma → Swift
+
+Tokens are generated from the Figma variables into `MarginDesign`, never typed by hand; components mirror the Figma component names.
+
+| Figma | Swift | Notes |
+| --- | --- | --- |
+| "Margin / Color" (Dark mode, incl. state colors) | `Color.Margin.*` | Dark first. Highlighter #F2E94E is the single accent; #FF6B4A only for overdue; everything else grayscale. |
+| "Margin / Size" | `Size.*` (spacing, radius, panel and chin widths) | 28 px buttons, 8 px radius, 68 px nav row, 54 / 82 px chin. |
+| "Margin / Type" (mode Funnel) | `Font.Margin.*` | Funnel Display SemiBold, Funnel Sans Regular and Medium, Sometype Mono Regular and Medium. All SIL OFL; bundle the files and their licenses. |
+| Todo (with `Dot`), Notch, Panel, Buttons, Icons | `TodoRow`, `NotchView`, `PanelView`, `MarginButtonStyle`, `Icon` | Match variant and property names so Code Connect can map them later. |
+| Logo / Glyph, Tile, App Icon, Menu Bar Template | Asset catalog | Use the export presets already in Figma. Large optical size ≥ 32 px, Small ≤ 24 px. |
+
+A script (`scripts/sync-tokens`) reads the variables through the Figma MCP or REST API and writes `Tokens.generated.swift`. Re-run it whenever Foundations changes; the generated file starts with a do-not-edit header.
+
+## Quality bar
+
+Margin has to feel like part of macOS: instant, quiet and never in the way.
+
+| Area | Target |
+| --- | --- |
+| Hotkey to typing | < 150 ms, including over full-screen apps |
+| Idle cost | < 0.5% CPU and < 80 MB memory while closed |
+| Data safety | Every write is transactional; a crash never loses more than the last 300 ms of typing |
+| Accessibility | VoiceOver labels on every control, dots announced as "3 tasks, 1 overdue", full keyboard use, Reduce Motion and Increase Contrast respected |
+| Displays | Correct on every notched MacBook size, external displays, mirrored displays, display plug and unplug, and sleep and wake |
+
+**Testing**
+
+- `MarginKit`: unit tests for the parser (a table of 100+ phrases), the ranking rule (one test per motion frame A–M), template stamping and outline ops.
+- `MarginStore`: migration tests and FTS tests on a temp database.
+- App: snapshot tests of key screens in Dark mode against Figma exports, and a UI test for capture → check → undo.
+- Every PR runs the tests in CI before merge.
+
+## Release & distribution
+
+Margin ships as a signed, notarized `.dmg` on GitHub Releases, with a Homebrew cask and Sparkle auto-updates; no App Store in v1.
+
+1. Tag `vX.Y.Z` on `main`.
+2. A GitHub Actions macOS runner builds, signs with the Developer ID certificate, notarizes with `notarytool`, staples, and builds the `.dmg`.
+3. The workflow publishes the GitHub Release, updates the Sparkle appcast (EdDSA-signed), and opens a PR to the Homebrew cask.
+
+Pre-1.0 builds are "Developer preview" releases. The open-source license, README, CONTRIBUTING, Code of Conduct and the font licenses ship in the repo from day one.
+
+## Agentic development workflow
+
+Each Linear issue is sized so one agent session can finish it in one PR; the agent works on your Mac, because only macOS can build and run an AppKit app.
+
+**Where agents run**
+
+- **Claude Code on your Mac** (terminal or the desktop app) for anything touching the app, panel, notch or UI. It needs Xcode's command-line tools to run `xcodebuild` and can launch the app to check it.
+- **Cloud sessions** only for `MarginKit` work (parser, ranking, templates), whose tests run on Linux, and for docs.
+- **GitHub Actions macOS runners** build and test every PR, so a cloud agent still gets a real macOS result.
+
+**The loop for one issue**
+
+1. Pick a Todo issue in Linear (Linear MCP) and move it to In Progress.
+2. Create the branch with Linear's branch name (`ggs-123-…`) so the GitHub integration links the PR.
+3. Read `AGENTS.md`, this spec's section and the Figma frames linked in the issue (Figma MCP: `get_design_context`, `get_screenshot`).
+4. Implement, run `make test`, run the app and compare against the frame.
+5. Open a PR titled with the issue ID, with a screenshot or screen recording for UI work. CI must pass.
+6. You review and merge; Linear moves the issue to Done.
+
+**Files the repo needs for agents**
+
+- `AGENTS.md` (and a `CLAUDE.md` that points to it): build and test commands, module boundaries, code style, "Figma wins on visuals, spec wins on behavior", and "never commit secrets or signing files".
+- `docs/SPEC.md`: an exported copy of this doc, refreshed when it changes.
+- `docs/decisions/`: one short file per decision (storage, license, name).
+- `docs/walkthrough/`: key frames from the walkthrough video with a line under each, since agents read stills far better than video.
+- `Makefile`: `make bootstrap`, `make build`, `make test`, `make run`, `make tokens`.
+
+## Open decisions
+
+Five decisions are open; the spec assumes the recommendation in each row until you say otherwise.
+
+| Decision | Recommendation | Needed by |
+| --- | --- | --- |
+| Name: "Margin" is crowded (a macOS notes app, a menu-bar planner, "The Margin", an iPad app) | Keep "Margin" as the code name; pick the public name before the first public release | M7 release |
+| License | MIT (simplest for contributors and reuse); Apache-2.0 if you want an explicit patent grant | Before the first public commit |
+| Storage | GRDB over SwiftData: shared file with the MCP server, FTS5 search, explicit migrations | M3 start |
+| Minimum macOS | 14 Sonoma (Observation, SMAppService, still covers most notched Macs) | Scaffold |
+| Bundle ID and Apple team | `studio.ggrainger.margin` under your Developer ID team | First signed build |
+
+## Milestones in Linear
+
+The work is 48 issues across nine milestones in the [Margin project](https://linear.app/swearwords/project/margin-00bd55425c90); each issue links its Figma frames, lists done-when checks and has collapsible agent notes. Start with GGS-98 → GGS-90 → GGS-100.
+
+| Milestone | Delivers | Issues |
+| --- | --- | --- |
+| M0 · Repo & agent setup | License, README, AGENTS.md, spec in repo, XcodeGen scaffold, CI, tokens, walkthrough frames | GGS-98, 90, 100, 101, 102, 103 |
+| M1 · Design & brand | Concept UI, logo, design system (mostly done in Figma) | GGS-85, 86, 88, 89 |
+| M2 · Notch shell | Panel on the notch, open/close, ⌥Space, no-notch pill, launch at login, nav, chin | GGS-91, 92, 93, 94, 95, 104, 105 |
+| M3 · Data, Home & capture | GRDB store, parser, undo, Home, H1, H2 | GGS-96, 106, 107, 108, 109, 110 |
+| M4 · Lists & Notes | L1, L2, L3, L5, N1–N4 | GGS-111, 112, 113, 114, 115, 116, 117, 118 |
+| M5 · Notch dots & motion | Ranking engine, chin and row dots, motion A–M, overdue scheduler, panel spring | GGS-119, 120, 121, 122, 123 |
+| M6 · Templates, Settings & MCP | L4, H3.1, MCP server, H3.2 | GGS-124, 125, 126, 127 |
+| M7 · 1.0 release | Release pipeline, Sparkle, accessibility and performance, public name | GGS-99, 128, 129, 130 |
+| Later · post-1.0 | Sharing (L6), ticket lookups, iCloud sync, Windows and Linux | GGS-131, 132, 133, 134 |
+
+Cloud-friendly issues (pure `MarginKit`, run on Linux): GGS-106 parser, GGS-119 ranking engine, and the stamping half of GGS-124.

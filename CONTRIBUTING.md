@@ -16,7 +16,7 @@ make build
 make test
 ```
 
-You need macOS 14+, Xcode 26+ and Homebrew. `Packages/MarginKit` also builds and tests on Linux.
+You need macOS 14+, Xcode 27+ (full Xcode, not only the Command Line Tools) and Homebrew. `Packages/MarginKit` also builds and tests on Linux.
 
 ## Branches and commits
 
