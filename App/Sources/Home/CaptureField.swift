@@ -30,6 +30,10 @@ struct CaptureField: View {
             Image("icon-plus")
                 .foregroundStyle(isFocused ? Color.Margin.accentHighlighter : Color.Margin.textPrimary)
                 .accessibilityHidden(true)
+            if model.isModeLocked {
+                CaptureModeTag(mode: model.mode)
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+            }
             TextField(
                 model.mode == .note ? "Write a note" : "Add a to-do",
                 text: $model.draft,

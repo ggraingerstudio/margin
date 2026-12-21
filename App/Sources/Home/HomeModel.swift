@@ -19,17 +19,9 @@ final class HomeModel {
     /// Tasks that can't be checked off yet, here and in lists.
     let refusals = RefusalModel()
     /// What's in the capture field. Kept when the panel closes. Typing `/n` or `/t` and a space
-    /// switches what it makes.
+    /// switches what it makes (`lockTypedCommand`).
     var draft = "" {
         didSet {
-            if let typed = CaptureSuggester.typedCommand(in: draft) {
-                draft = CaptureSuggester.apply(
-                    .init(label: "", detail: "", action: .mode(typed.mode)),
-                    to: draft,
-                    at: typed.range
-                )
-                mode = typed.mode
-            }
             if draft != oldValue {
                 highlightedSuggestion = 0
             }
@@ -38,6 +30,8 @@ final class HomeModel {
 
     /// Whether the field makes a to-do or a note.
     var mode: CaptureMode = .todo
+    /// True once `/n` or `/t` picked the mode, which shows it as a tag in the field.
+    var isModeLocked = false
     /// True while the capture field has the cursor, which lights up where it's going in the nav.
     var isCapturing = false
     /// The suggestion ↵ or Tab would pick.
@@ -133,6 +127,7 @@ final class HomeModel {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         draft = ""
+        isModeLocked = false
         let list = destination
         Task {
             if await !add(text, to: list), draft.isEmpty {
@@ -177,6 +172,7 @@ final class HomeModel {
         guard !title.isEmpty else { return }
         draft = ""
         mode = .todo
+        isModeLocked = false
         Task {
             do {
                 let entry = try await commands.perform(.addNote(id: UUID(), title: title, body: ""))
@@ -185,7 +181,7 @@ final class HomeModel {
                 report(error)
                 if draft.isEmpty {
                     draft = title
-                    mode = .note
+                    lockMode(.note)
                 }
             }
         }

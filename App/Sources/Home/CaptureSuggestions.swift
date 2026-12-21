@@ -21,7 +21,7 @@ extension HomeModel {
         let item = found.items[min(index ?? highlightedSuggestion, found.items.count - 1)]
         draft = CaptureSuggester.apply(item, to: draft, at: found.range)
         if case let .mode(mode) = item.action {
-            self.mode = mode
+            lockMode(mode)
         }
     }
 
@@ -32,10 +32,38 @@ extension HomeModel {
         return true
     }
 
-    /// ⌫ in the empty field goes back to making to-dos. False when it already was.
-    func leaveNoteMode() -> Bool {
-        guard mode == .note, draft.isEmpty else { return false }
-        mode = .todo
+    /// Space right after `/n` or `/t`: takes the command out of the text and locks the mode in.
+    /// Done from the key rather than as the text changes, because a text field that's being
+    /// edited can miss a change made while it reports one. False when it's an ordinary space.
+    func lockTypedCommand() -> Bool {
+        let spaced = draft + " "
+        guard let typed = CaptureSuggester.typedCommand(in: spaced), typed.range.upperBound == spaced.endIndex
+        else { return false }
+        draft = CaptureSuggester.apply(
+            .init(label: "", detail: "", action: .mode(typed.mode)),
+            to: spaced,
+            at: typed.range
+        )
+        lockMode(typed.mode)
+        return true
+    }
+
+    /// `/n` or `/t`: the field makes that, with a tag saying so.
+    func lockMode(_ mode: CaptureMode) {
+        withAnimation(Motion.pop) {
+            self.mode = mode
+            isModeLocked = true
+        }
+    }
+
+    /// ⌫ in the empty field takes the tag away and goes back to making to-dos. False when
+    /// there's no tag.
+    func unlockMode() -> Bool {
+        guard isModeLocked, draft.isEmpty else { return false }
+        withAnimation(Motion.hover) {
+            mode = .todo
+            isModeLocked = false
+        }
         return true
     }
 
@@ -44,6 +72,30 @@ extension HomeModel {
     var capturingFor: PanelSection? {
         guard isCapturing, !draft.isEmpty || mode == .note else { return nil }
         return mode == .note ? .notes : .lists
+    }
+}
+
+/// "Note" or "To-do" at the start of the field once `/n` or `/t` locked it in.
+struct CaptureModeTag: View {
+    let mode: CaptureMode
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Text(mode.command)
+                .marginText(.monoMeta)
+                .foregroundStyle(Color.Margin.accentHighlighter.opacity(0.7))
+            Text(mode == .note ? "Note" : "To-do")
+                .marginText(.small)
+                .foregroundStyle(Color.Margin.accentHighlighter)
+        }
+        .padding(.horizontal, 8)
+        .frame(height: 22)
+        .background(Color.Margin.accentHighlighter.opacity(0.14), in: Capsule())
+        .overlay(Capsule().strokeBorder(Color.Margin.accentHighlighter.opacity(0.5)))
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(mode == .note ? "Writing a note" : "Adding a to-do")
+        .accessibilityHint("Delete removes it")
     }
 }
 

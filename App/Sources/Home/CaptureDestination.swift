@@ -60,6 +60,7 @@ extension HomeModel {
         if draft.isEmpty {
             destinationID = nil
             mode = .todo
+            isModeLocked = false
         }
     }
 }

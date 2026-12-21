@@ -53,7 +53,7 @@ Press ⌥Space from any app, type a sentence, and press ↵.
 | `tomorrow 9am`, `fri`, `in 2 weeks`, `dec 4` | A due date and time |
 | `#personal` | The list (fuzzy match on your lists) |
 | `!high`, `!1`–`!3` | Priority |
-| `/n`, then Space | Makes the field write a note instead. `/t` goes back to to-dos |
+| `/n`, then Space | Makes the field write a note instead, shown by a yellow **Note** tag. `/t` goes back to to-dos |
 
 Recognized words turn into chips as you type. Backspace on a chip turns it back into plain text. Nothing is required: text Margin doesn't recognize just stays text.
 
@@ -61,7 +61,7 @@ Recognized words turn into chips as you type. Backspace on a chip turns it back 
 | --- | --- |
 | ↵ | Adds a to-do to the list named at the end of the field. Click the name to pick another list or make a new one |
 | ⇧↵ | Saves the text as a new note instead |
-| ⌫ in the empty field | Goes back to to-dos after `/n` |
+| ⌫ in the empty field | Removes the **Note** or **To-do** tag |
 
 Typing `/`, `!` or `#` at the start of a word lists what can follow: the commands, the priorities, or your lists. ↑ ↓ move through them, ↵ or Tab picks one, and Esc hides them. While you type, **Lists** or **Notes** turns yellow in the top bar to show where it's going.
 
