@@ -16,7 +16,10 @@ extension PanelController {
         ]
         for (center, name) in changes {
             center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.layoutForDisplays() }
+                MainActor.assumeIsolated {
+                    self?.layoutForDisplays()
+                    self?.checkBackdrop()
+                }
             }
         }
         app.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
