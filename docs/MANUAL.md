@@ -87,10 +87,12 @@ Hover a row to see its drag handle, a date shortcut and **More**.
 | --- | --- | --- |
 | Select a task | Click the row outside its text | ↑ ↓ |
 | Check off | Click the box | Space or ⌘↵ |
-| Skip (cross out, no celebration) | More | ⌘⌫ |
-| Reorder | Drag the handle | ⌥↑ / ⌥↓ |
+| Skip (cross out, no celebration) | More | − (+ brings it back), or ⌘⌫ while typing |
+| Reorder | Drag the handle | ⇧↑ / ⇧↓ |
 | Open details | Click the row | → on a selected row, ⌘↓ while typing in it |
 | Close details, then the panel | — | Esc |
+
+The task's ••• menu shows these keys next to each option, and they also work while it's open.
 
 A checked task strikes through, its dot pulses green and pops, and about 600 ms later the row slides into **Done today**. Checking a parent doesn't check its children. List order is dot order, so dragging a task up moves its dot too.
 
@@ -189,9 +191,10 @@ Anything an AI app adds shows a small "from Claude" label on its row.
 | Space | Selected task | Check it off. On a section, fold it |
 | Esc | Typing in a task | Stop typing and keep it selected |
 | Space or ⌘↵ | Selected task | Check off |
-| ⌘⌫ | Task | Skip, with Undo |
+| − / + | Selected task | Skip, with Undo / bring it back (⌘⌫ while typing in it) |
+| D | Selected task | Add or change the due date |
 | Tab / ⇧Tab | Task line | Nest / un-nest |
-| ⌥↑ / ⌥↓ | Task | Move up / down |
+| ⇧↑ / ⇧↓ | Task | Move up / down |
 | → / ⌘↓ | Selected task / while editing | Open details |
 | ⌘. | Section | Fold / unfold |
 | / | Empty line | Template picker (→ preview, ↵ stamp) |
@@ -199,7 +202,7 @@ Anything an AI app adds shows a small "from Claude" label on its row.
 
 ## Customizing shortcuts
 
-⌥Space and ⌥↓ can be changed in Settings. Every other shortcut becomes customizable later. ⌥↓ only works while the panel is closed; inside the panel it moves a task down.
+⌥Space and ⌥↓ can be changed in Settings. Every other shortcut becomes customizable later. ⌥↓ only works while the panel is closed; inside the panel it moves a task down, like ⇧↓.
 
 ## Menu bar
 

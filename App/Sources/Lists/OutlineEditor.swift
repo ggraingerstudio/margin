@@ -58,7 +58,7 @@ final class OutlineEditor {
 
     @ObservationIgnored let database: MarginDatabase
     @ObservationIgnored private let commands: CommandLog
-    @ObservationIgnored private let toasts: ToastModel
+    @ObservationIgnored let toasts: ToastModel
     @ObservationIgnored private let home: HomeModel
     @ObservationIgnored private var lastStep: Task<Void, Never>?
 

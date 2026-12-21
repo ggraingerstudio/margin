@@ -195,6 +195,18 @@ final class HomeModel {
         }
     }
 
+    /// Crosses a task out without completing it, which takes it off Home.
+    func skip(_ item: Item) {
+        Task {
+            do {
+                let entry = try await commands.perform(.setState(item: item.id, .skipped))
+                toasts.show("Skipped “\(OutlineEditor.short(item.text))”", undoes: entry?.id, icon: .undo)
+            } catch {
+                report(error)
+            }
+        }
+    }
+
     /// Says no to checking off a task with others under it still open.
     func refuse(_ id: UUID, blockers: [UUID]) {
         refusals.refuse(id, blockers: blockers)

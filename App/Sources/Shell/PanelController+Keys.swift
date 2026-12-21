@@ -3,10 +3,13 @@ import MarginKit
 
 /// Moving around the open panel with the arrow keys (docs/decisions/0008).
 extension PanelController {
-    /// The open menu has the keyboard: ↑ ↓ and ↵, or holding ↵ to delete.
+    /// The open menu has the keyboard: ↑ ↓ and ↵, the keys beside its rows, or holding ↵ to delete.
     /// Returns true when handled.
     func handleMenuKey(_ event: NSEvent) -> Bool {
         guard let content = openMenu else { return false }
+        if let shortcut = RowShortcut(event), lists.menu.pick(shortcut, in: content) {
+            return true
+        }
         switch event.keyCode {
         case KeyCode.upArrow: lists.menu.moveHighlight(by: -1, in: content)
         case KeyCode.downArrow: lists.menu.moveHighlight(by: 1, in: content)
@@ -25,6 +28,9 @@ extension PanelController {
     func handleArrowKey(_ event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
         let field = panel.firstResponder as? NSTextView
+        if field == nil, handleShortcut(event) {
+            return true
+        }
         if field == nil, case let .row(id) = model.keys.selected, case .list = model.router.current,
            lists.editor.handleSelected(id, event.keyCode, modifiers)
         {
@@ -88,6 +94,24 @@ extension PanelController {
     }
 
     // MARK: - Private
+
+    /// The task menu's keys, without opening it. On Home, only − does anything.
+    private func handleShortcut(_ event: NSEvent) -> Bool {
+        guard let shortcut = RowShortcut(event) else { return false }
+        switch (model.router.current, model.keys.selected) {
+        case let (.list, .row(id)), let (.list, .rowMenu(id)):
+            if !event.isARepeat || shortcut.repeats {
+                lists.editor.perform(shortcut, on: id)
+            }
+        case let (.home, .task(id)) where shortcut == .skip:
+            if !event.isARepeat, let item = home.upNext.first(where: { $0.id == id })?.item {
+                home.skip(item)
+            }
+        default:
+            return false
+        }
+        return true
+    }
 
     /// The fields you type in take the cursor when they're selected; anything else drops it.
     private func focusSelection() {

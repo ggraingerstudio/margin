@@ -32,10 +32,11 @@ extension OutlineEditor {
         return false
     }
 
-    /// ⌥↑ ⌥↓ move the row, ⌘↵ checks it off, ⌘⌫ skips it.
+    /// ⇧↑ ⇧↓ (or ⌥↑ ⌥↓) move the row, ⌘↵ checks it off, ⌘⌫ skips it.
     private func handleRowKey(_ key: UInt16, _ modifiers: NSEvent.ModifierFlags, _ item: Item) -> Bool {
         switch (key, modifiers) {
-        case (KeyCode.upArrow, .option), (KeyCode.downArrow, .option):
+        case (KeyCode.upArrow, .shift), (KeyCode.downArrow, .shift),
+             (KeyCode.upArrow, .option), (KeyCode.downArrow, .option):
             shift(item.id, down: key == KeyCode.downArrow)
         case (KeyCode.returnKey, .command), (KeyCode.keypadEnter, .command):
             toggle(item)
@@ -60,7 +61,8 @@ extension OutlineEditor {
     }
 
     /// Keys on a selected row that isn't being typed in: the same as while typing, plus Space to
-    /// check it off (or fold a section). ↵ edits it. Returns true when handled.
+    /// check it off (or fold a section). ↵ edits it, and `RowShortcut` has the menu's keys.
+    /// Returns true when handled.
     func handleSelected(_ id: UUID, _ key: UInt16, _ modifiers: NSEvent.ModifierFlags) -> Bool {
         guard let item = row(id)?.item else { return false }
         switch (key, modifiers) {
@@ -70,10 +72,6 @@ extension OutlineEditor {
             } else {
                 toggle(item)
             }
-        case (KeyCode.tab, []):
-            nest(id)
-        case (KeyCode.tab, .shift):
-            unnest(id)
         default:
             return handleRowKey(key, modifiers, item)
         }

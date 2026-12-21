@@ -33,6 +33,10 @@ extension OutlineEditor {
     func skip(_ item: Item) {
         guard item.kind == .task else { return NSSound.beep() }
         let isSkipped = item.state == .skipped
+        if isSkipped {
+            // It may still say this one was skipped.
+            toasts.dismiss()
+        }
         let toast = "Skipped “\(Self.short(item.text))”"
         step {
             await $0.run(
