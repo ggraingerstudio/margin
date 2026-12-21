@@ -20,7 +20,7 @@ extension ListsModel {
         // Something is always tracked, so Today can't be turned off, only replaced.
         let track = MenuContent.Entry(
             title: !isTracked ? "Track in notch" : isToday ? "Tracked in notch" : "Stop tracking",
-            isMarked: isTracked,
+            mark: isTracked ? .dot : nil,
             isEnabled: !(isTracked && isToday)
         ) { self.toggleTracking(list) }
         guard !isToday else {

@@ -3,11 +3,11 @@ import MarginDesign
 import Observation
 import SwiftUI
 
-/// Which ••• menu is open in the panel. Only one at a time.
+/// Which menu is open in the panel. Only one at a time.
 @MainActor
 @Observable
 final class MenuModel {
-    /// The list, task or section it belongs to.
+    /// The list, task or section it belongs to, or the capture field's own id.
     private(set) var openID: UUID?
 
     func open(_ id: UUID) {
@@ -20,12 +20,18 @@ final class MenuModel {
     }
 }
 
-/// What a ••• menu offers. Each group is set apart by a line, and deleting comes last, on its own.
+/// What a menu offers. Each group is set apart by a line, and deleting comes last, on its own.
 struct MenuContent {
+    enum Mark {
+        /// The yellow dot of the tracked list.
+        case dot
+        /// The one that's picked.
+        case check
+    }
+
     struct Entry {
         let title: String
-        /// Shows the yellow dot that marks the tracked list.
-        var isMarked = false
+        var mark: Mark?
         var isEnabled = true
         let action: () -> Void
     }
@@ -42,15 +48,20 @@ struct MenuContent {
 
     /// Known up front, so the menu can be placed before it's drawn.
     var height: CGFloat {
-        let rows = groups.map(\.count).reduce(0, +) + (deletion == nil ? 0 : 1)
+        let rows = groups.map(Self.shownRows).reduce(0, +) + (deletion == nil ? 0 : 1)
         let lines = groups.count - (deletion == nil ? 1 : 0)
-        return CGFloat(rows) * MenuMetrics.rowHeight
+        return rows * MenuMetrics.rowHeight
             + CGFloat(lines) * (1 + MenuMetrics.padding * 2)
             + MenuMetrics.padding * 2
     }
+
+    /// A long group scrolls. The half row shows there's more.
+    static func shownRows(_ group: [Entry]) -> CGFloat {
+        min(CGFloat(group.count), MenuMetrics.mostRows)
+    }
 }
 
-/// The menu every ••• in the panel opens.
+/// The menu every ••• in the panel opens, and the capture field's list picker.
 ///
 /// Drawn inside the panel because a macOS menu can't hold a button you press and hold.
 private struct PanelMenu: View {
@@ -64,9 +75,7 @@ private struct PanelMenu: View {
                 if group > 0 {
                     line
                 }
-                ForEach(content.groups[group], id: \.title) { entry in
-                    row(entry)
-                }
+                rows(content.groups[group])
             }
             if let deletion = content.deletion {
                 line
@@ -86,6 +95,17 @@ private struct PanelMenu: View {
         .accessibilityAddTraits(.isModal)
     }
 
+    private func rows(_ entries: [MenuContent.Entry]) -> some View {
+        ScrollView(.vertical) {
+            VStack(spacing: 0) {
+                ForEach(entries.indices, id: \.self) { row(entries[$0]) }
+            }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollIndicators(.never)
+        .frame(height: MenuContent.shownRows(entries) * MenuMetrics.rowHeight)
+    }
+
     private func row(_ entry: MenuContent.Entry) -> some View {
         Button {
             onClose()
@@ -93,9 +113,12 @@ private struct PanelMenu: View {
         } label: {
             HStack(spacing: 8) {
                 Text(entry.title)
+                    .lineLimit(1)
                 Spacer(minLength: 0)
-                if entry.isMarked {
-                    TrackedDot()
+                switch entry.mark {
+                case .dot: TrackedDot()
+                case .check: Image("icon-check").accessibilityLabel("Selected")
+                case nil: EmptyView()
                 }
             }
         }
@@ -261,6 +284,8 @@ struct MenuOverlay: View {
 enum MenuMetrics {
     static let width: CGFloat = 184
     static let rowHeight: CGFloat = 32
+    /// The most rows a group shows before it scrolls.
+    static let mostRows: CGFloat = 7.5
     static let padding: CGFloat = 5
     static let radius: CGFloat = 12
     static let gap: CGFloat = 6

@@ -58,7 +58,7 @@ Recognized words turn into chips as you type. Backspace on a chip turns it back 
 
 | Key | Result |
 | --- | --- |
-| ↵ | Adds a to-do (to Today, or to the `#list`) |
+| ↵ | Adds a to-do to the list named at the end of the field. Click the name to pick another list or make a new one |
 | ⇧↵ | Saves the text as a new note instead |
 
 A toast confirms where it went ("Added to Personal · Tomorrow 9:00 · Undo"), and the field clears for the next thought. Tasks due tomorrow don't take a dot today.

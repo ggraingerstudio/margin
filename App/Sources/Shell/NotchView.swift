@@ -81,6 +81,10 @@ struct NotchView: View {
         model.geometry.metrics
     }
 
+    private var menuContent: MenuContent? {
+        lists.menu.openID == HomeModel.destinationMenuID ? home.destinationMenu : lists.menuContent
+    }
+
     var body: some View {
         ZStack(alignment: .top) {
             panelBody
@@ -196,7 +200,7 @@ struct NotchView: View {
                     .overlayPreferenceValue(MenuAnchor.self) { anchor in
                         MenuOverlay(
                             anchor: anchor,
-                            content: lists.menuContent,
+                            content: menuContent,
                             top: notch.height + metrics.chinHeight,
                             onClose: { lists.menu.close() },
                             onNeededHeight: onMenuHeight
@@ -226,7 +230,7 @@ struct NotchView: View {
     private func screen(_ scroller: ScrollViewProxy) -> some View {
         switch model.router.current {
         case .home:
-            HomeView(model: home) { model.router.push($0) }
+            HomeView(model: home, menu: lists.menu) { model.router.push($0) }
         case .lists:
             ListsView(
                 model: lists,

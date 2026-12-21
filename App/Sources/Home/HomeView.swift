@@ -5,14 +5,15 @@ import SwiftUI
 
 /// The dashboard (Figma 24:1696): the date, capture, Up next, notes and lists.
 struct HomeView: View {
-    @Bindable var model: HomeModel
+    let model: HomeModel
+    let menu: MenuModel
     let onOpen: (PanelRoute) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             header
             let preview = model.preview(model.draft)
-            CaptureField(text: $model.draft, preview: preview, onSubmit: model.addDraft)
+            CaptureField(model: model, menu: menu, preview: preview)
             if !preview.chips.isEmpty {
                 CaptureChips(preview: preview)
                     .transition(.opacity)
