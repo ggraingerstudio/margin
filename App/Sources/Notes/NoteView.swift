@@ -122,9 +122,9 @@ struct NoteView: View {
                 rows: picker.lists.map { "→ " + $0.displayTitle },
                 highlighted: picker.highlighted,
                 empty: "No lists",
-                label: "Add to a list"
+                label: picker.moving == nil ? "Add to a list" : "Move to a list"
             ) { editor.pickList(at: $0) }
-                .padding(.leading, 8 + min(picker.caret.minX, 200))
+                .padding(.leading, 8 + min(picker.caret.minX, picker.moving == nil ? 200 : 360))
         }
     }
 

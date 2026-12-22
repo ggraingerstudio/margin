@@ -38,6 +38,7 @@ struct NoteTextView: NSViewRepresentable {
         view.typingAttributes = NoteStyle.body
         view.string = editor.body
         editor.textView = view
+        view.onTodoTagClick = { [weak editor] lineID, rect in editor?.chooseList(forTodo: lineID, at: rect) }
         return view
     }
 
@@ -287,11 +288,50 @@ final class NoteBodyView: NSTextView {
         drawCaretHint()
     }
 
+    /// A to-do's list tag was clicked: its line id, and where the tag is.
+    var onTodoTagClick: ((String, NSRect) -> Void)?
+    /// The to-do line whose list tag the pointer is on.
+    var hoveredTag: String? {
+        didSet {
+            if hoveredTag != oldValue {
+                needsDisplay = true
+            }
+        }
+    }
+
     override func mouseDown(with event: NSEvent) {
-        if toggleCheckbox(at: convert(event.locationInWindow, from: nil)) {
+        let point = convert(event.locationInWindow, from: nil)
+        if toggleCheckbox(at: point) || clickTodoTag(at: point) {
             return
         }
         super.mouseDown(with: event)
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        hoveredTag = todoTags().first { $0.rect.contains(point) }?.lineID
+        if hoveredTag != nil {
+            NSCursor.pointingHand.set()
+        } else {
+            super.mouseMoved(with: event)
+        }
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if !trackingAreas.contains(where: { $0.owner === self && $0.userInfo?["tags"] != nil }) {
+            addTrackingArea(NSTrackingArea(
+                rect: .zero,
+                options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                owner: self,
+                userInfo: ["tags": true]
+            ))
+        }
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        hoveredTag = nil
+        super.mouseExited(with: event)
     }
 
     override var intrinsicContentSize: NSSize {

@@ -36,7 +36,42 @@ extension NoteEditor {
         listPicker = nil
         guard picker.lists.indices.contains(index) else { return }
         let list = picker.lists[index]
-        Task { await promoteLine(at: picker.line, to: list.id, named: list.displayTitle) }
+        if let moving = picker.moving {
+            Task { await move(moving, to: list) }
+        } else {
+            Task { await promoteLine(at: picker.line, to: list.id, named: list.displayTitle) }
+        }
+    }
+
+    /// A click on a to-do line's "→ Today": the list picker, on the list it's in now.
+    func chooseList(forTodo lineID: String, at rect: CGRect) {
+        guard let todo = todos[lineID], let view = textView else { return }
+        let lists = notes.lists()
+        guard !lists.isEmpty else { return }
+        listPicker = ListPicker(
+            line: view.selectedRange().location,
+            lists: lists,
+            highlighted: lists.firstIndex { $0.id == todo.listID } ?? 0,
+            caret: rect,
+            moving: todo.itemID
+        )
+    }
+
+    /// Moves a to-do made from a line to the end of another list. The line stays as it is.
+    private func move(_ item: UUID, to list: TaskList) async {
+        guard todos.values.first(where: { $0.itemID == item })?.listID != list.id else { return }
+        do {
+            let entry = try await notes.performUndoable(.move(item: item, to: Placement(list: list.id)))
+            notes.toasts.show(
+                "Moved to \(list.displayTitle)",
+                undoes: entry?.id,
+                opens: .list(id: list.id.uuidString)
+            )
+        } catch {
+            NotesModel.log.error("Couldn't move the to-do: \(error.localizedDescription)")
+            NSSound.beep()
+            notes.toasts.show("Couldn't move it. Try again.", icon: .none)
+        }
     }
 
     func moveListHighlight(by step: Int) {

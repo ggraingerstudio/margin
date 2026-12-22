@@ -167,6 +167,8 @@ Folders keep notes together, like a **Standups** folder with one note a day. Cli
 | ⌘⇧↵ on a line | Choose which list it goes to first: ↑ ↓ choose, ↵ picks, Esc closes |
 | ⌘↵ on a to-do line | Checks or unchecks it |
 
+To change which list a to-do is in, click its list tag on the right ("→ Today") and pick another.
+
 In the list, a to-do made from a note shows the note's name beside it. Click it to open the note; Back takes you back to the list.
 
 The line shows which list it went to on its right. Checking either copy, in the note or in the list, checks both, and so does clicking the box. Renaming the task in its list leaves the note's words as they are. The toast's Undo, or ⌘Z, takes back both the task and the line.

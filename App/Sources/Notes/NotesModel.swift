@@ -354,6 +354,9 @@ struct ListPicker: Equatable {
     var lists: [TaskList]
     var highlighted = 0
     var caret: CGRect
+    /// The to-do being moved to another list, when its list tag was clicked. Nil when the
+    /// picker makes a new to-do.
+    var moving: UUID?
 }
 
 /// The notes a `[[` being typed could link to.

@@ -92,18 +92,45 @@ extension NoteBodyView {
         context.restoreGState()
     }
 
-    /// Each to-do line's list on its right: "→ Today".
-    func drawTodoTags() {
-        for line in NoteText.todoLines(in: string) {
-            guard let todo = todos[line.id] else { continue }
+    /// Each to-do line's list tag, "→ Today", and where it's drawn.
+    func todoTags() -> [TodoTag] {
+        NoteText.todoLines(in: string).compactMap { line in
+            guard let todo = todos[line.id] else { return nil }
             let row = caretRect(at: max(line.line.location, line.marker.location - 1))
             let isOpen = todo.state == .open
+            let isHovered = line.id == hoveredTag
             let label = NSAttributedString(string: "→ \(todo.listTitle)", attributes: [
                 .font: NoteStyle.font(.monoMeta),
-                .foregroundColor: NSColor(isOpen ? Color.Margin.textMuted : Color.Margin.textDim),
+                .foregroundColor: NSColor(
+                    isHovered ? Color.Margin.textPrimary : isOpen ? Color.Margin.textMuted : Color.Margin.textDim
+                ),
             ])
             let width = min(ceil(label.size().width) + 16, NoteStyle.todoTagRoom - 8)
-            let tag = NSRect(x: bounds.maxX - width, y: row.midY - 9, width: width, height: 18)
+            return TodoTag(
+                lineID: line.id,
+                rect: NSRect(x: bounds.maxX - width, y: row.midY - 9, width: width, height: 18),
+                label: label
+            )
+        }
+    }
+
+    /// A click on a to-do's list tag opens the list picker, to move the to-do (N2). False
+    /// when the click wasn't on one.
+    func clickTodoTag(at point: NSPoint) -> Bool {
+        guard let tag = todoTags().first(where: { $0.rect.contains(point) }) else { return false }
+        window?.makeFirstResponder(self)
+        onTodoTagClick?(tag.lineID, tag.rect)
+        return true
+    }
+
+    /// Each to-do line's list on its right: "→ Today". A click on it changes the list.
+    func drawTodoTags() {
+        for todoTag in todoTags() {
+            let (lineID, tag, label) = (todoTag.lineID, todoTag.rect, todoTag.label)
+            if lineID == hoveredTag {
+                NSColor(Color.Margin.bgRaised).setFill()
+                NSBezierPath(roundedRect: tag, xRadius: 9, yRadius: 9).fill()
+            }
             let shape = NSBezierPath(roundedRect: tag.insetBy(dx: 0.5, dy: 0.5), xRadius: 8.5, yRadius: 8.5)
             NSColor(Color.Margin.borderRule).setStroke()
             shape.lineWidth = 1
@@ -175,4 +202,11 @@ extension NoteBodyView {
         guard open.location != NSNotFound else { return nil }
         return NSRange(location: open.location + 1, length: 1)
     }
+}
+
+/// A to-do line's list tag, "→ Today", as drawn.
+struct TodoTag {
+    var lineID: String
+    var rect: NSRect
+    var label: NSAttributedString
 }
