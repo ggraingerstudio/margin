@@ -35,6 +35,8 @@ final class NotchModel {
     let toasts = ToastModel()
     /// Height of the open panel. Follows the showing screen's content.
     var openHeight: CGFloat = 320
+    /// Width of the open panel: wider while a note shows, for its sidebar (N10).
+    var openWidth: CGFloat = Size.panelWidth
 
     init(geometry: NotchGeometry) {
         self.geometry = geometry
@@ -212,7 +214,7 @@ struct NotchView: View {
                         }
                         .animation(Motion.hover, value: model.router.current)
                     }
-                    .frame(width: model.geometry.openFrame(height: model.openHeight).width)
+                    .frame(width: model.geometry.openFrame(height: model.openHeight, width: model.openWidth).width)
                     .padding(.top, notch.height + metrics.chinHeight)
                     .frame(height: model.openHeight, alignment: .top)
                     .tracksKeyTargets(model.keys)
@@ -286,7 +288,9 @@ struct NotchView: View {
                 editor: notes.open(UUID(uuidString: id) ?? UUID()),
                 model: notes,
                 onBack: { model.router.back() },
-                onOpenNote: { model.router.push(.note(id: $0.uuidString)) }
+                onOpenNote: { model.router.push(.note(id: $0.uuidString)) },
+                onSwitchNote: { model.router.go(to: .note(id: $0.uuidString)) },
+                onNewNote: { model.router.go(to: .note(id: notes.newNoteID().uuidString)) }
             )
             .id(id)
         default:
@@ -299,7 +303,8 @@ struct NotchView: View {
         PanelShape(bottomRadius: model.isOpen ? metrics.panelRadius : metrics.notchRadius)
             .fill(Color.Margin.bgNotch)
             .frame(
-                width: model.isOpen ? model.geometry.openFrame(height: model.openHeight).width : closedBodyWidth,
+                width: model.isOpen ? model.geometry.openFrame(height: model.openHeight, width: model.openWidth)
+                    .width : closedBodyWidth,
                 height: model.isOpen ? model.openHeight : notch.height
             )
     }
@@ -368,6 +373,8 @@ enum NotchMetrics {
     /// Cards inside the panel. The panel's corner less the padding, so the two curves share a
     /// center and the gap between them stays even all the way around.
     static let cardRadius = panelRadius - panelPadding
+    /// The open panel while a note shows: room for the notes sidebar (Figma N10.1 375:10178).
+    static let notePanelWidth: CGFloat = 720
     /// Side padding inside the open panel (Figma 24:1816).
     static let panelPadding: CGFloat = 16
     /// Hardware notch bottom corners on current MacBooks.

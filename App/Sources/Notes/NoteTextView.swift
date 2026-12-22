@@ -69,12 +69,14 @@ struct NoteTextView: NSViewRepresentable {
             parent.editor.listPicker = nil
             view.invalidateIntrinsicContentSize()
             updateLinkPicker(in: view)
+            parent.editor.updateCaretLine()
         }
 
         func textViewDidChangeSelection(_ notification: Notification) {
             guard let view = notification.object as? NoteBodyView else { return }
             view.highlightCaretLine()
             updateLinkPicker(in: view)
+            parent.editor.updateCaretLine()
             if let picker = parent.editor.listPicker,
                view.selectedRange() != NSRange(location: picker.line, length: 0)
             {

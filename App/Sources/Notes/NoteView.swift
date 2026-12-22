@@ -3,32 +3,45 @@ import MarginKit
 import MarginStore
 import SwiftUI
 
-/// One note (Figma N1.2 51:5754 and N1.3 51:5932): its title, when it was edited and its tags,
-/// then the text. A new note starts with the title focused; ↵ goes on to the text.
+/// One note (Figma N1.2 51:5754, N1.3 51:5932 and N10.1 375:10178): the other notes in a
+/// sidebar, then its title, when it was edited and its tags, the text, and the toolbar. A new
+/// note starts with the title focused; ↵ goes on to the text.
 struct NoteView: View {
     let editor: NoteEditor
     let model: NotesModel
     let onBack: () -> Void
+    /// A `[[link]]` was clicked.
     let onOpenNote: (UUID) -> Void
+    /// A note in the sidebar was clicked.
+    let onSwitchNote: (UUID) -> Void
+    let onNewNote: () -> Void
     @FocusState private var isTitleFocused: Bool
-    @AppStorage("notes.hintDismissed") private var isHintDismissed = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            header
-            if editor.isLoaded {
-                if showsHint {
-                    hint
+        HStack(alignment: .top, spacing: 0) {
+            NoteSidebar(model: model, openID: editor.id, onOpen: switchNote, onNewNote: onNewNote)
+            VStack(alignment: .leading, spacing: 14) {
+                header
+                if editor.isLoaded {
+                    NoteTextView(
+                        editor: editor,
+                        titles: { model.all.map(\.title) },
+                        onOpenLink: openLink
+                    )
+                    .padding(.horizontal, 8)
+                    // Under the text rather than floating, so the panel grows to fit it.
+                    picker
+                    NoteToolbar(editor: editor)
                 }
-                NoteTextView(
-                    editor: editor,
-                    titles: { model.all.map(\.title) },
-                    onOpenLink: openLink
-                )
-                .padding(.horizontal, 8)
-                // Under the text rather than floating, so the panel grows to fit it.
-                picker
             }
+            .padding(.leading, 17)
+        }
+        // The rule between them runs the height of whichever side is taller.
+        .overlay(alignment: .leading) {
+            Rectangle()
+                .fill(Color.Margin.borderRule)
+                .frame(width: 1)
+                .padding(.leading, NoteSidebar.width)
         }
         .padding(.horizontal, NotchMetrics.panelPadding)
         .padding(.bottom, NotchMetrics.panelPadding)
@@ -40,16 +53,7 @@ struct NoteView: View {
                 isTitleFocused = true
             }
         }
-        .onChange(of: editor.wasTypedIn) { _, typed in
-            if typed {
-                isHintDismissed = true
-            }
-        }
         .onDisappear { editor.saveNow() }
-    }
-
-    private var showsHint: Bool {
-        !isHintDismissed && editor.body.isEmpty
     }
 
     private var header: some View {
@@ -87,27 +91,6 @@ struct NoteView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-    }
-
-    /// Shown in a new note until the first time anything is written in one (Figma 51:5927).
-    private var hint: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Start typing.")
-                .marginText(.bodyStrong)
-                .foregroundStyle(Color.Margin.textSecondary)
-            Text("⌘↵ on a line makes it a todo  ·  #tag files the note  ·  [[ links another note")
-                .marginText(.small)
-                .foregroundStyle(Color.Margin.textMuted)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 18)
-        .background(Color.Margin.bgPanel, in: RoundedRectangle(cornerRadius: NotchMetrics.cardRadius))
-        .overlay {
-            RoundedRectangle(cornerRadius: NotchMetrics.cardRadius)
-                .strokeBorder(Color.Margin.borderRule, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-        }
-        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
@@ -150,6 +133,12 @@ struct NoteView: View {
     private func goToBody() {
         isTitleFocused = false
         editor.focusBody(atEnd: false)
+    }
+
+    private func switchNote(_ id: UUID) {
+        guard id != editor.id else { return }
+        editor.saveNow()
+        onSwitchNote(id)
     }
 
     private func openLink(_ title: String) {

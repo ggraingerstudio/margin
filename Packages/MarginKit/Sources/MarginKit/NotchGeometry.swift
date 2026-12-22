@@ -119,9 +119,10 @@ public struct NotchGeometry: Equatable, Sendable {
     }
 
     /// The window frame while open with content of the given height, measured from the top
-    /// of the screen. The width is clamped to the screen and never narrower than the notch.
-    public func openFrame(height: CGFloat) -> CGRect {
-        let width = min(max(metrics.panelWidth, notch.width), screenFrame.width)
+    /// of the screen. `width` is the panel's (the usual width when nil), clamped to the screen
+    /// and never narrower than the notch.
+    public func openFrame(height: CGFloat, width panelWidth: CGFloat? = nil) -> CGRect {
+        let width = min(max(panelWidth ?? metrics.panelWidth, notch.width), screenFrame.width)
         let clampedHeight = min(max(height, notch.height + metrics.chinHeight), screenFrame.height)
         return CGRect(
             x: notch.midX - width / 2,

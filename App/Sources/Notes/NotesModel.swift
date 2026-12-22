@@ -169,6 +169,8 @@ final class NoteEditor {
     var linkPicker: LinkPicker?
     /// ⌘⇧↵: the lists the line could go to.
     var listPicker: ListPicker?
+    /// The caret's line, for the toolbar (N10).
+    var caretLine = CaretLine()
     /// The to-dos made from its lines, by line id.
     private(set) var todos: [String: NoteTodo] = [:]
     /// The body's text view, to type into from outside (a picked link).

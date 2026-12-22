@@ -77,7 +77,10 @@ final class PanelController {
                 self?.menuHeight = height
                 self?.fitPanel()
             },
-            onRouteChange: { [weak self] old, new in self?.selectAfterMoving(from: old, to: new) }
+            onRouteChange: { [weak self] old, new in
+                self?.selectAfterMoving(from: old, to: new)
+                self?.fitPanel()
+            }
         )
         hosting.onHoverChange = { [weak self] inside in self?.pointerMoved(inside: inside) }
 
@@ -144,7 +147,10 @@ final class PanelController {
         KeyboardShortcuts.disable(.quickActions)
         // Grow the window first and let SwiftUI lay out at the new size before the spring
         // starts, so the shape grows out of the notch instead of sliding in from a corner.
-        panel.setFrame(Self.openWindowFrame(model.geometry, panelHeight: model.openHeight), display: true)
+        panel.setFrame(
+            Self.openWindowFrame(model.geometry, panelHeight: model.openHeight, panelWidth: model.openWidth),
+            display: true
+        )
         panel.contentView?.layoutSubtreeIfNeeded()
         panel.orderFrontRegardless()
         panel.makeKey()
@@ -194,22 +200,28 @@ final class PanelController {
         let chrome = geometry.notch.height + geometry.metrics.chinHeight + Size.navRowHeight
         let tallest = geometry.screenFrame.height - ToastMetrics.windowSpace
         let panelHeight = min(max(chrome + screenHeight, menuHeight), tallest).rounded(.up)
-        guard panelHeight != model.openHeight else { return }
+        let panelWidth = if case .note = model.router.current {
+            NotchMetrics.notePanelWidth
+        } else {
+            Size.panelWidth
+        }
+        guard panelHeight != model.openHeight || panelWidth != model.openWidth else { return }
         // This is called in the middle of a layout pass, so change the window after it.
         DispatchQueue.main.async { [weak self] in
             guard let self, model.isOpen else { return }
             // Make room before growing; give space back only once a shrink has finished.
-            let needed = Self.openWindowFrame(model.geometry, panelHeight: panelHeight)
-            if needed.height > panel.frame.height {
-                panel.setFrame(needed, display: true)
+            let needed = Self.openWindowFrame(model.geometry, panelHeight: panelHeight, panelWidth: panelWidth)
+            if needed.height > panel.frame.height || needed.width > panel.frame.width {
+                panel.setFrame(needed.union(panel.frame), display: true)
                 panel.contentView?.layoutSubtreeIfNeeded()
             }
             withAnimation(Self.panelAnimation, completionCriteria: .logicallyComplete) {
                 self.model.openHeight = panelHeight
+                self.model.openWidth = panelWidth
             } completion: { [weak self] in
                 guard let self, model.isOpen else { return }
                 panel.setFrame(
-                    Self.openWindowFrame(model.geometry, panelHeight: model.openHeight),
+                    Self.openWindowFrame(model.geometry, panelHeight: model.openHeight, panelWidth: model.openWidth),
                     display: true
                 )
             }

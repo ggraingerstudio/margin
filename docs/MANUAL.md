@@ -122,7 +122,7 @@ Relative dates ("+2d", "Fri before due") resolve against the list's due date. A 
 
 The Notes page shows **Pinned** notes, then **Recent** ones, with a search field on top. ⌘F puts the cursor in it; start with `#` to filter by tag.
 
-**New note** (⌘N on the Notes tab): type a title, press ↵, then write. Margin saves as you type. Esc stops typing; a second Esc closes the panel. Notes are Markdown, styled as you write:
+**New note** (⌘N on the Notes tab, or **+** beside an open note): type a title, press ↵, then write. Margin saves as you type. Esc stops typing; a second Esc closes the panel. Notes are Markdown, styled as you write:
 
 | Type | Get |
 | --- | --- |
@@ -133,6 +133,22 @@ The Notes page shows **Pinned** notes, then **Recent** ones, with a search field
 | ⌫ just after a bullet | Step it out a level, then back to plain text |
 | `#tag` | A tag (used to filter in Search) |
 | `[[` | Pick a note to link to. Click the link to open it |
+
+### The sidebar and the toolbar
+
+While a note is open, the panel widens and your other notes sit on the left, **Pinned** then **Recent**. Click one to switch to it; the note you leave is saved first. Back returns to the Notes page.
+
+The bar under the note does the same as the keys and markers, on the line with the cursor. Rest the pointer on a button to see its key.
+
+| Button | Does |
+| --- | --- |
+| Heading | Makes the line a heading, then a smaller one, then plain text again |
+| Bullet · Checkbox | Turns the line into a bullet or a box, or back to plain text |
+| Indent · Outdent | Tab and ⇧Tab. Dimmed when the item can't move |
+| Link · Tag | Types `[[` (pick a note) or `#` |
+| Make to-do | ⌘↵. Its arrow picks the list (⌘⇧↵). On a to-do line it reads **Check it off** |
+
+The button for the kind of line you're on is outlined. ⌘Z takes back anything a button did.
 
 ### Turning a line into a to-do
 

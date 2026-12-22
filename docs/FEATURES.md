@@ -67,6 +67,7 @@ Last checked against spec revision 20, Figma Concept UI and Linear on 2026-12-20
 | N3 Search and tags | N3.1–N3.2 `51:6592` | — | ⌘F or the search button. Notes and to-dos together, grouped, matches highlighted. `#` switches to tag chips. | FTS5 prefix search (< 50 ms for 10,000 notes) | GGS-116 |
 | N4 Pin and organize | N4.1–N4.2 `51:7005` | — | More: Pin, Add tag, Move into a list, Make every line a to-do, Copy link, Delete. Pinned notes show on Home. | `NSPasteboard`; needs `margin://` links | GGS-118 |
 | N5 Nested lists | N5.1 `373:1293` | — | Tab / ⇧Tab nest list items up to 4 levels, with indent guides and • ◦ ▪ bullets. | Built: paragraph indents + `NoteLists` | GGS-181 |
+| N10 Toolbar & sidebar | N10.1–N10.3 `375:10178` | — | An open note shows the other notes in a sidebar and a toolbar (Heading, Bullet, Checkbox, Indent, Outdent, Link, Tag, Make to-do). | Built: panel widens to 720 pt for a note; `NoteLineFormat` + the same edits as the keys | GGS-187 |
 | N6 Formatting | To design | — | Numbered lists, bold, italic, strike, code, quotes, dividers, code blocks; ⌘B ⌘I ⌘⇧X ⌘E. | `NoteText.spans` + `NoteStyle` | GGS-182 |
 | N7 `/` in a note | To design | — | `/` at the start of a line picks what the line becomes. | Shares the `[[` picker plumbing | GGS-184 |
 | N8 Tables | To design | — | Keyboard-edited grids saved as Markdown tables. | Custom TextKit layout or attachment view (spike first) | GGS-185 |
