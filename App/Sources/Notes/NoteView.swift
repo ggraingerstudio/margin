@@ -113,11 +113,24 @@ struct NoteView: View {
     @ViewBuilder
     private var picker: some View {
         if let picker = editor.linkPicker {
-            NoteLinkPicker(picker: picker) { title in
+            NotePickerList(
+                rows: picker.matches,
+                highlighted: picker.highlighted,
+                empty: picker.query.isEmpty ? "No other notes" : "No note called “\(picker.query)”",
+                label: "Link to a note"
+            ) { index in
                 guard let view = editor.textView else { return }
-                NoteTextView.insertLink(title, picker: picker, in: view)
+                NoteTextView.insertLink(picker.matches[index], picker: picker, in: view)
             }
             .padding(.leading, 8 + min(picker.caret.minX, 200))
+        } else if let picker = editor.listPicker {
+            NotePickerList(
+                rows: picker.lists.map { "→ " + $0.displayTitle },
+                highlighted: picker.highlighted,
+                empty: "No lists",
+                label: "Add to a list"
+            ) { editor.pickList(at: $0) }
+                .padding(.leading, 8 + min(picker.caret.minX, 200))
         }
     }
 
@@ -145,22 +158,26 @@ struct NoteView: View {
     }
 }
 
-/// The notes a `[[` could link to, under the caret. ↑ ↓ choose, ↵ or Tab picks, Esc closes.
-private struct NoteLinkPicker: View {
-    let picker: LinkPicker
-    let onPick: (String) -> Void
+/// Choices under the caret: the notes a `[[` could link to, or the lists ⌘⇧↵ could send a
+/// line to. ↑ ↓ choose, ↵ or Tab picks, Esc closes.
+private struct NotePickerList: View {
+    let rows: [String]
+    let highlighted: Int
+    let empty: String
+    let label: String
+    let onPick: (Int) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            if picker.matches.isEmpty {
-                Text(picker.query.isEmpty ? "No other notes" : "No note called “\(picker.query)”")
+            if rows.isEmpty {
+                Text(empty)
                     .marginText(.small)
                     .foregroundStyle(Color.Margin.textMuted)
                     .padding(.horizontal, 8)
                     .frame(height: 26)
             }
-            ForEach(Array(picker.matches.enumerated()), id: \.offset) { index, title in
-                Button { onPick(title) } label: {
+            ForEach(Array(rows.enumerated()), id: \.offset) { index, title in
+                Button { onPick(index) } label: {
                     Text(title)
                         .marginText(.small)
                         .foregroundStyle(Color.Margin.textPrimary)
@@ -169,7 +186,7 @@ private struct NoteLinkPicker: View {
                         .padding(.horizontal, 8)
                         .frame(height: 26)
                         .background(
-                            index == picker.highlighted ? Color.Margin.stateHover : .clear,
+                            index == highlighted ? Color.Margin.stateHover : .clear,
                             in: RoundedRectangle(cornerRadius: Size.radiusMd, style: .continuous)
                         )
                         .contentShape(Rectangle())
@@ -185,6 +202,6 @@ private struct NoteLinkPicker: View {
                 .strokeBorder(Color.Margin.borderRule, lineWidth: 1)
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Link to a note")
+        .accessibilityLabel(label)
     }
 }

@@ -43,6 +43,7 @@ public enum NoteText {
             spans += lineSpans(string, range)
         }
         spans += matches(of: tag, in: text).map { NoteSpan(.tag, $0.range) }
+        spans += todoLines(in: text).map { NoteSpan(.todoID($0.id), $0.marker) }
         spans += matches(of: link, in: text).map { match in
             NoteSpan(
                 .link(name: string.substring(with: match.range(at: 1)).trimmingCharacters(in: .whitespaces)),
@@ -66,8 +67,103 @@ public enum NoteText {
         return (query, start)
     }
 
+    // MARK: - To-dos made from lines
+
+    /// The lines that were made into to-dos: `- [ ] text ^a1b2c3`. The `^id` at the end ties
+    /// the line to its task (spec N2), the way Obsidian marks a block.
+    public static func todoLines(in text: String) -> [NoteTodoLine] {
+        let string = text as NSString
+        var found: [NoteTodoLine] = []
+        string.enumerateSubstrings(
+            in: NSRange(location: 0, length: string.length),
+            options: [.byLines, .substringNotRequired]
+        ) { _, range, _, _ in
+            let line = string.substring(with: range)
+            let whole = NSRange(location: 0, length: range.length)
+            guard let id = todoID.firstMatch(in: line, range: whole) else { return }
+            let box = checkbox.firstMatch(in: line, range: whole)
+            found.append(NoteTodoLine(
+                id: (line as NSString).substring(with: id.range(at: 1)),
+                isChecked: box.map { (line as NSString).substring(with: $0.range(at: 1)) != " " } ?? false,
+                line: range,
+                marker: NSRange(location: range.location + id.range.location, length: id.range.length)
+            ))
+        }
+        return found
+    }
+
+    /// Makes the line at `location` a to-do line tied to `id`. Returns the new text and the
+    /// to-do's words, or nil for a heading, an empty line or one that's already a to-do.
+    public static func promote(lineAt location: Int, in text: String, id: String) -> (text: String, todo: String)? {
+        let string = text as NSString
+        guard location >= 0, location <= string.length else { return nil }
+        let range = lineRange(at: location, in: string)
+        let line = string.substring(with: range)
+        let whole = NSRange(location: 0, length: range.length)
+        guard heading.firstMatch(in: line, range: whole) == nil,
+              todoID.firstMatch(in: line, range: whole) == nil
+        else { return nil }
+        let indent = String(line.prefix { $0 == " " })
+        var words = line
+        for pattern in [checkbox, bullet] {
+            words = pattern.stringByReplacingMatches(
+                in: words,
+                range: NSRange(location: 0, length: (words as NSString).length),
+                withTemplate: ""
+            )
+        }
+        words = words.trimmingCharacters(in: .whitespaces)
+        let todo = plain(words)
+        // A list marker with nothing after it.
+        let isBareMarker = ["-", "*", "- [ ]", "* [ ]", "- [x]", "* [x]"].contains(todo.lowercased())
+        guard !todo.isEmpty, !isBareMarker else { return nil }
+        let new = string.replacingCharacters(in: range, with: "\(indent)- [ ] \(words) ^\(id)")
+        return (new, todo)
+    }
+
+    /// Checks or unchecks the to-do line tied to `id`. Nil when there's no such line, or it
+    /// already reads that way.
+    public static func setChecked(_ isChecked: Bool, lineID id: String, in text: String) -> String? {
+        guard let line = todoLines(in: text).first(where: { $0.id == id }) else { return nil }
+        return setChecked(isChecked, lineAt: line.line.location, in: text)
+    }
+
+    /// Checks or unchecks the checkbox line at `location`. Nil when it isn't one, or it already
+    /// reads that way.
+    public static func setChecked(_ isChecked: Bool, lineAt location: Int, in text: String) -> String? {
+        let string = text as NSString
+        guard location >= 0, location <= string.length else { return nil }
+        let range = lineRange(at: location, in: string)
+        let line = string.substring(with: range)
+        guard let box = checkbox.firstMatch(in: line, range: NSRange(location: 0, length: range.length)) else {
+            return nil
+        }
+        let mark = box.range(at: 1)
+        let wasChecked = (line as NSString).substring(with: mark) != " "
+        guard wasChecked != isChecked else { return nil }
+        let at = NSRange(location: range.location + mark.location, length: 1)
+        return string.replacingCharacters(in: at, with: isChecked ? "x" : " ")
+    }
+
+    /// Whether the line at `location` is a checkbox, and if so whether it's checked.
+    public static func checkbox(at location: Int, in text: String) -> Bool? {
+        let string = text as NSString
+        guard location >= 0, location <= string.length else { return nil }
+        let line = string.substring(with: lineRange(at: location, in: string))
+        guard let box = checkbox.firstMatch(in: line, range: NSRange(location: 0, length: (line as NSString).length))
+        else { return nil }
+        return (line as NSString).substring(with: box.range(at: 1)) != " "
+    }
+
+    /// A new id for a to-do line: six letters and digits.
+    public static func newTodoID() -> String {
+        let characters = Array("abcdefghijklmnopqrstuvwxyz0123456789")
+        return String((0 ..< 6).map { _ in characters.randomElement() ?? "a" })
+    }
+
     // MARK: - Private
 
+    private static let todoID = regex(#" \^([a-z0-9]{6})$"#)
     private static let tag = regex(#"(?<![\p{L}\p{N}_#/&])#(\p{L}[\p{L}\p{N}_\-]*)"#)
     private static let link = regex(#"\[\[([^\[\]\n]+)\]\]"#)
     private static let heading = regex(#"^(#{1,3}) +(?=\S)"#)
@@ -110,6 +206,15 @@ public enum NoteText {
         return []
     }
 
+    /// The line around `location`, without its line break.
+    private static func lineRange(at location: Int, in string: NSString) -> NSRange {
+        var start = 0
+        var end = 0
+        var contentsEnd = 0
+        string.getLineStart(&start, end: &end, contentsEnd: &contentsEnd, for: NSRange(location: location, length: 0))
+        return NSRange(location: start, length: contentsEnd - start)
+    }
+
     private static func isHeading(_ line: Substring) -> Bool {
         let text = String(line)
         return heading.firstMatch(in: text, range: NSRange(location: 0, length: (text as NSString).length)) != nil
@@ -118,7 +223,7 @@ public enum NoteText {
     /// A line without its leading Markdown and link brackets.
     private static func plain(_ line: String) -> String {
         var text = line
-        for pattern in [heading, checkbox, bullet] {
+        for pattern in [heading, checkbox, bullet, todoID] {
             text = pattern.stringByReplacingMatches(
                 in: text,
                 range: NSRange(location: 0, length: (text as NSString).length),
@@ -148,6 +253,8 @@ public struct NoteSpan: Hashable, Sendable {
         case tag
         /// `[[Title]]`, brackets included. `name` is the title.
         case link(name: String)
+        /// The ` ^id` that ties a line to its to-do. Hidden.
+        case todoID(String)
     }
 
     public var kind: Kind
@@ -157,4 +264,15 @@ public struct NoteSpan: Hashable, Sendable {
         self.kind = kind
         self.range = range
     }
+}
+
+/// A line made into a to-do, from `NoteText.todoLines(in:)`.
+public struct NoteTodoLine: Hashable, Sendable {
+    /// The id after its `^`.
+    public var id: String
+    public var isChecked: Bool
+    /// The whole line, without its line break.
+    public var line: NSRange
+    /// The ` ^id` at its end.
+    public var marker: NSRange
 }

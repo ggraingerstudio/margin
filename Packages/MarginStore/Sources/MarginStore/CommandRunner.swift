@@ -21,8 +21,8 @@ struct CommandRunner {
             try insert([item], at: placement)
         case let .stamp(items, placement):
             try insert(items, at: placement)
-        case let .promote(line, item, placement):
-            try promote(line, as: item, at: placement)
+        case let .promote(line, item, placement, body):
+            try promote(line, as: item, at: placement, body: body)
         case let .editText(id, text):
             try update(item(id)) { $0.text = text }
         case let .setState(id, state):
@@ -111,7 +111,7 @@ struct CommandRunner {
         }
     }
 
-    private mutating func insert(_ items: [NewItem], at placement: Placement, noteLine: Item.NoteLine? = nil) throws {
+    mutating func insert(_ items: [NewItem], at placement: Placement, noteLine: Item.NoteLine? = nil) throws {
         let depth = try depth(ofRowsIn: placement)
         guard items.allSatisfy({ depth + Self.height($0) <= Outline.maxDepth }) else { throw CommandError.tooDeep }
         let bounds = try bounds(for: placement)
@@ -136,13 +136,6 @@ struct CommandRunner {
             changes.append(RowChange(added: item.id, to: Item.databaseTableName, at: now))
             try insert(new.children, at: Placement(list: placement.listID, parent: item.id))
         }
-    }
-
-    private mutating func promote(_ line: Item.NoteLine, as item: NewItem, at placement: Placement) throws {
-        guard let note = try Note.fetchOne(db, id: line.noteID), note.record.deletedAt == nil else {
-            throw CommandError.notFound(line.noteID)
-        }
-        try insert([item], at: placement, noteLine: line)
     }
 
     private mutating func delete(_ item: Item) throws {
@@ -170,7 +163,8 @@ struct CommandRunner {
         }
     }
 
-    private mutating func setState(of item: Item, to state: Item.State) throws {
+    /// Checking a to-do made from a note checks its line there too, and the other way round.
+    mutating func setState(of item: Item, to state: Item.State, checkingNoteLine: Bool = true) throws {
         guard item.kind == .task else { throw CommandError.notATask }
         guard item.state != state else { return }
         if state == .done {
@@ -181,6 +175,10 @@ struct CommandRunner {
         try update(item) {
             $0.state = state
             $0.completedAt = state == .done ? now : nil
+        }
+        // Not kept for undo: undoing the to-do checks the line to match it again.
+        if checkingNoteLine, let line = item.noteLine {
+            try CommandLog.recheck(note: line.noteID, db)
         }
     }
 

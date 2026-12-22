@@ -63,7 +63,7 @@ Last checked against spec revision 20, Figma Concept UI and Linear on 2026-12-20
 | Feature | Figma | Trailer | How it works | Technology | Issue |
 | --- | --- | --- | --- | --- | --- |
 | N1 Notes index and editor | `26:2184`, `26:2394`, N1.1–N1.3 | 21–22 | New note (or ⌘N on the Notes tab) → title focused. Live Markdown: headings, bullets, `#tags`, `[[links]]`. Autosaves. | TextKit 2 `NSTextView` wrapped for SwiftUI | GGS-115 |
-| N2 Line → to-do | N2.1–N2.3 `51:6117` | 23–24 | ⌘↵ on a line promotes it to Today with a linked checkbox, and a new dot drops in. ⌘⇧↵ picks a list first. | `noteLineId` link in the store | GGS-117 |
+| N2 Line → to-do | N2.1–N2.3 `51:6117` | 23–24 | ⌘↵ on a line promotes it to Today with a linked checkbox, and a new dot drops in. ⌘⇧↵ picks a list first. | Built: hidden ` ^id` at the line's end + `noteLineId`; checks sync both ways | GGS-117 |
 | N3 Search and tags | N3.1–N3.2 `51:6592` | — | ⌘F or the search button. Notes and to-dos together, grouped, matches highlighted. `#` switches to tag chips. | FTS5 prefix search (< 50 ms for 10,000 notes) | GGS-116 |
 | N4 Pin and organize | N4.1–N4.2 `51:7005` | — | More: Pin, Add tag, Move into a list, Make every line a to-do, Copy link, Delete. Pinned notes show on Home. | `NSPasteboard`; needs `margin://` links | GGS-118 |
 | N5 Nested lists | To design | — | Tab / ⇧Tab nest list items up to 4 levels, with indent guides. | TextKit 2 paragraph indents | GGS-181 |

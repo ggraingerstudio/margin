@@ -1,6 +1,7 @@
 import AppKit
 import MarginDesign
 import MarginKit
+import MarginStore
 import SwiftUI
 
 /// A note's body: a TextKit 2 text view that styles its Markdown as you type (spec § Notes).
@@ -42,10 +43,12 @@ struct NoteTextView: NSViewRepresentable {
 
     func updateNSView(_ view: NoteBodyView, context: Context) {
         context.coordinator.parent = self
-        // Text set from outside, such as the note loading.
+        // Text set from outside, such as the note loading or a to-do checked in a list.
         if view.string != editor.body, !view.hasMarkedText() {
-            view.string = editor.body
-            view.invalidateIntrinsicContentSize()
+            view.show(editor.body)
+        }
+        if view.todos != editor.todos {
+            view.todos = editor.todos
         }
     }
 
@@ -63,6 +66,7 @@ struct NoteTextView: NSViewRepresentable {
             guard let view = notification.object as? NoteBodyView else { return }
             parent.editor.body = view.string
             parent.editor.wasTypedIn = true
+            parent.editor.listPicker = nil
             view.invalidateIntrinsicContentSize()
             updateLinkPicker(in: view)
         }
@@ -71,10 +75,30 @@ struct NoteTextView: NSViewRepresentable {
             guard let view = notification.object as? NoteBodyView else { return }
             view.highlightCaretLine()
             updateLinkPicker(in: view)
+            if let picker = parent.editor.listPicker,
+               view.selectedRange() != NSRange(location: picker.line, length: 0)
+            {
+                parent.editor.listPicker = nil
+            }
+        }
+
+        func textView(
+            _ view: NSTextView,
+            willChangeSelectionFromCharacterRange old: NSRange,
+            toCharacterRange new: NSRange
+        ) -> NSRange {
+            NoteBodyView.caretOutsideTodoIDs(from: old, to: new, in: view.string)
+        }
+
+        func textView(_ view: NSTextView, shouldChangeTextIn range: NSRange, replacementString _: String?) -> Bool {
+            NoteBodyView.editKeepsTodoIDs(range, in: view.string)
         }
 
         func textView(_ view: NSTextView, doCommandBy selector: Selector) -> Bool {
             if parent.editor.linkPicker != nil, handlePicker(selector, in: view) {
+                return true
+            }
+            if parent.editor.listPicker != nil, handleListPicker(selector) {
                 return true
             }
             if selector == #selector(NSResponder.insertNewline(_:)) {
@@ -117,9 +141,14 @@ struct NoteTextView: NSViewRepresentable {
         /// ↵ on a bullet or checkbox line starts another; on an empty one, ends the list.
         private func continueList(in view: NSTextView) -> Bool {
             let text = view.string as NSString
-            let caret = view.selectedRange()
+            var caret = view.selectedRange()
             guard caret.length == 0 else { return false }
             let line = text.lineRange(for: NSRange(location: caret.location, length: 0))
+            // At the end of a to-do line the caret sits before its hidden id: the new line goes
+            // after the id, so the id stays on its line.
+            if let todo = NoteText.todoLines(in: view.string).first(where: { $0.marker.location == caret.location }) {
+                caret = NSRange(location: NSMaxRange(todo.marker), length: 0)
+            }
             let content = text.substring(with: line).trimmingCharacters(in: .newlines)
             guard let marker = NoteStyle.listMarker(of: content) else { return false }
             if content == marker.trimmingCharacters(in: .whitespaces) || content == marker {
@@ -156,6 +185,20 @@ struct NoteTextView: NSViewRepresentable {
             )
         }
 
+        private func handleListPicker(_ selector: Selector) -> Bool {
+            switch selector {
+            case #selector(NSResponder.moveDown(_:)):
+                parent.editor.moveListHighlight(by: 1)
+            case #selector(NSResponder.moveUp(_:)):
+                parent.editor.moveListHighlight(by: -1)
+            case #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.insertTab(_:)):
+                parent.editor.pickList()
+            default:
+                return false
+            }
+            return true
+        }
+
         private func handlePicker(_ selector: Selector, in view: NSTextView) -> Bool {
             guard var picker = parent.editor.linkPicker else { return false }
             switch selector {
@@ -185,6 +228,24 @@ struct NoteTextView: NSViewRepresentable {
 
 /// The note body's text view. Sized to its text, so the panel scrolls rather than the view.
 final class NoteBodyView: NSTextView {
+    /// The to-dos made from its lines, by line id, for their list tags.
+    var todos: [String: NoteTodo] = [:] {
+        didSet { needsDisplay = true }
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        drawTodoTags()
+        drawCaretHint()
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        if toggleCheckbox(at: convert(event.locationInWindow, from: nil)) {
+            return
+        }
+        super.mouseDown(with: event)
+    }
+
     override var intrinsicContentSize: NSSize {
         guard let layout = textLayoutManager else { return super.intrinsicContentSize }
         layout.ensureLayout(for: layout.documentRange)
@@ -219,6 +280,7 @@ final class NoteBodyView: NSTextView {
         guard let layout = textLayoutManager, let content = textContentStorage,
               let storage = textStorage else { return }
         layout.removeRenderingAttribute(.foregroundColor, for: layout.documentRange)
+        needsDisplay = true
         guard window?.firstResponder === self, selectedRange().length == 0 else { return }
         let paragraph = (string as NSString).paragraphRange(for: selectedRange())
         storage.enumerateAttribute(.notePlain, in: paragraph) { value, range, _ in

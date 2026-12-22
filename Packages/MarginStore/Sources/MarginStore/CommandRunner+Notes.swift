@@ -19,6 +19,22 @@ extension CommandRunner {
         try syncTags(of: note)
     }
 
+    /// Makes a to-do from a note's line, saving the line marked as one first.
+    mutating func promote(
+        _ line: Item.NoteLine,
+        as item: NewItem,
+        at placement: Placement,
+        body: String?
+    ) throws {
+        guard let note = try Note.fetchOne(db, id: line.noteID), note.record.deletedAt == nil else {
+            throw CommandError.notFound(line.noteID)
+        }
+        if let body {
+            try editNote(note.id, title: note.title, body: body)
+        }
+        try insert([item], at: placement, noteLine: line)
+    }
+
     mutating func editNote(_ id: UUID, title: String, body: String) throws {
         guard let old = try Note.fetchOne(db, id: id), old.record.deletedAt == nil else {
             throw CommandError.notFound(id)
@@ -30,6 +46,25 @@ extension CommandRunner {
         new.record.updatedAt = now
         try save(new, over: old)
         try syncTags(of: new)
+        try syncTodos(from: old.body, to: new.body, in: id)
+    }
+
+    /// A to-do line checked or unchecked in the note does the same to its to-do. One that
+    /// can't be checked yet, with open subtasks, is left as it is.
+    private mutating func syncTodos(from oldBody: String, to newBody: String, in noteID: UUID) throws {
+        let before = Dictionary(NoteText.todoLines(in: oldBody).map { ($0.id, $0.isChecked) }) { first, _ in first }
+        for line in NoteText.todoLines(in: newBody) where before[line.id].map({ $0 != line.isChecked }) ?? false {
+            let tied = try Item.fetchAll(db, sql: """
+            SELECT * FROM item WHERE noteId = ? AND noteLineId = ? AND deletedAt IS NULL AND kind = 'task'
+            """, arguments: [noteID, line.id])
+            for item in tied {
+                do {
+                    try setState(of: item, to: line.isChecked ? .done : .open, checkingNoteLine: false)
+                } catch CommandError.openSubtasks {
+                    continue
+                }
+            }
+        }
     }
 
     /// Links the note to the tags in its text, and unlinks the ones taken out. Tags are made
@@ -98,5 +133,37 @@ struct NoteTagRecord: Identifiable, Hashable, FetchableRecord, PersistableRecord
         container["noteId"] = noteID
         container["tagId"] = tagID
         record.encode(to: &container)
+    }
+}
+
+extension CommandLog {
+    /// Undo writes back a note's whole text, which can undo a check made on one of its
+    /// to-do lines since. A to-do's own state wins: each line is checked to match it again.
+    static func recheckTodoLines(in changes: [RowChange], _ db: Database) throws {
+        var noteIDs = Set(changes.filter { $0.table == Note.databaseTableName }.map(\.id))
+        for change in changes where change.table == Item.databaseTableName {
+            if let noteID = try UUID.fetchOne(db, sql: "SELECT noteId FROM item WHERE id = ?", arguments: [change.id]) {
+                noteIDs.insert(noteID)
+            }
+        }
+        for id in noteIDs {
+            try recheck(note: id, db)
+        }
+    }
+
+    /// Checks each of the note's to-do lines to match its to-do.
+    static func recheck(note id: UUID, _ db: Database) throws {
+        guard let note = try Note.fetchOne(db, id: id) else { return }
+        var body = note.body
+        let items = try Item.fetchAll(db, sql: """
+        SELECT * FROM item WHERE noteId = ? AND deletedAt IS NULL AND kind = 'task'
+        """, arguments: [id])
+        for item in items {
+            guard let line = item.noteLine else { continue }
+            body = NoteText.setChecked(item.state != .open, lineID: line.lineID, in: body) ?? body
+        }
+        if body != note.body {
+            try db.execute(sql: "UPDATE note SET body = ? WHERE id = ?", arguments: [body, id])
+        }
     }
 }

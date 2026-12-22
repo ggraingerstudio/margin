@@ -41,6 +41,7 @@ final class PanelController {
         home = HomeModel(database: database, commands: commands, toasts: model.toasts)
         lists = ListsModel(database: database, commands: commands, toasts: model.toasts, home: home)
         notes = NotesModel(database: database, commands: commands, toasts: model.toasts)
+        notes.lists = { [home] in home.lists }
         panel = NotchPanel(contentRect: geometry.closedFrame)
 
         let hosting = NotchHostingView(rootView: NotchView(
@@ -315,7 +316,7 @@ final class PanelController {
             handleEscape()
             return true
         }
-        if handleMenuKey(event) || handleCaptureKey(event) {
+        if handleMenuKey(event) || handleCaptureKey(event) || handleNoteLineKey(event) {
             return true
         }
         if case .list = model.router.current, lists.editor.handle(event, in: panel.firstResponder as? NSTextView) {

@@ -31,8 +31,9 @@ public enum Command: Hashable, Sendable {
     case addSection(NewItem, to: Placement)
     /// Adds a template's lines, with their dates already worked out.
     case stamp([NewItem], to: Placement)
-    /// Makes a to-do from a line in a note, linked to that line.
-    case promote(line: Item.NoteLine, NewItem, to: Placement)
+    /// Makes a to-do from a line in a note, linked to that line. `body` is the note's text
+    /// with the line marked as a to-do, saved with it so one undo takes back both.
+    case promote(line: Item.NoteLine, NewItem, to: Placement, body: String? = nil)
     /// Adds an empty list after the others. The caller picks the id, to open it right away.
     case addList(id: UUID, title: String)
     case renameList(UUID, title: String)
