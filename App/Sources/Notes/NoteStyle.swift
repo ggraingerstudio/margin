@@ -21,6 +21,8 @@ extension NSAttributedString.Key {
 enum NoteStyle {
     /// Space after each line, the gap between Figma's text rows.
     static let paragraphGap: CGFloat = 10
+    /// The margin left of the text (and right of it), where a click picks whole lines.
+    static let gutter: CGFloat = 20
     static let lineHeight: CGFloat = 17
     static let caretLineColor = NSColor(Color.Margin.textPrimary)
     /// How far each list level steps in (Figma N5.1).

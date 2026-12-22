@@ -167,6 +167,8 @@ Folders keep notes together, like a **Standups** folder with one note a day. Cli
 | ⌘⇧↵ on a line | Choose which list it goes to first: ↑ ↓ choose, ↵ picks, Esc closes |
 | ⌘↵ on a to-do line | Checks or unchecks it |
 
+**Picking lines.** Point just left of a line and a handle appears; click it to pick the whole line. Drag, or shift-click another line's handle, to pick everything between. Right-click (or two-finger click) picked lines, or any line, for a menu: **Convert to list** (or **Convert group to list**) makes them to-dos in a new list named for the heading above, or in a list you choose; **Turn into** makes them headings, bullets, checkboxes or plain text; **Check**, **Uncheck**, **Indent**, **Outdent**, **Copy** and **Delete** do what they say. ⌘Z or the toast's Undo takes any of it back.
+
 A linked to-do looks like a task row. Long ones end in "…" until you click into them. To delete one, first delete its words; then press Delete again and hold it until the red bar fills. A quick press does nothing. Its task goes too, and the toast's Undo brings both back.
 
 To change which list a to-do is in, click its list tag on the right ("→ Today") and pick another.

@@ -28,7 +28,8 @@ struct NoteTextView: NSViewRepresentable {
         view.isAutomaticQuoteSubstitutionEnabled = false
         view.isAutomaticDashSubstitutionEnabled = false
         view.isAutomaticTextReplacementEnabled = false
-        view.textContainerInset = .zero
+        // A margin on the left, where a click picks a whole line.
+        view.textContainerInset = NSSize(width: NoteStyle.gutter, height: 0)
         view.textContainer?.lineFragmentPadding = 0
         view.textContainer?.widthTracksTextView = true
         view.isVerticallyResizable = false
@@ -38,6 +39,7 @@ struct NoteTextView: NSViewRepresentable {
         view.typingAttributes = NoteStyle.body
         view.string = editor.body
         editor.textView = view
+        view.lineMenu = { [weak editor] in editor?.lineMenu() }
         view.onShortcut = { [weak editor] shortcut in
             switch shortcut {
             case .checkbox: editor?.toggle(.checkbox)
@@ -83,6 +85,7 @@ struct NoteTextView: NSViewRepresentable {
             guard let view = notification.object as? NoteBodyView else { return }
             view.highlightCaretLine()
             view.wrapCaretTodo()
+            view.updateSelectionLook()
             updateLinkPicker(in: view)
             parent.editor.updateCaretLine()
             if let picker = parent.editor.listPicker,
@@ -294,199 +297,4 @@ struct NoteTextView: NSViewRepresentable {
         let range = NSRange(location: picker.start, length: max(0, caret - picker.start))
         view.insertText("[[\(title)]]", replacementRange: range)
     }
-}
-
-/// The note body's text view. Sized to its text, so the panel scrolls rather than the view.
-final class NoteBodyView: NSTextView {
-    /// The to-dos made from its lines, by line id, for their list tags.
-    var todos: [String: NoteTodo] = [:] {
-        didSet { needsDisplay = true }
-    }
-
-    /// Delete held on linked to-do lines (spec N2): which lines, and since when.
-    var hold: TodoHold? {
-        didSet { needsDisplay = true }
-    }
-
-    var holdTimer: Timer?
-    /// The delete key that finished a hold, ignored until it's let go so its repeats don't
-    /// delete more.
-    var spentKey: UInt16?
-
-    override func draw(_ dirtyRect: NSRect) {
-        super.draw(dirtyRect)
-        drawTodoRows()
-        drawIndentGuides()
-        drawCheckboxes()
-        drawTodoTags()
-        drawCaretHint()
-    }
-
-    /// ⇧⌘L or ⌘K was pressed in the text.
-    var onShortcut: ((NoteShortcut) -> Void)?
-
-    override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        guard window?.firstResponder === self else { return super.performKeyEquivalent(with: event) }
-        let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        let key = event.charactersIgnoringModifiers?.lowercased()
-        if modifiers == [.command, .shift], key == "l" {
-            onShortcut?(.checkbox)
-            return true
-        }
-        if modifiers == .command, key == "k" {
-            onShortcut?(.link)
-            return true
-        }
-        return super.performKeyEquivalent(with: event)
-    }
-
-    /// A to-do's list tag was clicked: its line id, and where the tag is.
-    var onTodoTagClick: ((String, NSRect) -> Void)?
-    /// The to-do line whose list tag the pointer is on.
-    var hoveredTag: String? {
-        didSet {
-            if hoveredTag != oldValue {
-                needsDisplay = true
-            }
-        }
-    }
-
-    override func keyDown(with event: NSEvent) {
-        if holdDelete(event) {
-            return
-        }
-        super.keyDown(with: event)
-    }
-
-    override func keyUp(with event: NSEvent) {
-        if releaseDelete(event) {
-            return
-        }
-        super.keyUp(with: event)
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        let point = convert(event.locationInWindow, from: nil)
-        if toggleCheckbox(at: point) || clickTodoTag(at: point) {
-            return
-        }
-        super.mouseDown(with: event)
-    }
-
-    override func mouseMoved(with event: NSEvent) {
-        let point = convert(event.locationInWindow, from: nil)
-        hoveredTag = todoTags().first { $0.rect.contains(point) }?.lineID
-        hoveredRow = todoRows().first { $0.rect.contains(point) }?.lineID
-        if hoveredTag != nil {
-            NSCursor.pointingHand.set()
-        } else {
-            super.mouseMoved(with: event)
-        }
-    }
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if !trackingAreas.contains(where: { $0.owner === self && $0.userInfo?["tags"] != nil }) {
-            addTrackingArea(NSTrackingArea(
-                rect: .zero,
-                options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect],
-                owner: self,
-                userInfo: ["tags": true]
-            ))
-        }
-    }
-
-    /// The linked to-do line the pointer is on, drawn lighter.
-    var hoveredRow: String? {
-        didSet {
-            if hoveredRow != oldValue {
-                needsDisplay = true
-            }
-        }
-    }
-
-    override func mouseExited(with event: NSEvent) {
-        hoveredTag = nil
-        hoveredRow = nil
-        super.mouseExited(with: event)
-    }
-
-    override var intrinsicContentSize: NSSize {
-        guard let layout = textLayoutManager else { return super.intrinsicContentSize }
-        layout.ensureLayout(for: layout.documentRange)
-        let height = max(layout.usageBoundsForTextContainer.height, NoteStyle.lineHeight)
-        return NSSize(width: NSView.noIntrinsicMetric, height: ceil(height))
-    }
-
-    override func setFrameSize(_ size: NSSize) {
-        let widthChanged = size.width != frame.width
-        super.setFrameSize(size)
-        if widthChanged {
-            invalidateIntrinsicContentSize()
-        }
-    }
-
-    override func becomeFirstResponder() -> Bool {
-        let became = super.becomeFirstResponder()
-        highlightCaretLine()
-        return became
-    }
-
-    override func resignFirstResponder() -> Bool {
-        cancelHold()
-        let resigned = super.resignFirstResponder()
-        if resigned, let layout = textLayoutManager {
-            layout.removeRenderingAttribute(.foregroundColor, for: layout.documentRange)
-        }
-        return resigned
-    }
-
-    /// The line being written is brighter than the rest (Figma N1.3).
-    func highlightCaretLine() {
-        guard let layout = textLayoutManager, let content = textContentStorage,
-              let storage = textStorage else { return }
-        layout.removeRenderingAttribute(.foregroundColor, for: layout.documentRange)
-        needsDisplay = true
-        guard window?.firstResponder === self, selectedRange().length == 0 else { return }
-        let paragraph = (string as NSString).paragraphRange(for: selectedRange())
-        storage.enumerateAttribute(.notePlain, in: paragraph) { value, range, _ in
-            guard value != nil, let textRange = content.textRange(for: range) else { return }
-            layout.addRenderingAttribute(.foregroundColor, value: NoteStyle.caretLineColor, for: textRange)
-        }
-    }
-
-    /// Where the caret is drawn, in this view.
-    func caretRect(at location: Int) -> CGRect {
-        guard let content = textContentStorage, let layout = textLayoutManager,
-              let position = content.location(content.documentRange.location, offsetBy: location)
-        else { return .zero }
-        var rect = CGRect.zero
-        layout
-            .enumerateTextSegments(
-                in: NSTextRange(location: position),
-                type: .selection,
-                options: []
-            ) { _, frame, _, _ in
-                rect = frame
-                return false
-            }
-        return rect
-    }
-}
-
-private extension NSTextContentStorage {
-    func textRange(for range: NSRange) -> NSTextRange? {
-        guard let start = location(documentRange.location, offsetBy: range.location),
-              let end = location(start, offsetBy: range.length)
-        else { return nil }
-        return NSTextRange(location: start, end: end)
-    }
-}
-
-/// Keys for the toolbar's Checkbox and Link (spec N10).
-enum NoteShortcut {
-    /// ⇧⌘L, as in Apple Notes.
-    case checkbox
-    /// ⌘K: a link to a note, from the words picked if there are any.
-    case link
 }

@@ -88,6 +88,34 @@ struct NoteTests {
         #expect(try await openTasks(in: id) == 1)
     }
 
+    @Test func convertsLinesToANewListWithOneUndo() async throws {
+        let id = UUID()
+        let list = UUID()
+        try await log.perform(.addNote(id: id, title: "Trip", body: "Pack\nBook"))
+        let lines = [
+            NotePromotion(lineID: "aaa111", item: NewItem(text: "Pack")),
+            NotePromotion(lineID: "bbb222", item: NewItem(text: "Book")),
+        ]
+        let body = "- [ ] Pack ^aaa111\n- [ ] Book ^bbb222"
+        let entry = try await log.perform(
+            .promoteLines(note: id, lines, to: Placement(list: list), body: body, newList: "Trip")
+        )
+        let texts = try await database.writer.read {
+            try String.fetchAll(
+                $0,
+                sql: "SELECT text FROM item WHERE listId = ? AND deletedAt IS NULL ORDER BY sortKey",
+                arguments: [list]
+            )
+        }
+        #expect(texts == ["Pack", "Book"])
+        try await log.undo(entry?.id)
+        #expect(try await openTasks(in: id) == 0)
+        let lists = try await database.writer.read {
+            try Int.fetchOne($0, sql: "SELECT count(*) FROM list WHERE id = ? AND deletedAt IS NULL", arguments: [list])
+        }
+        #expect(lists == 0)
+    }
+
     @Test func streamsOneNote() async throws {
         let id = UUID()
         var updates = database.note(id).makeAsyncIterator()

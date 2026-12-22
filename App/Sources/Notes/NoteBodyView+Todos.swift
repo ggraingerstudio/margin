@@ -109,7 +109,7 @@ extension NoteBodyView {
             let width = min(ceil(label.size().width) + 16, NoteStyle.todoTagRoom - 8)
             return TodoTag(
                 lineID: line.id,
-                rect: NSRect(x: bounds.maxX - width, y: row.midY - 9, width: width, height: 18),
+                rect: NSRect(x: textRight - width, y: row.midY - 9, width: width, height: 18),
                 label: label
             )
         }
@@ -164,8 +164,8 @@ extension NoteBodyView {
             .foregroundColor: NSColor(Color.Margin.textMuted),
         ]))
         let size = hint.size()
-        guard row.maxX + 24 + size.width <= bounds.maxX else { return }
-        hint.draw(at: NSPoint(x: bounds.maxX - size.width, y: row.midY - size.height / 2))
+        guard row.maxX + 24 + size.width <= textRight else { return }
+        hint.draw(at: NSPoint(x: textRight - size.width, y: row.midY - size.height / 2))
     }
 
     /// Keeps the caret out of a to-do line's hidden id: it stops before it, or jumps over it

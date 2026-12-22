@@ -20,7 +20,7 @@ extension NoteBodyView {
                 let minY = top.minY - NoteStyle.paragraphGap / 2
                 let maxY = max(bottom.maxY, top.maxY) + NoteStyle.paragraphGap / 2
                 for depth in 0 ..< level {
-                    let x = CGFloat(depth) * NoteStyle.levelIndent + bullet / 2
+                    let x = self.textLeft + CGFloat(depth) * NoteStyle.levelIndent + bullet / 2
                     NSRect(x: floor(x), y: minY, width: 1, height: maxY - minY).fill()
                 }
             }

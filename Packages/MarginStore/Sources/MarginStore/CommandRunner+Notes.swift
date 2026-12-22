@@ -36,6 +36,37 @@ extension CommandRunner {
         try insert([item], at: placement, noteLine: line)
     }
 
+    /// Note lines made into to-dos: one, or several at once.
+    mutating func runPromote(_ command: Command) throws {
+        switch command {
+        case let .promote(line, item, placement, body):
+            try promote(line, as: item, at: placement, body: body)
+        case let .promoteLines(note, lines, placement, body, newList):
+            try promote(lines, of: note, at: placement, body: body, newList: newList)
+        default:
+            break
+        }
+    }
+
+    mutating func promote(
+        _ lines: [NotePromotion],
+        of noteID: UUID,
+        at placement: Placement,
+        body: String,
+        newList: String?
+    ) throws {
+        guard let note = try Note.fetchOne(db, id: noteID), note.record.deletedAt == nil else {
+            throw CommandError.notFound(noteID)
+        }
+        if let newList {
+            try addList(placement.listID, title: newList)
+        }
+        try editNote(note.id, title: note.title, body: body)
+        for line in lines {
+            try insert([line.item], at: placement, noteLine: Item.NoteLine(noteID: noteID, lineID: line.lineID))
+        }
+    }
+
     mutating func editNote(_ id: UUID, title: String, body: String) throws {
         guard let old = try Note.fetchOne(db, id: id), old.record.deletedAt == nil else {
             throw CommandError.notFound(id)

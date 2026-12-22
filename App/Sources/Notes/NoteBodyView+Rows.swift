@@ -44,12 +44,15 @@ extension NoteBodyView {
             let paragraph = text.paragraphRange(for: line.line)
             let style = textStorage?.attribute(.paragraphStyle, at: paragraph.location, effectiveRange: nil)
                 as? NSParagraphStyle
-            let left = max((style?.firstLineHeadIndent ?? NoteStyle.todoRowInset) - NoteStyle.todoRowInset, 0)
+            let left = textLeft + max(
+                (style?.firstLineHeadIndent ?? NoteStyle.todoRowInset) - NoteStyle.todoRowInset,
+                0
+            )
             let inset = NoteStyle.todoRowInset / 2
             let rect = NSRect(
                 x: left,
                 y: top.minY - inset,
-                width: bounds.maxX - left,
+                width: textRight - left,
                 height: max(bottom.maxY, top.maxY) - top.minY + inset * 2
             )
             return LinkedTodoRow(lineID: line.id, rect: rect)

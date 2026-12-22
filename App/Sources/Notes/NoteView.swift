@@ -32,7 +32,8 @@ struct NoteView: View {
                         onOpenLink: openLink
                     )
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 8)
+                    // The text's margins are inside the view, so the words stay where they were.
+                    .padding(.horizontal, 8 - NoteStyle.gutter)
                     // The room under the text is part of it: a click there types at the end.
                     Color.clear
                         .frame(maxHeight: .infinity)

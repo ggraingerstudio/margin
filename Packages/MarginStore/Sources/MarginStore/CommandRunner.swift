@@ -21,8 +21,8 @@ struct CommandRunner {
             try insert([item], at: placement)
         case let .stamp(items, placement):
             try insert(items, at: placement)
-        case let .promote(line, item, placement, body):
-            try promote(line, as: item, at: placement, body: body)
+        case .promote, .promoteLines:
+            try runPromote(command)
         case let .editText(id, text):
             try update(item(id)) { $0.text = text }
         case let .setState(id, state):
@@ -235,7 +235,7 @@ struct CommandRunner {
 
     // MARK: - Lists
 
-    private mutating func addList(_ id: UUID, title: String) throws {
+    mutating func addList(_ id: UUID, title: String) throws {
         // Deleted lists count too: they keep their place for undo.
         let last = try TaskList.order(Column("sortKey").desc).fetchOne(db)
         let list = TaskList(

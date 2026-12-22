@@ -34,6 +34,9 @@ public enum Command: Hashable, Sendable {
     /// Makes a to-do from a line in a note, linked to that line. `body` is the note's text
     /// with the line marked as a to-do, saved with it so one undo takes back both.
     case promote(line: Item.NoteLine, NewItem, to: Placement, body: String? = nil)
+    /// Makes to-dos from several lines of a note at once, in order, with one undo for all.
+    /// With `newList`, first adds a list of that title with `placement`'s list id.
+    case promoteLines(note: UUID, [NotePromotion], to: Placement, body: String, newList: String? = nil)
     /// Adds an empty list after the others. The caller picks the id, to open it right away.
     case addList(id: UUID, title: String)
     case renameList(UUID, title: String)
@@ -98,6 +101,17 @@ public struct NewItem: Hashable, Sendable {
         self.due = due
         self.priority = priority
         self.children = children
+    }
+}
+
+/// A line of a note made into a to-do by `Command.promoteLines`.
+public struct NotePromotion: Hashable, Sendable {
+    public var lineID: String
+    public var item: NewItem
+
+    public init(lineID: String, item: NewItem) {
+        self.lineID = lineID
+        self.item = item
     }
 }
 
