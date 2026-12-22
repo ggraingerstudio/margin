@@ -33,8 +33,6 @@ struct NoteView: View {
                     )
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 8)
-                    // Under the text rather than floating, so the panel grows to fit it.
-                    picker
                     // The room under the text is part of it: a click there types at the end.
                     Color.clear
                         .frame(maxHeight: .infinity)
@@ -55,6 +53,11 @@ struct NoteView: View {
         .padding(.horizontal, NotchMetrics.panelPadding)
         .padding(.bottom, NotchMetrics.panelPadding)
         .modifier(AtLeast(height: minHeight))
+        // The `[[` and list pickers float in their own window, so the panel never cuts them off.
+        .onChange(of: NotePopover.Placement(editor), initial: true) { _, placement in
+            NotePopoverWindow.shared.update(placement, editor: editor)
+        }
+        .onDisappear { NotePopoverWindow.shared.hide() }
         .task(id: editor.id) {
             _ = await editor.load()
             // A dated note already has its title, so it starts in the text.
@@ -104,30 +107,6 @@ struct NoteView: View {
         }
     }
 
-    @ViewBuilder
-    private var picker: some View {
-        if let picker = editor.linkPicker {
-            NotePickerList(
-                rows: picker.matches,
-                highlighted: picker.highlighted,
-                empty: picker.query.isEmpty ? "No other notes" : "No note called “\(picker.query)”",
-                label: "Link to a note"
-            ) { index in
-                guard let view = editor.textView else { return }
-                NoteTextView.insertLink(picker.matches[index], picker: picker, in: view)
-            }
-            .padding(.leading, 8 + min(picker.caret.minX, 200))
-        } else if let picker = editor.listPicker {
-            NotePickerList(
-                rows: picker.lists.map { "→ " + $0.displayTitle },
-                highlighted: picker.highlighted,
-                empty: "No lists",
-                label: picker.moving == nil ? "Add to a list" : "Move to a list"
-            ) { editor.pickList(at: $0) }
-                .padding(.leading, 8 + min(picker.caret.minX, picker.moving == nil ? 200 : 360))
-        }
-    }
-
     /// "New note", or "Edited 2m ago · #team".
     private func detail(now: Date) -> String {
         guard editor.isSaved, let updatedAt = editor.updatedAt else { return "New note" }
@@ -155,54 +134,6 @@ struct NoteView: View {
     private func openLink(_ title: String) {
         editor.saveNow()
         Task { await onOpenNote(model.noteID(titled: title)) }
-    }
-}
-
-/// Choices under the caret: the notes a `[[` could link to, or the lists ⌘⇧↵ could send a
-/// line to. ↑ ↓ choose, ↵ or Tab picks, Esc closes.
-private struct NotePickerList: View {
-    let rows: [String]
-    let highlighted: Int
-    let empty: String
-    let label: String
-    let onPick: (Int) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            if rows.isEmpty {
-                Text(empty)
-                    .marginText(.small)
-                    .foregroundStyle(Color.Margin.textMuted)
-                    .padding(.horizontal, 8)
-                    .frame(height: 26)
-            }
-            ForEach(Array(rows.enumerated()), id: \.offset) { index, title in
-                Button { onPick(index) } label: {
-                    Text(title)
-                        .marginText(.small)
-                        .foregroundStyle(Color.Margin.textPrimary)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 8)
-                        .frame(height: 26)
-                        .background(
-                            index == highlighted ? Color.Margin.stateHover : .clear,
-                            in: RoundedRectangle(cornerRadius: Size.radiusMd, style: .continuous)
-                        )
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(4)
-        .frame(width: 240, alignment: .leading)
-        .background(Color.Margin.bgRaised, in: RoundedRectangle(cornerRadius: NotchMetrics.cardRadius))
-        .overlay {
-            RoundedRectangle(cornerRadius: NotchMetrics.cardRadius)
-                .strokeBorder(Color.Margin.borderRule, lineWidth: 1)
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(label)
     }
 }
 

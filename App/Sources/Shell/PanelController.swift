@@ -181,6 +181,9 @@ final class PanelController {
         guard model.isOpen else { return }
         removeMonitors()
         notes.saveOpenNote()
+        notes.editor?.linkPicker = nil
+        notes.editor?.listPicker = nil
+        NotePopoverWindow.shared.hide()
         model.toasts.dismiss()
         lists.menu.close()
         model.keys.select(nil)
@@ -193,14 +196,14 @@ final class PanelController {
         }
     }
 
-    /// Sizes the open panel to its screen, up to the bottom of the display; past that the
-    /// screen scrolls. An open menu can ask for more.
+    /// Sizes the open panel to its screen, up to `tallestPanel`; past that the screen scrolls.
+    /// An open menu can ask for more, up to the same height.
     /// Keeps the Notes page's height, so a note opened from it stays as tall.
     private func rememberNotesHeight(_ height: CGFloat) {
         guard model.router.current == .notes else { return }
         let geometry = model.geometry
         let chrome = geometry.notch.height + geometry.metrics.chinHeight + Size.navRowHeight
-        let room = geometry.screenFrame.height - ToastMetrics.windowSpace - chrome
+        let room = Self.tallestPanel(geometry) - chrome
         model.noteScreenHeight = min(max(height, NotchMetrics.noteMinScreenHeight), room).rounded(.down)
     }
 
@@ -208,7 +211,7 @@ final class PanelController {
         guard screenHeight > 0 else { return }
         let geometry = model.geometry
         let chrome = geometry.notch.height + geometry.metrics.chinHeight + Size.navRowHeight
-        let tallest = geometry.screenFrame.height - ToastMetrics.windowSpace
+        let tallest = Self.tallestPanel(geometry)
         let panelHeight = min(max(chrome + screenHeight, menuHeight), tallest).rounded(.up)
         let panelWidth = if case .note = model.router.current {
             NotchMetrics.notePanelWidth
@@ -477,5 +480,14 @@ final class NotchHostingView<Content: View>: NSHostingView<Content> {
         if event.trackingArea === hoverArea {
             onHoverChange?(false)
         }
+    }
+}
+
+extension PanelController {
+    /// The open panel stops about two thirds of the way down the display, as tall as Home
+    /// with a full day; past that its screen scrolls.
+    static func tallestPanel(_ geometry: NotchGeometry) -> CGFloat {
+        let full = geometry.screenFrame.height
+        return min((full * 2 / 3).rounded(.down), full - ToastMetrics.windowSpace)
     }
 }

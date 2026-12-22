@@ -1,0 +1,231 @@
+import AppKit
+import MarginDesign
+import SwiftUI
+
+/// The `[[` link picker or the list picker, under the caret or the list tag it's for.
+struct NotePopover: View {
+    let editor: NoteEditor
+
+    /// Where the open picker goes, and how many rows it has; nil when none is open.
+    struct Placement: Equatable {
+        var anchor: CGRect
+        var rows: Int
+        var alignsRight: Bool
+
+        @MainActor init?(_ editor: NoteEditor) {
+            if let picker = editor.linkPicker {
+                self.init(anchor: picker.caret, rows: picker.matches.count, alignsRight: false)
+            } else if let picker = editor.listPicker {
+                self.init(anchor: picker.caret, rows: picker.lists.count, alignsRight: picker.moving != nil)
+            } else {
+                return nil
+            }
+        }
+
+        init(anchor: CGRect, rows: Int, alignsRight: Bool) {
+            self.anchor = anchor
+            self.rows = rows
+            self.alignsRight = alignsRight
+        }
+    }
+
+    var body: some View {
+        if let picker = editor.linkPicker {
+            NotePickerList(
+                rows: picker.matches,
+                highlighted: picker.highlighted,
+                empty: picker.query.isEmpty ? "No other notes" : "No note called “\(picker.query)”",
+                label: "Link to a note"
+            ) { index in
+                guard let view = editor.textView else { return }
+                NoteTextView.insertLink(picker.matches[index], picker: picker, in: view)
+            }
+        } else if let picker = editor.listPicker {
+            NotePickerList(
+                rows: picker.lists.map { "→ " + $0.displayTitle },
+                highlighted: picker.highlighted,
+                empty: "No lists",
+                label: picker.moving == nil ? "Add to a list" : "Move to a list"
+            ) { editor.pickList(at: $0) }
+        }
+    }
+}
+
+/// A window over the panel for the note's pickers. It never takes the keyboard, so typing
+/// and ↑ ↓ ↵ stay with the note.
+@MainActor
+final class NotePopoverWindow {
+    static let shared = NotePopoverWindow()
+
+    private let window: NSPanel
+    private let host = PopoverHostingView(rootView: AnyView(EmptyView()))
+
+    private init() {
+        window = PopoverPanel(
+            contentRect: .zero,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: true
+        )
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = true
+        window.isReleasedWhenClosed = false
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        window.contentView = host
+    }
+
+    func update(_ placement: NotePopover.Placement?, editor: NoteEditor) {
+        guard let placement, let view = editor.textView, let parent = view.window, parent.isVisible else {
+            return hide()
+        }
+        host.rootView = AnyView(NotePopover(editor: editor))
+        host.rows = placement.rows
+        host.pick = { [weak editor] row in editor?.pickRow(row) }
+        host.highlight = { [weak editor] row in editor?.highlightRow(row) }
+        host.layoutSubtreeIfNeeded()
+        let size = host.fittingSize
+        let anchor = parent.convertToScreen(view.convert(placement.anchor, to: nil))
+        let room = parent.screen?.visibleFrame ?? parent.frame
+        let wanted = placement.alignsRight ? anchor.maxX - size.width : anchor.minX - 8
+        let x = min(max(wanted, room.minX + 4), room.maxX - size.width - 4)
+        // Under the anchor; over it when there's no room under it on the screen.
+        let below = anchor.minY - 4 - size.height
+        let y = below >= room.minY + 4 ? below : anchor.maxY + 4
+        window.level = parent.level
+        window.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
+        if window.parent !== parent {
+            window.parent?.removeChildWindow(window)
+            parent.addChildWindow(window, ordered: .above)
+        }
+        window.orderFront(nil)
+    }
+
+    func hide() {
+        window.parent?.removeChildWindow(window)
+        window.orderOut(nil)
+    }
+}
+
+/// Its window is never the key one, where SwiftUI buttons don't answer clicks, so it takes
+/// the clicks and hovering itself and hands them to the rows.
+private final class PopoverHostingView: NSHostingView<AnyView> {
+    var rows = 0
+    var pick: (Int) -> Void = { _ in }
+    var highlight: (Int) -> Void = { _ in }
+
+    override func acceptsFirstMouse(for _: NSEvent?) -> Bool {
+        true
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        for area in trackingAreas where area.owner === self {
+            removeTrackingArea(area)
+        }
+        addTrackingArea(NSTrackingArea(
+            rect: .zero,
+            options: [.mouseMoved, .activeAlways, .inVisibleRect],
+            owner: self
+        ))
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        if let row = row(at: event) {
+            pick(row)
+        }
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        if let row = row(at: event) {
+            highlight(row)
+        }
+    }
+
+    /// Rows are 26 tall and 2 apart, inside 4 of padding (NotePickerList).
+    private func row(at event: NSEvent) -> Int? {
+        let point = convert(event.locationInWindow, from: nil)
+        let fromTop = isFlipped ? point.y : bounds.height - point.y
+        let row = Int((fromTop - 4) / 28)
+        return fromTop >= 4 && (0 ..< rows).contains(row) ? row : nil
+    }
+}
+
+/// Clicks go to its rows without it becoming the key window.
+private final class PopoverPanel: NSPanel {
+    override var canBecomeKey: Bool {
+        false
+    }
+
+    override var canBecomeMain: Bool {
+        false
+    }
+}
+
+/// Choices under the caret: the notes a `[[` could link to, or the lists ⌘⇧↵ could send a
+/// line to. ↑ ↓ choose, ↵ or Tab picks, Esc closes.
+struct NotePickerList: View {
+    let rows: [String]
+    let highlighted: Int
+    let empty: String
+    let label: String
+    let onPick: (Int) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if rows.isEmpty {
+                Text(empty)
+                    .marginText(.small)
+                    .foregroundStyle(Color.Margin.textMuted)
+                    .padding(.horizontal, 8)
+                    .frame(height: 26)
+            }
+            ForEach(Array(rows.enumerated()), id: \.offset) { index, title in
+                Button { onPick(index) } label: {
+                    Text(title)
+                        .marginText(.small)
+                        .foregroundStyle(Color.Margin.textPrimary)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 8)
+                        .frame(height: 26)
+                        .background(
+                            index == highlighted ? Color.Margin.stateHover : .clear,
+                            in: RoundedRectangle(cornerRadius: Size.radiusMd, style: .continuous)
+                        )
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(4)
+        .frame(width: 240, alignment: .leading)
+        .background(Color.Margin.bgRaised, in: RoundedRectangle(cornerRadius: NotchMetrics.cardRadius))
+        .overlay {
+            RoundedRectangle(cornerRadius: NotchMetrics.cardRadius)
+                .strokeBorder(Color.Margin.borderRule, lineWidth: 1)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(label)
+    }
+}
+
+extension NoteEditor {
+    /// A click on a row of the open picker.
+    func pickRow(_ row: Int) {
+        if let picker = linkPicker, picker.matches.indices.contains(row), let view = textView {
+            NoteTextView.insertLink(picker.matches[row], picker: picker, in: view)
+        } else if listPicker != nil {
+            pickList(at: row)
+        }
+    }
+
+    /// The pointer over a row of the open picker.
+    func highlightRow(_ row: Int) {
+        if linkPicker != nil {
+            linkPicker?.highlighted = row
+        } else if listPicker != nil {
+            listPicker?.highlighted = row
+        }
+    }
+}
