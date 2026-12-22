@@ -337,13 +337,38 @@ final class NoteEditor {
     private func save() async {
         let current = (title: title, body: body)
         guard current != saved, isSaved || !isEmpty else { return }
+        let kept = Set(NoteText.todoLines(in: current.body).map(\.id))
+        let removed = NoteText.todoLines(in: saved.body).compactMap { kept.contains($0.id) ? nil : todos[$0.id] }
         saved = current
+        if isSaved, !removed.isEmpty {
+            // Its tasks go too: one step ⌘Z and the toast's Undo can take back.
+            await deleteTodos(removed, title: current.title, body: current.body)
+            return
+        }
         let command: Command = isSaved
             ? .editNote(id, title: current.title, body: current.body)
             : .addNote(id: id, title: current.title, body: current.body, folder: folderID)
         isSaved = true
         updatedAt = Date()
         await notes.perform(command)
+    }
+}
+
+private extension NoteEditor {
+    /// Saves text with linked to-do lines taken out, which deletes their tasks.
+    func deleteTodos(_ removed: [NoteTodo], title: String, body: String) async {
+        updatedAt = Date()
+        do {
+            let entry = try await notes.performUndoable(.editNote(id, title: title, body: body))
+            let message = removed.count == 1
+                ? "Deleted the to-do from \(removed[0].listTitle)"
+                : "Deleted \(removed.count) to-dos"
+            notes.toasts.show(message, undoes: entry?.id)
+        } catch {
+            NotesModel.log.error("Couldn't save the note: \(error.localizedDescription)")
+            NSSound.beep()
+            notes.toasts.show("Couldn't save the note. Try again.", icon: .none)
+        }
     }
 }
 

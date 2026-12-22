@@ -99,11 +99,12 @@ extension NoteBodyView {
             let row = caretRect(at: max(line.line.location, line.marker.location - 1))
             let isOpen = todo.state == .open
             let isHovered = line.id == hoveredTag
-            let label = NSAttributedString(string: "→ \(todo.listTitle)", attributes: [
+            let isHeld = hold?.lineIDs.contains(line.id) == true
+            let color = isHeld ? Color.Margin.statusOverdue
+                : isHovered ? Color.Margin.textPrimary : isOpen ? Color.Margin.textMuted : Color.Margin.textDim
+            let label = NSAttributedString(string: isHeld ? "Keep holding…" : "→ \(todo.listTitle)", attributes: [
                 .font: NoteStyle.font(.monoMeta),
-                .foregroundColor: NSColor(
-                    isHovered ? Color.Margin.textPrimary : isOpen ? Color.Margin.textMuted : Color.Margin.textDim
-                ),
+                .foregroundColor: NSColor(color),
             ])
             let width = min(ceil(label.size().width) + 16, NoteStyle.todoTagRoom - 8)
             return TodoTag(

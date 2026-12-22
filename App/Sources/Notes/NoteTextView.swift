@@ -280,8 +280,19 @@ final class NoteBodyView: NSTextView {
         didSet { needsDisplay = true }
     }
 
+    /// Delete held on linked to-do lines (spec N2): which lines, and since when.
+    var hold: TodoHold? {
+        didSet { needsDisplay = true }
+    }
+
+    var holdTimer: Timer?
+    /// The delete key that finished a hold, ignored until it's let go so its repeats don't
+    /// delete more.
+    var spentKey: UInt16?
+
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
+        drawTodoRows()
         drawIndentGuides()
         drawCheckboxes()
         drawTodoTags()
@@ -299,6 +310,20 @@ final class NoteBodyView: NSTextView {
         }
     }
 
+    override func keyDown(with event: NSEvent) {
+        if holdDelete(event) {
+            return
+        }
+        super.keyDown(with: event)
+    }
+
+    override func keyUp(with event: NSEvent) {
+        if releaseDelete(event) {
+            return
+        }
+        super.keyUp(with: event)
+    }
+
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         if toggleCheckbox(at: point) || clickTodoTag(at: point) {
@@ -310,6 +335,7 @@ final class NoteBodyView: NSTextView {
     override func mouseMoved(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         hoveredTag = todoTags().first { $0.rect.contains(point) }?.lineID
+        hoveredRow = todoRows().first { $0.rect.contains(point) }?.lineID
         if hoveredTag != nil {
             NSCursor.pointingHand.set()
         } else {
@@ -329,8 +355,18 @@ final class NoteBodyView: NSTextView {
         }
     }
 
+    /// The linked to-do line the pointer is on, drawn lighter.
+    var hoveredRow: String? {
+        didSet {
+            if hoveredRow != oldValue {
+                needsDisplay = true
+            }
+        }
+    }
+
     override func mouseExited(with event: NSEvent) {
         hoveredTag = nil
+        hoveredRow = nil
         super.mouseExited(with: event)
     }
 
@@ -356,6 +392,7 @@ final class NoteBodyView: NSTextView {
     }
 
     override func resignFirstResponder() -> Bool {
+        cancelHold()
         let resigned = super.resignFirstResponder()
         if resigned, let layout = textLayoutManager {
             layout.removeRenderingAttribute(.foregroundColor, for: layout.documentRange)

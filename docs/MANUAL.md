@@ -167,6 +167,8 @@ Folders keep notes together, like a **Standups** folder with one note a day. Cli
 | ⌘⇧↵ on a line | Choose which list it goes to first: ↑ ↓ choose, ↵ picks, Esc closes |
 | ⌘↵ on a to-do line | Checks or unchecks it |
 
+A linked to-do looks like a task row. To delete it, hold Delete at the start of its text until the red bar fills; a quick press does nothing. Its task goes too, and the toast's Undo brings both back.
+
 To change which list a to-do is in, click its list tag on the right ("→ Today") and pick another.
 
 In the list, a to-do made from a note shows the note's name beside it. Click it to open the note; Back takes you back to the list.

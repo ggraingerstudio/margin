@@ -29,6 +29,8 @@ enum NoteStyle {
     static let bullets = ["•", "◦", "▪", "•"]
     /// Room kept at the end of a to-do line for its list tag.
     static let todoTagRoom: CGFloat = 128
+    /// How far a linked to-do's row reaches past its text, left and above and below.
+    static let todoRowInset: CGFloat = 8
 
     static var body: [NSAttributedString.Key: Any] {
         [
@@ -157,6 +159,9 @@ enum NoteStyle {
         let style = (current ?? paragraph(indent: 0))
             .mutableCopy() as? NSMutableParagraphStyle ?? NSMutableParagraphStyle()
         style.tailIndent = -todoTagRoom
+        // Room inside the row it's drawn in, like a task in a list.
+        style.firstLineHeadIndent += todoRowInset
+        style.headIndent += todoRowInset
         storage.addAttribute(.paragraphStyle, value: style, range: line)
     }
 

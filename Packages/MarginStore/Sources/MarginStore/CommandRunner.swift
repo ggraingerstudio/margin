@@ -140,7 +140,7 @@ struct CommandRunner {
         }
     }
 
-    private mutating func delete(_ item: Item) throws {
+    mutating func delete(_ item: Item) throws {
         let now = now
         for row in try subtree(of: item) {
             try update(row) { $0.record.deletedAt = now }
@@ -216,7 +216,7 @@ struct CommandRunner {
         try move(item, to: Placement(list: item.listID, parent: parent.parentID, .after(parentID)))
     }
 
-    private mutating func update(_ item: Item, _ change: (inout Item) -> Void) throws {
+    mutating func update(_ item: Item, _ change: (inout Item) -> Void) throws {
         var new = item
         change(&new)
         guard new != item else { return }
