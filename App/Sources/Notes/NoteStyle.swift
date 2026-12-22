@@ -183,9 +183,13 @@ enum NoteStyle {
             // "- [ ] ": only the box shows, where the "[" is.
             let isChecked = !marker.contains("[ ]")
             storage.addAttributes(hidden, range: NSRange(location: symbolAt, length: 2))
+            // The font's box has sharp corners: it only keeps the space, and the text view
+            // draws Margin's checkbox over it (`drawCheckboxes`).
             storage.addAttributes([
-                .foregroundColor: muted,
+                .foregroundColor: NSColor.clear,
                 .noteGlyph: isChecked ? "☑" : "☐",
+                // Room for the drawn box and a gap after it.
+                .kern: 7,
             ], range: NSRange(location: symbolAt + 2, length: 1))
             storage.addAttributes(hidden, range: NSRange(location: symbolAt + 3, length: 2))
         } else {

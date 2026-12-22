@@ -55,6 +55,43 @@ extension NoteBodyView {
         return true
     }
 
+    /// Margin's rounded checkbox, the same as in lists, where each box's character is.
+    func drawCheckboxes() {
+        guard let storage = textStorage,
+              let open = NSImage(named: "icon-checkbox"),
+              let done = NSImage(named: "icon-checkbox-done")
+        else { return }
+        let side: CGFloat = 15
+        storage.enumerateAttribute(.noteGlyph, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
+            guard let glyph = value as? String, glyph == "☐" || glyph == "☑" else { return }
+            let start = caretRect(at: range.location)
+            guard start != .zero else { return }
+            // From where the box's character starts, so it never hangs past the left edge.
+            let box = NSRect(
+                x: max(start.minX, 1).rounded(),
+                y: (start.midY - side / 2).rounded(),
+                width: side,
+                height: side
+            )
+            if glyph == "☑" {
+                done.draw(in: box, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+            } else {
+                Self.draw(open, in: box, tint: NSColor(Color.Margin.textMuted))
+            }
+        }
+    }
+
+    private static func draw(_ image: NSImage, in rect: NSRect, tint: NSColor) {
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        context.saveGState()
+        context.beginTransparencyLayer(in: rect, auxiliaryInfo: nil)
+        image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        tint.setFill()
+        rect.fill(using: .sourceAtop)
+        context.endTransparencyLayer()
+        context.restoreGState()
+    }
+
     /// Each to-do line's list on its right: "→ Today".
     func drawTodoTags() {
         for line in NoteText.todoLines(in: string) {

@@ -282,6 +282,7 @@ final class NoteBodyView: NSTextView {
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         drawIndentGuides()
+        drawCheckboxes()
         drawTodoTags()
         drawCaretHint()
     }
