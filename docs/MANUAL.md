@@ -137,9 +137,10 @@ The Notes page shows **Pinned** notes, then **Recent** ones, with a search field
 | Key | Result |
 | --- | --- |
 | ⌘↵ on a line | It becomes a to-do in Today, with a linked checkbox. A new dot drops into the chin. |
-| ⌘⇧↵ on a line | Choose which list it goes to first |
+| ⌘⇧↵ on a line | Choose which list it goes to first: ↑ ↓ choose, ↵ picks, Esc closes |
+| ⌘↵ on a to-do line | Checks or unchecks it |
 
-Checking either copy, in the note or in the list, checks both.
+The line shows which list it went to on its right. Checking either copy, in the note or in the list, checks both, and so does clicking the box. Renaming the task in its list leaves the note's words as they are. The toast's Undo, or ⌘Z, takes back both the task and the line.
 
 ### Note More menu
 

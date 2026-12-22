@@ -1,0 +1,82 @@
+import AppKit
+import MarginKit
+import MarginStore
+
+/// Making a note's lines into to-dos (spec N2, Figma N2.1–N2.3).
+extension NoteEditor {
+    /// ⌘↵: a to-do line is checked or unchecked; any other line goes to Today.
+    /// ⌘⇧↵ asks which list first. False when there's no line to act on.
+    func commandReturn(choosingList: Bool) -> Bool {
+        guard let view = textView else { return false }
+        let caret = view.selectedRange().location
+        let isTodo = NoteText.todoLines(in: body).contains { NSLocationInRange(caret, lineSpan($0.line)) }
+        if isTodo, !choosingList, let isChecked = NoteText.checkbox(at: caret, in: body) {
+            setChecked(!isChecked, lineAt: caret)
+            return true
+        }
+        guard NoteText.promote(lineAt: caret, in: body, id: "aaaaaa") != nil else {
+            NSSound.beep()
+            return true
+        }
+        if choosingList {
+            let lists = notes.lists()
+            guard !lists.isEmpty else { return false }
+            let rect = (view as? NoteBodyView)?.caretRect(at: caret) ?? .zero
+            listPicker = ListPicker(line: caret, lists: lists, caret: rect)
+        } else {
+            Task { await promoteLine(at: caret, to: TaskList.todayID, named: "Today") }
+        }
+        return true
+    }
+
+    /// ↵ in the list picker.
+    func pickList(at index: Int? = nil) {
+        guard let picker = listPicker else { return }
+        let index = index ?? picker.highlighted
+        listPicker = nil
+        guard picker.lists.indices.contains(index) else { return }
+        let list = picker.lists[index]
+        Task { await promoteLine(at: picker.line, to: list.id, named: list.displayTitle) }
+    }
+
+    func moveListHighlight(by step: Int) {
+        guard var picker = listPicker else { return }
+        picker.highlighted = min(max(picker.highlighted + step, 0), picker.lists.count - 1)
+        listPicker = picker
+    }
+
+    /// Checks or unchecks the checkbox on the line at `location`, as typing would, so ⌘Z in
+    /// the text takes it back. Saving it checks the line's to-do too.
+    func setChecked(_ isChecked: Bool, lineAt location: Int) {
+        (textView as? NoteBodyView)?.setCheckbox(isChecked, lineAt: location)
+    }
+
+    /// Saves the note, then makes the line a to-do in `listID`, marking the line in the same
+    /// step so one undo takes back both.
+    private func promoteLine(at location: Int, to listID: UUID, named listName: String) async {
+        await saveAndWait()
+        let lineID = NoteText.newTodoID()
+        guard isSaved, let promoted = NoteText.promote(lineAt: location, in: body, id: lineID) else {
+            return NSSound.beep()
+        }
+        do {
+            let entry = try await notes.performUndoable(.promote(
+                line: Item.NoteLine(noteID: id, lineID: lineID),
+                NewItem(text: promoted.todo),
+                to: Placement(list: listID),
+                body: promoted.text
+            ))
+            adopt(body: promoted.text)
+            notes.toasts.show("Added to \(listName)", undoes: entry?.id)
+        } catch {
+            NotesModel.log.error("Couldn't make the to-do: \(error.localizedDescription)")
+            NSSound.beep()
+            notes.toasts.show("Couldn't make the to-do. Try again.", icon: .none)
+        }
+    }
+
+    /// A line's range with the caret allowed at its end.
+    private func lineSpan(_ line: NSRange) -> NSRange {
+        NSRange(location: line.location, length: line.length + 1)
+    }
+}

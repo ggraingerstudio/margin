@@ -36,6 +36,24 @@ public struct NoteSummary: Identifiable, Hashable, Sendable, FetchableRecord {
     }
 }
 
+/// A to-do made from a line in a note, as the note shows it.
+public struct NoteTodo: Hashable, Sendable {
+    public var itemID: UUID
+    public var lineID: String
+    public var state: Item.State
+    public var listID: UUID
+    public var listTitle: String
+
+    init(row: Row) throws {
+        itemID = try row.decode(forColumn: "id")
+        lineID = try row.decode(forColumn: "noteLineId")
+        let state: String = try row.decode(forColumn: "state")
+        self.state = Item.State(rawValue: state) ?? .open
+        listID = try row.decode(forColumn: "listId")
+        listTitle = try row.decode(forColumn: "listTitle")
+    }
+}
+
 public struct NotesIndex: Hashable, Sendable {
     /// In the user's order.
     public var pinned: [NoteSummary]
@@ -78,6 +96,25 @@ public extension MarginDatabase {
     /// One note, whole. Nil once it's deleted, or until it's saved.
     func note(_ id: UUID) -> AsyncThrowingStream<Note?, any Error> {
         stream { db in try Note.fetchOne(db, id: id).flatMap { $0.record.deletedAt == nil ? $0 : nil } }
+    }
+
+    /// The to-dos made from a note's lines, by line id.
+    func noteTodos(_ id: UUID) -> AsyncThrowingStream<[String: NoteTodo], any Error> {
+        stream { db in
+            let rows = try Row.fetchAll(db, sql: """
+            SELECT item.id, item.noteLineId, item.state, list.title AS listTitle, list.id AS listId
+            FROM item JOIN list ON list.id = item.listId
+            WHERE item.noteId = ? AND item.deletedAt IS NULL AND item.kind = 'task'
+                AND list.deletedAt IS NULL
+            ORDER BY item.createdAt
+            """, arguments: [id])
+            var todos: [String: NoteTodo] = [:]
+            for row in rows {
+                let todo = try NoteTodo(row: row)
+                todos[todo.lineID] = todos[todo.lineID] ?? todo
+            }
+            return todos
+        }
     }
 
     /// Every note's id and title, for `[[` links. Newest change first.

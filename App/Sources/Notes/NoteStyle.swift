@@ -10,6 +10,8 @@ extension NSAttributedString.Key {
     static let noteHeading = NSAttributedString.Key("margin.noteHeading")
     /// A list marker character and what to show in its place.
     static let noteGlyph = NSAttributedString.Key("margin.noteGlyph")
+    /// A line made into a to-do: the id that ties it to the task.
+    static let noteTodo = NSAttributedString.Key("margin.noteTodo")
 }
 
 /// How a note's Markdown looks (Figma N1.3, 51:6103): Body text, small capital headings,
@@ -19,6 +21,8 @@ enum NoteStyle {
     static let paragraphGap: CGFloat = 10
     static let lineHeight: CGFloat = 17
     static let caretLineColor = NSColor(Color.Margin.textPrimary)
+    /// Room kept at the end of a to-do line for its list tag.
+    static let todoTagRoom: CGFloat = 128
 
     static var body: [NSAttributedString.Key: Any] {
         [
@@ -39,6 +43,7 @@ enum NoteStyle {
             .noteHeading,
             .noteGlyph,
             .notePlain,
+            .noteTodo,
         ]
         for key in removed {
             storage.removeAttribute(key, range: range)
@@ -127,7 +132,25 @@ enum NoteStyle {
                 .link: name,
             ], range: title)
             storage.removeAttribute(.notePlain, range: range)
+        case let .todoID(id):
+            styleTodo(id, marker: range, in: storage)
         }
+    }
+
+    /// The ` ^id` is hidden, and the line keeps room at its end for the list it went to.
+    private static func styleTodo(_ id: String, marker range: NSRange, in storage: NSTextStorage) {
+        storage.addAttributes([
+            .font: NSFont.systemFont(ofSize: 0.01),
+            .foregroundColor: NSColor.clear,
+        ], range: range)
+        storage.removeAttribute(.notePlain, range: range)
+        let line = (storage.string as NSString).paragraphRange(for: range)
+        storage.addAttribute(.noteTodo, value: id, range: line)
+        let current = storage.attribute(.paragraphStyle, at: line.location, effectiveRange: nil) as? NSParagraphStyle
+        let style = (current ?? paragraph(indent: 0))
+            .mutableCopy() as? NSMutableParagraphStyle ?? NSMutableParagraphStyle()
+        style.tailIndent = -todoTagRoom
+        storage.addAttribute(.paragraphStyle, value: style, range: line)
     }
 
     /// `## ` disappears; `- ` shows as a bullet with a hanging indent; `- [ ] ` as a box.
@@ -177,7 +200,7 @@ enum NoteStyle {
         return style
     }
 
-    private static func font(_ style: MarginTextStyle) -> NSFont {
+    static func font(_ style: MarginTextStyle) -> NSFont {
         MarginFonts.ctFont(style.family, weight: style.weight, size: style.size) as NSFont
     }
 }

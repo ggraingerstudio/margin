@@ -22,9 +22,12 @@ final class NotesModel {
     /// Asks the search field for the cursor (⌘F).
     var isSearchFocused = false
 
+    /// Every list, for ⌘⇧↵. Set by the panel, from Home's.
+    @ObservationIgnored var lists: () -> [TaskList] = { [] }
+
     @ObservationIgnored let database: MarginDatabase
     @ObservationIgnored private let commands: CommandLog
-    @ObservationIgnored private let toasts: ToastModel
+    @ObservationIgnored let toasts: ToastModel
     @ObservationIgnored private var searching: Task<Void, Never>?
 
     init(database: MarginDatabase, commands: CommandLog, toasts: ToastModel) {
@@ -88,6 +91,11 @@ final class NotesModel {
             NSSound.beep()
             toasts.show("Couldn't save the note. Try again.", icon: .none)
         }
+    }
+
+    /// Runs a command ⌘Z and a toast's Undo can take back.
+    func performUndoable(_ command: Command) async throws -> CommandLog.Entry? {
+        try await commands.perform(command)
     }
 
     // MARK: - Private
@@ -159,11 +167,16 @@ final class NoteEditor {
     var wasTypedIn = false
     /// The `[[` being typed, and the notes it could mean.
     var linkPicker: LinkPicker?
+    /// ⌘⇧↵: the lists the line could go to.
+    var listPicker: ListPicker?
+    /// The to-dos made from its lines, by line id.
+    private(set) var todos: [String: NoteTodo] = [:]
     /// The body's text view, to type into from outside (a picked link).
     @ObservationIgnored weak var textView: NSTextView?
 
-    @ObservationIgnored private unowned let notes: NotesModel
+    @ObservationIgnored unowned let notes: NotesModel
     @ObservationIgnored private var pending: Task<Void, Never>?
+    @ObservationIgnored private var following: [Task<Void, Never>] = []
     @ObservationIgnored private var saved = (title: "", body: "")
 
     init(id: UUID, notes: NotesModel) {
@@ -189,6 +202,7 @@ final class NoteEditor {
             NotesModel.log.error("Couldn't open the note: \(error.localizedDescription)")
         }
         isLoaded = true
+        follow()
         guard let note else {
             // Not saved yet: a new note.
             return true
@@ -224,6 +238,52 @@ final class NoteEditor {
         Task { await save() }
     }
 
+    /// Saves what's typed, and waits for it.
+    func saveAndWait() async {
+        pending?.cancel()
+        await save()
+    }
+
+    /// Shows text saved from elsewhere, such as checking one of its to-dos in a list or
+    /// undoing ⌘↵. Typing that isn't saved yet wins.
+    func adopt(body new: String) {
+        guard new != body, body == saved.body else { return }
+        saved.body = new
+        body = new
+        updatedAt = Date()
+    }
+
+    /// Keeps the note and its to-dos up to date while it's open.
+    private func follow() {
+        following.forEach { $0.cancel() }
+        let database = notes.database
+        let id = id
+        following = [
+            Task { [weak self] in
+                do {
+                    for try await note in database.note(id) {
+                        guard let self else { return }
+                        if let note {
+                            adopt(body: note.body)
+                        }
+                    }
+                } catch {
+                    NotesModel.log.error("The note stopped updating: \(error.localizedDescription)")
+                }
+            },
+            Task { [weak self] in
+                do {
+                    for try await todos in database.noteTodos(id) {
+                        guard let self else { return }
+                        self.todos = todos
+                    }
+                } catch {
+                    NotesModel.log.error("The note's to-dos stopped updating: \(error.localizedDescription)")
+                }
+            },
+        ]
+    }
+
     private func scheduleSave() {
         guard isLoaded else { return }
         tags = NoteText.tags(in: body)
@@ -246,6 +306,15 @@ final class NoteEditor {
         updatedAt = Date()
         await notes.perform(command)
     }
+}
+
+/// ⌘⇧↵: the lists a note's line could go to, under it.
+struct ListPicker: Equatable {
+    /// Where the line is in the body.
+    var line: Int
+    var lists: [TaskList]
+    var highlighted = 0
+    var caret: CGRect
 }
 
 /// The notes a `[[` being typed could link to.

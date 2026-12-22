@@ -60,6 +60,7 @@ public actor CommandLog {
             for change in entry.changes.reversed() {
                 try change.undo(db)
             }
+            try Self.recheckTodoLines(in: entry.changes, db)
         }
         done.remove(at: index)
         undone.append(entry)
@@ -74,6 +75,7 @@ public actor CommandLog {
             for change in entry.changes {
                 try change.redo(db)
             }
+            try Self.recheckTodoLines(in: entry.changes, db)
         }
         undone.removeLast()
         done.append(entry)
