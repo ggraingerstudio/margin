@@ -115,7 +115,7 @@ Closed, Margin is exactly the notch plus a small chin under it; open, the panel 
 **Open state**
 
 - The panel grows down and out from the notch (about 520 pt wide in the frames; take exact sizes from the "Margin / Size" variables).
-- It grows to fit its page, but stops about two thirds of the way down the display (as tall as Home with a full day); past that the page scrolls.
+- It grows to fit its page, but stops about two thirds of the way down the display, or at Home's full height if that's more, so Home always shows whole; past that the page scrolls.
 - The dots stay in the chin under the notch, scaled to 1.4×. Hovering the chin swaps them for a small up arrow that closes the panel. With no tasks, the arrow always shows in place of the Margin mark, which moves to the Logo button.
 - Global nav row, 68 px tall in both states: Search (left) · Lists pill · Logo button (Home) · Notes pill · Settings (right). Buttons are 28 px tall with an 8 px radius.
 

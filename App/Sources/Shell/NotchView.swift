@@ -204,6 +204,8 @@ struct NotchView: View {
                             }
                             .scrollBounceBehavior(.basedOnSize)
                             .scrollIndicators(.never)
+                            // Pages scroll under a margin, never right up to the panel's edge.
+                            .padding(.bottom, NotchMetrics.scrollBottomInset)
                             .onChange(of: model.keys.selected) { _, new in
                                 guard let new, !new.isSection else { return }
                                 if model.keys.stops[new] != nil {
@@ -389,6 +391,8 @@ enum NotchMetrics {
     static let notePanelWidth: CGFloat = 720
     /// An open note's screen is never shorter than this, so there's room to write.
     static let noteMinScreenHeight: CGFloat = 440
+    /// Room between where a page scrolls out of sight and the panel's bottom edge.
+    static let scrollBottomInset: CGFloat = 12
     /// Side padding inside the open panel (Figma 24:1816).
     static let panelPadding: CGFloat = 16
     /// Hardware notch bottom corners on current MacBooks.

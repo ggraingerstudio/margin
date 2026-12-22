@@ -29,6 +29,8 @@ final class PanelController {
     /// How tall the screen in the panel is, and how tall an open menu needs the panel to be.
     private var screenHeight: CGFloat = 0
     private var menuHeight: CGFloat = 0
+    /// How tall the panel is on Home, all of it showing: no page stops shorter.
+    private var homeHeight: CGFloat = 0
 
     var isOpen: Bool {
         model.isOpen
@@ -198,20 +200,12 @@ final class PanelController {
 
     /// Sizes the open panel to its screen, up to `tallestPanel`; past that the screen scrolls.
     /// An open menu can ask for more, up to the same height.
-    /// Keeps the Notes page's height, so a note opened from it stays as tall.
-    private func rememberNotesHeight(_ height: CGFloat) {
-        guard model.router.current == .notes else { return }
-        let geometry = model.geometry
-        let chrome = geometry.notch.height + geometry.metrics.chinHeight + Size.navRowHeight
-        let room = Self.tallestPanel(geometry) - chrome
-        model.noteScreenHeight = min(max(height, NotchMetrics.noteMinScreenHeight), room).rounded(.down)
-    }
-
     private func fitPanel() {
         guard screenHeight > 0 else { return }
         let geometry = model.geometry
         let chrome = geometry.notch.height + geometry.metrics.chinHeight + Size.navRowHeight
-        let tallest = Self.tallestPanel(geometry)
+            + NotchMetrics.scrollBottomInset
+        let tallest = Self.tallestPanel(geometry, home: homeHeight)
         let panelHeight = min(max(chrome + screenHeight, menuHeight), tallest).rounded(.up)
         let panelWidth = if case .note = model.router.current {
             NotchMetrics.notePanelWidth
@@ -484,10 +478,23 @@ final class NotchHostingView<Content: View>: NSHostingView<Content> {
 }
 
 extension PanelController {
-    /// The open panel stops about two thirds of the way down the display, as tall as Home
-    /// with a full day; past that its screen scrolls.
-    static func tallestPanel(_ geometry: NotchGeometry) -> CGFloat {
+    /// Keeps Home's height, and the Notes page's, so a note opened from it stays as tall.
+    func rememberNotesHeight(_ height: CGFloat) {
+        let geometry = model.geometry
+        let chrome = geometry.notch.height + geometry.metrics.chinHeight + Size.navRowHeight
+            + NotchMetrics.scrollBottomInset
+        if model.router.current == .home {
+            homeHeight = chrome + height
+        }
+        guard model.router.current == .notes else { return }
+        let room = Self.tallestPanel(geometry, home: homeHeight) - chrome
+        model.noteScreenHeight = min(max(height, NotchMetrics.noteMinScreenHeight), room).rounded(.down)
+    }
+
+    /// The open panel stops about two thirds of the way down the display, or as tall as Home
+    /// needs to show all of it if that's more; past that its screen scrolls.
+    static func tallestPanel(_ geometry: NotchGeometry, home: CGFloat) -> CGFloat {
         let full = geometry.screenFrame.height
-        return min((full * 2 / 3).rounded(.down), full - ToastMetrics.windowSpace)
+        return min(max((full * 2 / 3).rounded(.down), home.rounded(.up)), full - ToastMetrics.windowSpace)
     }
 }
