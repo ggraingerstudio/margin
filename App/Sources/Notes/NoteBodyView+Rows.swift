@@ -12,6 +12,16 @@ struct TodoHold {
     var keyCode: UInt16
 }
 
+/// What a Delete does to linked to-dos.
+enum HoldTarget: Equatable {
+    /// Touches none: an ordinary delete.
+    case none
+    /// At the edge of a to-do that still has words: nothing, so it isn't merged or unboxed.
+    case blocked
+    /// Held to take out these lines and their tasks.
+    case hold(Set<String>, NSRange)
+}
+
 /// A linked to-do's row, as drawn.
 struct LinkedTodoRow {
     var lineID: String
@@ -77,8 +87,10 @@ extension NoteBodyView {
             // Key repeat while holding: keep holding.
             return true
         }
-        guard !event.isARepeat, let target = holdTarget(forward: event.keyCode == forward) else { return false }
-        hold = TodoHold(lineIDs: target.ids, started: Date(), range: target.range, keyCode: event.keyCode)
+        let target = holdTarget(forward: event.keyCode == forward)
+        guard case let .hold(ids, range) = target else { return target == .blocked }
+        guard !event.isARepeat else { return true }
+        hold = TodoHold(lineIDs: ids, started: Date(), range: range, keyCode: event.keyCode)
         holdTimer?.invalidate()
         holdTimer = Timer.scheduledTimer(withTimeInterval: 1 / 60, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.holdTick() }
@@ -113,27 +125,56 @@ extension NoteBodyView {
         insertText("", replacementRange: hold.range)
     }
 
-    /// The linked lines a delete would take out, and what to remove. Nil when it touches none.
-    private func holdTarget(forward: Bool) -> (ids: Set<String>, range: NSRange)? {
+    /// The linked lines a delete would take out, and what to remove.
+    private func holdTarget(forward: Bool) -> HoldTarget {
         let lines = NoteText.todoLines(in: string).filter { todos[$0.id] != nil }
         let selection = selectedRange()
         let text = string as NSString
         if selection.length > 0 {
             let hit = lines.filter { NSIntersectionRange($0.marker, selection).length > 0 }
-            guard !hit.isEmpty else { return nil }
+            guard !hit.isEmpty else { return .none }
             // The whole lines, so no half-line is left with its task gone.
             let union = hit.reduce(selection) { NSUnionRange($0, text.paragraphRange(for: $1.line)) }
-            return (Set(hit.map(\.id)), union)
+            return .hold(Set(hit.map(\.id)), union)
         }
         let caret = selection.location
         for line in lines {
             let start = NoteLists.item(at: line.line.location, in: string)?.contentStart ?? line.line.location
             let atStart = !forward && caret == start
             let atEnd = forward && caret == line.marker.location
-            if atStart || atEnd {
-                return ([line.id], text.paragraphRange(for: line.line))
-            }
+            guard atStart || atEnd else { continue }
+            // Its words go first, a key at a time; only an empty to-do is held to delete.
+            let words = text.substring(with: NSRange(location: start, length: max(line.marker.location - start, 0)))
+            guard words.trimmingCharacters(in: .whitespaces).isEmpty else { return .blocked }
+            return .hold([line.id], text.paragraphRange(for: line.line))
         }
-        return nil
+        return .none
+    }
+
+    /// Long to-dos end in "…", except the one the caret is in, which wraps so all of it can
+    /// be read and written.
+    func wrapCaretTodo() {
+        guard let storage = textStorage else { return }
+        let text = string as NSString
+        let caret = selectedRange()
+        var changes: [(NSRange, NSParagraphStyle)] = []
+        for line in NoteText.todoLines(in: string) {
+            let paragraph = text.paragraphRange(for: line.line)
+            let isCaretLine = NSLocationInRange(caret.location, paragraph)
+                || (caret.location == NSMaxRange(paragraph) && caret.location == text.length)
+            let mode: NSLineBreakMode = isCaretLine ? .byWordWrapping : .byTruncatingTail
+            guard let style = storage.attribute(.paragraphStyle, at: paragraph.location, effectiveRange: nil)
+                as? NSParagraphStyle, style.lineBreakMode != mode,
+                let copy = style.mutableCopy() as? NSMutableParagraphStyle
+            else { continue }
+            copy.lineBreakMode = mode
+            changes.append((paragraph, copy))
+        }
+        guard !changes.isEmpty else { return }
+        storage.beginEditing()
+        for (range, style) in changes {
+            storage.addAttribute(.paragraphStyle, value: style, range: range)
+        }
+        storage.endEditing()
     }
 }

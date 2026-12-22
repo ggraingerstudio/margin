@@ -159,6 +159,9 @@ enum NoteStyle {
         let style = (current ?? paragraph(indent: 0))
             .mutableCopy() as? NSMutableParagraphStyle ?? NSMutableParagraphStyle()
         style.tailIndent = -todoTagRoom
+        // One line, ending in "…" when it's long, like a task in a list. The line being
+        // written wraps instead (NoteBodyView.wrapCaretTodo).
+        style.lineBreakMode = .byTruncatingTail
         // Room inside the row it's drawn in, like a task in a list.
         style.firstLineHeadIndent += todoRowInset
         style.headIndent += todoRowInset

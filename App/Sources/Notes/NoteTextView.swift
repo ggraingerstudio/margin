@@ -82,6 +82,7 @@ struct NoteTextView: NSViewRepresentable {
         func textViewDidChangeSelection(_ notification: Notification) {
             guard let view = notification.object as? NoteBodyView else { return }
             view.highlightCaretLine()
+            view.wrapCaretTodo()
             updateLinkPicker(in: view)
             parent.editor.updateCaretLine()
             if let picker = parent.editor.listPicker,
