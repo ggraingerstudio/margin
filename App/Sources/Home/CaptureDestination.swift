@@ -52,11 +52,15 @@ extension HomeModel {
         newListTitle = nil
     }
 
-    /// The next to-do goes to Today again, unless one is still being typed.
+    /// The next to-do goes to Today again, unless one is still being typed. So does the field
+    /// go back to making to-dos.
     func resetDestination() {
         newListTitle = nil
+        dismissedSuggestionsFor = nil
         if draft.isEmpty {
             destinationID = nil
+            mode = .todo
+            isModeLocked = false
         }
     }
 }

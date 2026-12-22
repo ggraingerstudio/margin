@@ -289,6 +289,8 @@ final class PanelController {
     private func handleEscape() {
         if openMenu != nil {
             lists.menu.close()
+        } else if case .home = model.router.current, home.dismissSuggestions() {
+            return
         } else if home.newListTitle != nil {
             home.newListTitle = nil
         } else if lists.renaming != nil {
@@ -313,7 +315,7 @@ final class PanelController {
             handleEscape()
             return true
         }
-        if handleMenuKey(event) {
+        if handleMenuKey(event) || handleCaptureKey(event) {
             return true
         }
         if case .list = model.router.current, lists.editor.handle(event, in: panel.firstResponder as? NSTextView) {

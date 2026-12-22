@@ -42,7 +42,7 @@ Last checked against spec revision 20, Figma Concept UI and Linear on 2026-12-20
 | Feature | Figma | Trailer | How it works | Technology | Issue |
 | --- | --- | --- | --- | --- | --- |
 | Home dashboard | `24:1696` | 07 | Date and "3 of 8 done today", the capture field, Up next (the same 5 as the dots), Recent notes, and Lists with progress bars. | SwiftUI, store observation | GGS-108 |
-| H1 Quick capture | H1.1–H1.3 `52:6969`–`52:7420` | 08–10 | Type a sentence and dates, `#list` and `!priority` become chips. ↵ adds a to-do. A toast confirms, and the field clears and keeps focus. | Hand-written parser in `MarginKit` (`NSDataDetector` doesn't exist on Linux) | GGS-106, GGS-109. ✅ ⇧↵ saves a note (**D2**) |
+| H1 Quick capture | H1.1–H1.3 `52:6969`–`52:7420` | 08–10 | Type a sentence and dates, `#list` and `!priority` become chips. ↵ adds a to-do. A toast confirms, and the field clears and keeps focus. | Hand-written parser in `MarginKit` (`NSDataDetector` doesn't exist on Linux) | GGS-106, GGS-109. ✅ ⇧↵ saves a note (**D2**). ✅ `/n` `/t` switch the field; `/` `!` `#` suggest (GGS-179) |
 | H2 First run and all done | H2.1 `52:7643`, H2.2 `52:7817` | 04, 30 | First run teaches "a to-do is just a line". All done shows "All clear" and a peek at tomorrow. | — | GGS-110. Where "see tomorrow" leads isn't defined |
 
 ## Lists
@@ -66,6 +66,11 @@ Last checked against spec revision 20, Figma Concept UI and Linear on 2026-12-20
 | N2 Line → to-do | N2.1–N2.3 `51:6117` | 23–24 | ⌘↵ on a line promotes it to Today with a linked checkbox, and a new dot drops in. ⌘⇧↵ picks a list first. | `noteLineId` link in the store | GGS-117 |
 | N3 Search and tags | N3.1–N3.2 `51:6592` | — | ⌘F or the search button. Notes and to-dos together, grouped, matches highlighted. `#` switches to tag chips. | FTS5 prefix search (< 50 ms for 10,000 notes) | GGS-116 |
 | N4 Pin and organize | N4.1–N4.2 `51:7005` | — | More: Pin, Add tag, Move into a list, Make every line a to-do, Copy link, Delete. Pinned notes show on Home. | `NSPasteboard`; needs `margin://` links | GGS-118 |
+| N5 Nested lists | To design | — | Tab / ⇧Tab nest list items up to 4 levels, with indent guides. | TextKit 2 paragraph indents | GGS-181 |
+| N6 Formatting | To design | — | Numbered lists, bold, italic, strike, code, quotes, dividers, code blocks; ⌘B ⌘I ⌘⇧X ⌘E. | `NoteText.spans` + `NoteStyle` | GGS-182 |
+| N7 `/` in a note | To design | — | `/` at the start of a line picks what the line becomes. | Shares the `[[` picker plumbing | GGS-184 |
+| N8 Tables | To design | — | Keyboard-edited grids saved as Markdown tables. | Custom TextKit layout or attachment view (spike first) | GGS-185 |
+| N9 Paste and links | — | — | Rich paste becomes Markdown; URLs clickable. | `NSPasteboard` HTML/RTF → Markdown in MarginKit | GGS-183 |
 
 ## Notch dots
 

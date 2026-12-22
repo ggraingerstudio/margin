@@ -178,7 +178,11 @@ struct NotchView: View {
             ZStack(alignment: .top) {
                 if model.isOpen {
                     VStack(spacing: 0) {
-                        NavRow(selected: model.router.current.section, glyphSpace: glyphSpace) {
+                        NavRow(
+                            selected: model.router.current.section,
+                            lit: model.router.current == .home ? home.capturingFor : nil,
+                            glyphSpace: glyphSpace
+                        ) {
                             model.router.go(to: PanelRoute($0))
                         }
                         ScrollViewReader { scroller in

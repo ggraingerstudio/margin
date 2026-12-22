@@ -29,6 +29,8 @@ extension PanelSection {
 /// Figma 29:2468 ("Top bar") with 28:928 ("Panel / Top Nav") in the middle.
 struct NavRow: View {
     let selected: PanelSection
+    /// Where Home's field is adding to while it's typed in, shown in yellow.
+    var lit: PanelSection?
     /// Shared with the chin and Quick actions, so the mark travels into the logo button.
     let glyphSpace: Namespace.ID
     let onSelect: (PanelSection) -> Void
@@ -73,7 +75,12 @@ struct NavRow: View {
             MarginGlyph()
                 .fill(Color.Margin.textPrimary)
                 .matchedGeometryEffect(id: GlyphID.mark, in: glyphSpace)
-        case .lists, .notes: Text(section.title)
+        case .lists, .notes:
+            if section == lit {
+                Text(section.title).foregroundStyle(Color.Margin.accentHighlighter)
+            } else {
+                Text(section.title)
+            }
         }
     }
 }

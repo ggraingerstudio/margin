@@ -12,13 +12,18 @@ struct HomeView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             header
-            let preview = model.preview(model.draft)
+            // A note keeps its words as typed.
+            let preview = model.mode == .note
+                ? CapturePreview()
+                : model.preview(model.draft)
             CaptureField(
                 model: model,
                 menu: menu,
                 preview: preview,
                 destination: preview.list ?? model.destination
             )
+            // Its suggestions lie over what's below.
+            .zIndex(1)
             if !preview.chips.isEmpty {
                 CaptureChips(preview: preview)
                     .transition(.opacity)
