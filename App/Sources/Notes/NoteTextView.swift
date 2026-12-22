@@ -38,6 +38,12 @@ struct NoteTextView: NSViewRepresentable {
         view.typingAttributes = NoteStyle.body
         view.string = editor.body
         editor.textView = view
+        view.onShortcut = { [weak editor] shortcut in
+            switch shortcut {
+            case .checkbox: editor?.toggle(.checkbox)
+            case .link: editor?.startLink()
+            }
+        }
         view.onTodoTagClick = { [weak editor] lineID, rect in editor?.chooseList(forTodo: lineID, at: rect) }
         return view
     }
@@ -93,8 +99,24 @@ struct NoteTextView: NSViewRepresentable {
             NoteBodyView.caretOutsideTodoIDs(from: old, to: new, in: view.string)
         }
 
-        func textView(_ view: NSTextView, shouldChangeTextIn range: NSRange, replacementString _: String?) -> Bool {
-            NoteBodyView.editKeepsTodoIDs(range, in: view.string)
+        func textView(_ view: NSTextView, shouldChangeTextIn range: NSRange, replacementString text: String?) -> Bool {
+            guard NoteBodyView.editKeepsTodoIDs(range, in: view.string) else { return false }
+            // "[] " at the start of a line makes it a checkbox, without typing "- [ ] ".
+            if text == " ", range.length == 0 {
+                let string = view.string as NSString
+                let line = string.lineRange(for: NSRange(location: range.location, length: 0))
+                let typed = string.substring(with: NSRange(
+                    location: line.location,
+                    length: range.location - line.location
+                ))
+                let indent = typed.prefix { $0 == " " }.count
+                if typed.dropFirst(indent) == "[]" {
+                    let marker = NSRange(location: line.location + indent, length: 2)
+                    DispatchQueue.main.async { view.insertText("- [ ] ", replacementRange: marker) }
+                    return false
+                }
+            }
+            return true
         }
 
         func textView(_ view: NSTextView, doCommandBy selector: Selector) -> Bool {
@@ -299,6 +321,24 @@ final class NoteBodyView: NSTextView {
         drawCaretHint()
     }
 
+    /// ⇧⌘L or ⌘K was pressed in the text.
+    var onShortcut: ((NoteShortcut) -> Void)?
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard window?.firstResponder === self else { return super.performKeyEquivalent(with: event) }
+        let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        let key = event.charactersIgnoringModifiers?.lowercased()
+        if modifiers == [.command, .shift], key == "l" {
+            onShortcut?(.checkbox)
+            return true
+        }
+        if modifiers == .command, key == "k" {
+            onShortcut?(.link)
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+
     /// A to-do's list tag was clicked: its line id, and where the tag is.
     var onTodoTagClick: ((String, NSRect) -> Void)?
     /// The to-do line whose list tag the pointer is on.
@@ -440,4 +480,12 @@ private extension NSTextContentStorage {
         else { return nil }
         return NSTextRange(location: start, end: end)
     }
+}
+
+/// Keys for the toolbar's Checkbox and Link (spec N10).
+enum NoteShortcut {
+    /// ⇧⌘L, as in Apple Notes.
+    case checkbox
+    /// ⌘K: a link to a note, from the words picked if there are any.
+    case link
 }

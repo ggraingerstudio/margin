@@ -39,7 +39,16 @@ extension NoteEditor {
     /// Link: types `[[`, which opens the note picker.
     func startLink() {
         guard let view = focusedTextView() else { return }
-        view.insertText(spaced("[["), replacementRange: view.selectedRange())
+        let selection = view.selectedRange()
+        let selected = (view.string as NSString).substring(with: selection)
+        // Words picked on one line become the link, to the note with that title.
+        if !selected.trimmingCharacters(in: .whitespaces).isEmpty, !selected.contains("\n"),
+           !selected.contains("[["), !selected.contains("]]")
+        {
+            view.insertText("[[\(selected)]]", replacementRange: selection)
+            return
+        }
+        view.insertText(spaced("[["), replacementRange: selection)
     }
 
     /// Tag: types `#`, ready for the tag's name.

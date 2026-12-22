@@ -143,9 +143,9 @@ The bar under the note does the same as the keys and markers, on the line with t
 | Button | Does |
 | --- | --- |
 | Heading | Makes the line a heading, then a smaller one, then plain text again |
-| Bullet · Checkbox | Turns the line into a bullet or a box, or back to plain text |
+| Bullet · Checkbox | Turns the line into a bullet or a box, or back to plain text. Checkbox is ⇧⌘L; `[]` and a space at the start of a line makes one too |
 | Indent · Outdent | Tab and ⇧Tab. Dimmed when the item can't move |
-| Link · Tag | Types `[[` (pick a note) or `#` |
+| Link · Tag | Link is ⌘K: types `[[` (pick a note), or links the words you picked to the note with that title. Tag types `#` |
 | Make to-do | ⌘↵. Its arrow picks the list (⌘⇧↵). On a to-do line it reads **Check it off** |
 
 The button for the kind of line you're on is outlined. ⌘Z takes back anything a button did.

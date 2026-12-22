@@ -24,14 +24,14 @@ struct NoteToolbar: View {
         HStack(spacing: 2) {
             tool("heading", "Heading", key: "#", isOn: isHeading) { editor.toggle(.heading) }
             tool("bullet", "Bullet", key: "-", isOn: line.kind == .bullet) { editor.toggle(.bullet) }
-            tool("checkbox", "Checkbox", key: "[ ]", isOn: line.kind == .checkbox || line.kind == .todo) {
+            tool("checkbox", "Checkbox", key: "⇧⌘L", isOn: line.kind == .checkbox || line.kind == .todo) {
                 editor.toggle(.checkbox)
             }
             divider
             tool("indent", "Indent", key: "Tab", isEnabled: line.canIndent) { editor.indent(by: 1) }
             tool("outdent", "Outdent", key: "⇧Tab", isEnabled: line.canOutdent) { editor.indent(by: -1) }
             divider
-            tool("link", "Link a note", key: "[[") { editor.startLink() }
+            tool("link", "Link a note", key: "⌘K") { editor.startLink() }
             tool("tag", "Tag", key: "#") { editor.startTag() }
             Spacer(minLength: 8)
             MakeTodoButton(isTodo: line.kind == .todo) { editor.makeTodo(choosingList: $0) }
