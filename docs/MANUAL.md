@@ -65,7 +65,7 @@ Recognized words turn into chips as you type. Backspace on a chip turns it back 
 
 Typing `/`, `!` or `#` at the start of a word lists what can follow: the commands, the priorities, or your lists. ↑ ↓ move through them, ↵ or Tab picks one, and Esc hides them. While you type, **Lists** or **Notes** turns yellow in the top bar to show where it's going.
 
-A toast confirms where it went ("Added to Personal · Tomorrow 9:00 · Undo"), and the field clears for the next thought. Tasks due tomorrow don't take a dot today.
+A toast confirms where it went ("Added to Personal · Tomorrow 9:00 · Undo"), and the field clears for the next thought. Click the toast to go to that list. Tasks due tomorrow don't take a dot today.
 
 ## Lists
 

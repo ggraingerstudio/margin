@@ -52,7 +52,7 @@ struct NavRow: View {
     private func button(_ section: PanelSection) -> some View {
         Button { onSelect(section) } label: { label(section) }
             .buttonStyle(.margin(kind(section)))
-            .help("\(section.title) (⌘\(section.shortcutKey.uppercased()))")
+            .tip(section.title, key: "⌘\(section.shortcutKey.uppercased())")
             .accessibilityLabel(section.title)
             .keyTarget(.section(section), radius: section == .home ? 12 : Size.radiusMd) { onSelect(section) }
             .accessibilityAddTraits(selected == section ? .isSelected : [])

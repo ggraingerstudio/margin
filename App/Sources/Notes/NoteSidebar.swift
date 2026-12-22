@@ -19,7 +19,7 @@ struct NoteSidebar: View {
                 label("Notes")
                 Button(action: onNewNote) { Image("icon-plus") }
                     .buttonStyle(.margin(.icon))
-                    .help("New note  ⌘N")
+                    .tip("New note", key: "⌘N")
                     .accessibilityLabel("New note")
             }
             .padding(.bottom, 4)

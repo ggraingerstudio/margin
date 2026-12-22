@@ -150,7 +150,7 @@ struct ListDetailView: View {
                 .buttonStyle(.margin(.icon))
                 .menuAnchor(isOpen: model.menu.openID == id)
                 .keyTarget(.listMenu(id)) { model.menu.open(id) }
-                .help("More")
+                .tip("More")
                 .accessibilityLabel("More")
         }
     }
@@ -158,7 +158,7 @@ struct ListDetailView: View {
     private var backButton: some View {
         Button(action: onBack) { Image("icon-back") }
             .buttonStyle(.margin(.icon))
-            .help("Back")
+            .tip("Back")
             .keyTarget(.back, action: onBack)
             .accessibilityLabel("Back")
     }

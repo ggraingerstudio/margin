@@ -24,7 +24,7 @@ struct ListsView: View {
                     }
                 }
                 .buttonStyle(.margin(.primary))
-                .help("New list (⌘N)")
+                .tip("New list", key: "⌘N")
                 .keyTarget(.newList, action: onNewList)
             }
             VStack(alignment: .leading, spacing: 14) {
@@ -201,7 +201,7 @@ private struct ListCount: View {
         .buttonStyle(.plain)
         .animation(Motion.hover, value: showsMore)
         .onHover { isHovered = $0 }
-        .help("Track, rename or delete")
+        .tip("Track, rename or delete")
         .accessibilityLabel("\(list.list.title) options, \(list.done) of \(list.total) done")
     }
 }

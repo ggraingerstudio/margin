@@ -21,7 +21,7 @@ struct NotesView: View {
                     }
                 }
                 .buttonStyle(.margin(.primary))
-                .help("New note (⌘N)")
+                .tip("New note", key: "⌘N")
                 .keyTarget(.newNote, action: onNewNote)
             }
             NotesSearchField(model: model)

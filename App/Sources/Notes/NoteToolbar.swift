@@ -71,7 +71,7 @@ struct NoteToolbar: View {
             .disabled(!isEnabled)
             .opacity(isEnabled ? 1 : 0.3)
             .focusable(false)
-            .help("\(name)  \(key)")
+            .tip(name, key: key, edge: .top)
             .accessibilityLabel(name)
             .accessibilityAddTraits(isOn ? .isSelected : [])
     }
@@ -103,7 +103,7 @@ private struct MakeTodoButton: View {
                 .contentShape(Rectangle())
             }
             .onHover { hovered = $0 ? .main : nil }
-            .help(isTodo ? "Check it off  ⌘↵" : "Make it a to-do in Today  ⌘↵")
+            .tip(isTodo ? "Check it off" : "Make it a to-do in Today", key: "⌘↵", edge: .top)
             Rectangle().fill(Color.Margin.borderRule).frame(width: 1, height: 28)
             Button { action(true) } label: {
                 Image("icon-note-chevron")
@@ -112,7 +112,7 @@ private struct MakeTodoButton: View {
                     .contentShape(Rectangle())
             }
             .onHover { hovered = $0 ? .arrow : nil }
-            .help("Choose a list  ⌘⇧↵")
+            .tip("Choose a list", key: "⌘⇧↵", edge: .top)
             .accessibilityLabel("Choose a list")
         }
         .buttonStyle(.plain)

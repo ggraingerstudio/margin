@@ -86,7 +86,7 @@ struct TodoRow: View {
                     .strikethrough(dot.isFinishing)
                     .foregroundStyle(dot.isFinishing ? Color.Margin.textDim : Color.Margin.textPrimary)
                     .lineLimit(1)
-                    .help(item.text)
+                    .tip(item.text)
             }
             Spacer(minLength: 0)
             if case let .mcp(app) = item.source {

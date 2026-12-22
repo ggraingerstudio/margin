@@ -37,6 +37,9 @@ final class NotchModel {
     var openHeight: CGFloat = 320
     /// Width of the open panel: wider while a note shows, for its sidebar (N10).
     var openWidth: CGFloat = Size.panelWidth
+    /// The least height of an open note's screen: as tall as the Notes page was, so opening
+    /// a note doesn't shrink the panel.
+    var noteScreenHeight: CGFloat = NotchMetrics.noteMinScreenHeight
 
     init(geometry: NotchGeometry) {
         self.geometry = geometry
@@ -245,10 +248,13 @@ struct NotchView: View {
             .mask(alignment: .top) { panelBody }
 
             if model.isOpen, let toast = model.toasts.current {
-                ToastView(toast: toast, onUndo: onUndo)
-                    .offset(y: model.openHeight + ToastMetrics.gap)
-                    .transition(ToastTransition())
-                    .id(toast.id)
+                ToastView(toast: toast, onUndo: onUndo) { route in
+                    model.toasts.dismiss()
+                    model.router.go(to: route)
+                }
+                .offset(y: model.openHeight + ToastMetrics.gap)
+                .transition(ToastTransition())
+                .id(toast.id)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -287,6 +293,7 @@ struct NotchView: View {
             NoteView(
                 editor: notes.open(UUID(uuidString: id) ?? UUID()),
                 model: notes,
+                minHeight: model.noteScreenHeight,
                 onBack: { model.router.back() },
                 onOpenNote: { model.router.push(.note(id: $0.uuidString)) },
                 onSwitchNote: { model.router.go(to: .note(id: $0.uuidString)) },
@@ -375,6 +382,8 @@ enum NotchMetrics {
     static let cardRadius = panelRadius - panelPadding
     /// The open panel while a note shows: room for the notes sidebar (Figma N10.1 375:10178).
     static let notePanelWidth: CGFloat = 720
+    /// An open note's screen is never shorter than this, so there's room to write.
+    static let noteMinScreenHeight: CGFloat = 440
     /// Side padding inside the open panel (Figma 24:1816).
     static let panelPadding: CGFloat = 16
     /// Hardware notch bottom corners on current MacBooks.

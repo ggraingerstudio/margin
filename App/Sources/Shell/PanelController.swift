@@ -71,6 +71,7 @@ final class PanelController {
                 // A screen that's still loading has no height yet.
                 guard let self, height > 0 else { return }
                 screenHeight = height
+                rememberNotesHeight(height)
                 fitPanel()
             },
             onMenuHeight: { [weak self] height in
@@ -194,6 +195,15 @@ final class PanelController {
 
     /// Sizes the open panel to its screen, up to the bottom of the display; past that the
     /// screen scrolls. An open menu can ask for more.
+    /// Keeps the Notes page's height, so a note opened from it stays as tall.
+    private func rememberNotesHeight(_ height: CGFloat) {
+        guard model.router.current == .notes else { return }
+        let geometry = model.geometry
+        let chrome = geometry.notch.height + geometry.metrics.chinHeight + Size.navRowHeight
+        let room = geometry.screenFrame.height - ToastMetrics.windowSpace - chrome
+        model.noteScreenHeight = min(max(height, NotchMetrics.noteMinScreenHeight), room).rounded(.down)
+    }
+
     private func fitPanel() {
         guard screenHeight > 0 else { return }
         let geometry = model.geometry

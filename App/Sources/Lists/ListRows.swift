@@ -99,7 +99,7 @@ struct OutlineLine<Content: View>: View {
                     .onChanged { editor.drag(row.id, by: $0.translation, pointerY: $0.location.y) }
                     .onEnded { _ in editor.endDrag() }
             )
-            .help("Drag to move")
+            .tip("Drag to move")
             .accessibilityHidden(true)
     }
 }
@@ -263,7 +263,7 @@ struct TaskMeta: View {
             if let due = item.due {
                 Button(action: onEditDue) { dueLabel(due) }
                     .buttonStyle(.plain)
-                    .help("Change due date")
+                    .tip("Change due date")
                     .accessibilityHint("Changes the due date")
             }
         }
@@ -303,7 +303,7 @@ struct RowMenuButton: View {
             .buttonStyle(.margin(.icon))
             .menuAnchor(isOpen: menu.openID == item.id)
             .keyTarget(.rowMenu(item.id)) { menu.open(item.id) }
-            .help("More")
+            .tip("More")
             .accessibilityLabel("More for \(item.text)")
     }
 }
@@ -320,7 +320,7 @@ struct DoneLine: View {
                 .marginText(.body)
                 .foregroundStyle(Color.Margin.textDim)
                 .lineLimit(1)
-                .help(item.text)
+                .tip(item.text)
             Spacer(minLength: 0)
             if let completedAt = item.completedAt {
                 TimelineView(.explicit([completedAt, completedAt.addingTimeInterval(Self.justNow)])) { context in
@@ -356,7 +356,7 @@ struct SectionLine: View {
                     .animation(ListsMotion.rows, value: item.isFolded)
             }
             .buttonStyle(CheckboxStyle())
-            .help(item.isFolded ? "Unfold (⌘.)" : "Fold (⌘.)")
+            .tip(item.isFolded ? "Unfold" : "Fold", key: "⌘.")
             .accessibilityLabel(item.isFolded ? "Unfold \(item.text)" : "Fold \(item.text)")
             LineText(
                 item: item,

@@ -9,6 +9,8 @@ import SwiftUI
 struct NoteView: View {
     let editor: NoteEditor
     let model: NotesModel
+    /// The screen is at least this tall; the toolbar sits at the bottom.
+    let minHeight: CGFloat
     let onBack: () -> Void
     /// A `[[link]]` was clicked.
     let onOpenNote: (UUID) -> Void
@@ -28,9 +30,15 @@ struct NoteView: View {
                         titles: { model.all.map(\.title) },
                         onOpenLink: openLink
                     )
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 8)
                     // Under the text rather than floating, so the panel grows to fit it.
                     picker
+                    // The room under the text is part of it: a click there types at the end.
+                    Color.clear
+                        .frame(maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                        .onTapGesture { editor.focusBody(atEnd: true) }
                     NoteToolbar(editor: editor)
                 }
             }
@@ -45,6 +53,7 @@ struct NoteView: View {
         }
         .padding(.horizontal, NotchMetrics.panelPadding)
         .padding(.bottom, NotchMetrics.panelPadding)
+        .modifier(AtLeast(height: minHeight))
         .task(id: editor.id) {
             _ = await editor.load()
             if editor.isSaved {
@@ -60,7 +69,7 @@ struct NoteView: View {
         HStack(spacing: 10) {
             Button(action: onBack) { Image("icon-back") }
                 .buttonStyle(.margin(.icon))
-                .help("Back")
+                .tip("Back")
                 .keyTarget(.back, action: onBack)
                 .accessibilityLabel("Back")
             VStack(alignment: .leading, spacing: 1) {
@@ -192,5 +201,29 @@ private struct NotePickerList: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
+    }
+}
+
+/// Gives its content at least `height`, even inside a scroll view, where a plain
+/// `frame(minHeight:)` doesn't stretch what's in it.
+private struct AtLeast: ViewModifier {
+    let height: CGFloat
+
+    func body(content: Content) -> some View {
+        MinHeightLayout(height: height) { content }
+    }
+}
+
+private struct MinHeightLayout: Layout {
+    let height: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+        guard let child = subviews.first else { return .zero }
+        let ideal = child.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(width: proposal.width ?? ideal.width, height: max(ideal.height, height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }

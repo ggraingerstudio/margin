@@ -67,7 +67,11 @@ extension NoteEditor {
                 body: promoted.text
             ))
             adopt(body: promoted.text)
-            notes.toasts.show("Added to \(listName)", undoes: entry?.id)
+            notes.toasts.show(
+                "Added to \(listName)",
+                undoes: entry?.id,
+                opens: .list(id: listID.uuidString)
+            )
         } catch {
             NotesModel.log.error("Couldn't make the to-do: \(error.localizedDescription)")
             NSSound.beep()

@@ -156,7 +156,7 @@ final class HomeModel {
             let entry = try await commands.perform(.add(item, to: destination))
             if destination != place {
                 let message = Self.confirmation(list: (named ?? list)?.title ?? "Today", due: capture.due)
-                toasts.show(message, undoes: entry?.id)
+                toasts.show(message, undoes: entry?.id, opens: .list(id: destination.listID.uuidString))
             }
             return true
         } catch {
@@ -175,8 +175,9 @@ final class HomeModel {
         isModeLocked = false
         Task {
             do {
-                let entry = try await commands.perform(.addNote(id: UUID(), title: title, body: ""))
-                toasts.show("Saved to Notes", undoes: entry?.id)
+                let id = UUID()
+                let entry = try await commands.perform(.addNote(id: id, title: title, body: ""))
+                toasts.show("Saved to Notes", undoes: entry?.id, opens: .note(id: id.uuidString))
             } catch {
                 report(error)
                 if draft.isEmpty {
@@ -213,7 +214,7 @@ final class HomeModel {
         let id = UUID()
         do {
             let entry = try await commands.perform(.addList(id: id, title: title))
-            toasts.show("List created", undoes: entry?.id)
+            toasts.show("List created", undoes: entry?.id, opens: .list(id: id.uuidString))
         } catch {
             report(error)
             return nil

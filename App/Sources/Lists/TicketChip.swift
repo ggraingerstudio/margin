@@ -10,7 +10,7 @@ struct TicketChip: View {
     var body: some View {
         Button { link.open(with: openURL) } label: { TicketLabel(id: link.ticketID) }
             .buttonStyle(TicketChipStyle())
-            .help("Open in \(link.provider?.name ?? "your browser")")
+            .tip("Open in \(link.provider?.name ?? "your browser")")
             .accessibilityLabel("Open \(link.ticketID)")
             .accessibilityAddTraits(.isLink)
     }
