@@ -49,7 +49,6 @@ struct NotesView: View {
             }
         }
         .padding(.horizontal, NotchMetrics.panelPadding)
-        .padding(.bottom, NotchMetrics.panelPadding)
     }
 
     private func pinned(_ notes: [NoteSummary]) -> some View {

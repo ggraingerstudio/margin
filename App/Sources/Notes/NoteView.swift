@@ -52,7 +52,6 @@ struct NoteView: View {
                 .padding(.leading, NoteSidebar.width)
         }
         .padding(.horizontal, NotchMetrics.panelPadding)
-        .padding(.bottom, NotchMetrics.panelPadding)
         .modifier(AtLeast(height: minHeight))
         // The `[[` and list pickers float in their own window, so the panel never cuts them off.
         .onChange(of: NotePopover.Placement(editor), initial: true) { _, placement in

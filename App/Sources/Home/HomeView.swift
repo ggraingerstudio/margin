@@ -52,7 +52,6 @@ struct HomeView: View {
             }
         }
         .padding(.horizontal, NotchMetrics.panelPadding)
-        .padding(.bottom, NotchMetrics.panelPadding)
     }
 
     private var header: some View {

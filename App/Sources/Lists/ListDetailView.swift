@@ -44,7 +44,6 @@ struct ListDetailView: View {
         // Full width while empty too, or the list slides in from the middle as it loads.
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, contents == nil && !isDraft ? 0 : NotchMetrics.panelPadding)
-        .padding(.bottom, contents == nil && !isDraft ? 0 : NotchMetrics.panelPadding)
         .task(id: id) {
             await model.follow(id)
             if !Task.isCancelled {
