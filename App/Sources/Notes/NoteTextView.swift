@@ -101,10 +101,20 @@ struct NoteTextView: NSViewRepresentable {
             if parent.editor.listPicker != nil, handleListPicker(selector) {
                 return true
             }
-            if selector == #selector(NSResponder.insertNewline(_:)) {
+            switch selector {
+            case #selector(NSResponder.insertNewline(_:)):
                 return continueList(in: view)
+            case #selector(NSResponder.insertTab(_:)):
+                return indentItem(in: view, by: 1)
+            case #selector(NSResponder.insertBacktab(_:)):
+                // ⇧Tab outside a list does nothing, rather than leave the text.
+                _ = indentItem(in: view, by: -1)
+                return true
+            case #selector(NSResponder.deleteBackward(_:)):
+                return stepOutOfItem(in: view)
+            default:
+                return false
             }
-            return false
         }
 
         func textView(_: NSTextView, clickedOnLink link: Any, at _: Int) -> Bool {
@@ -152,11 +162,45 @@ struct NoteTextView: NSViewRepresentable {
             let content = text.substring(with: line).trimmingCharacters(in: .newlines)
             guard let marker = NoteStyle.listMarker(of: content) else { return false }
             if content == marker.trimmingCharacters(in: .whitespaces) || content == marker {
+                // An empty nested item steps out a level; at the top, it ends the list.
+                if indentItem(in: view, by: -1) {
+                    return true
+                }
                 let markerRange = NSRange(location: line.location, length: (content as NSString).length)
                 view.insertText("", replacementRange: markerRange)
                 return true
             }
             view.insertText("\n" + marker, replacementRange: caret)
+            return true
+        }
+
+        /// Tab or ⇧Tab on a list item: it moves a level with the items under it (spec N5).
+        /// False when the caret isn't on a list item.
+        private func indentItem(in view: NSTextView, by step: Int) -> Bool {
+            let caret = view.selectedRange()
+            guard NoteLists.item(at: caret.location, in: view.string) != nil else { return false }
+            guard let edit = NoteLists.indent(at: caret.location, in: view.string, by: step) else {
+                // Already as far as it goes: stay in the list rather than type a tab.
+                return true
+            }
+            view.insertText(edit.replacement, replacementRange: edit.range)
+            let location = max(edit.range.location, caret.location + edit.caretShift)
+            view.setSelectedRange(NSRange(location: location, length: caret.length))
+            return true
+        }
+
+        /// ⌫ just after an item's bullet steps it out a level, and at the top level turns it
+        /// back into a plain line.
+        private func stepOutOfItem(in view: NSTextView) -> Bool {
+            let caret = view.selectedRange()
+            guard caret.length == 0,
+                  let item = NoteLists.item(at: caret.location, in: view.string),
+                  caret.location == item.contentStart
+            else { return false }
+            if item.level > 0 {
+                return indentItem(in: view, by: -1)
+            }
+            view.insertText("", replacementRange: item.marker)
             return true
         }
 
@@ -235,6 +279,7 @@ final class NoteBodyView: NSTextView {
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
+        drawIndentGuides()
         drawTodoTags()
         drawCaretHint()
     }

@@ -10,6 +10,8 @@ extension NSAttributedString.Key {
     static let noteHeading = NSAttributedString.Key("margin.noteHeading")
     /// A list marker character and what to show in its place.
     static let noteGlyph = NSAttributedString.Key("margin.noteGlyph")
+    /// A list item's level, 0 to 3, for its indent guides.
+    static let noteLevel = NSAttributedString.Key("margin.noteLevel")
     /// A line made into a to-do: the id that ties it to the task.
     static let noteTodo = NSAttributedString.Key("margin.noteTodo")
 }
@@ -21,6 +23,10 @@ enum NoteStyle {
     static let paragraphGap: CGFloat = 10
     static let lineHeight: CGFloat = 17
     static let caretLineColor = NSColor(Color.Margin.textPrimary)
+    /// How far each list level steps in (Figma N5.1).
+    static let levelIndent: CGFloat = 18
+    /// The bullet for each level.
+    static let bullets = ["•", "◦", "▪", "•"]
     /// Room kept at the end of a to-do line for its list tag.
     static let todoTagRoom: CGFloat = 128
 
@@ -44,6 +50,7 @@ enum NoteStyle {
             .noteGlyph,
             .notePlain,
             .noteTodo,
+            .noteLevel,
         ]
         for key in removed {
             storage.removeAttribute(key, range: range)
@@ -166,9 +173,12 @@ enum NoteStyle {
             return
         }
         let indent = marker.prefix { $0 == " " }.count
+        let level = min(indent / NoteLists.step, NoteLists.deepest)
         let symbolAt = range.location + indent
         let muted = NSColor(Color.Margin.textMuted)
         let lineRange = (storage.string as NSString).paragraphRange(for: range)
+        // The indent is drawn by the paragraph, not by the spaces.
+        storage.addAttributes(hidden, range: NSRange(location: range.location, length: indent))
         if marker.contains("[") {
             // "- [ ] ": only the box shows, where the "[" is.
             let isChecked = !marker.contains("[ ]")
@@ -180,23 +190,25 @@ enum NoteStyle {
             storage.addAttributes(hidden, range: NSRange(location: symbolAt + 3, length: 2))
         } else {
             storage.addAttributes(
-                [.foregroundColor: muted, .noteGlyph: "•"],
+                [.foregroundColor: muted, .noteGlyph: bullets[level]],
                 range: NSRange(location: symbolAt, length: 1)
             )
             // "•  " in Figma: a wider space after the bullet.
             storage.addAttribute(.kern, value: 4, range: NSRange(location: symbolAt, length: 1))
         }
-        let markerWidth = NSAttributedString(
-            string: String(repeating: " ", count: indent) + "•  ",
-            attributes: [.font: font(.body)]
-        ).size().width
-        storage.addAttribute(.paragraphStyle, value: paragraph(indent: markerWidth), range: lineRange)
+        let markerWidth = NSAttributedString(string: "•  ", attributes: [.font: font(.body)]).size().width
+        let start = CGFloat(level) * levelIndent
+        storage.addAttributes([
+            .paragraphStyle: paragraph(indent: start + markerWidth, firstLine: start),
+            .noteLevel: level,
+        ], range: lineRange)
     }
 
-    private static func paragraph(indent: CGFloat) -> NSParagraphStyle {
+    private static func paragraph(indent: CGFloat, firstLine: CGFloat = 0) -> NSParagraphStyle {
         let style = NSMutableParagraphStyle()
         style.paragraphSpacing = paragraphGap
         style.headIndent = indent
+        style.firstLineHeadIndent = firstLine
         return style
     }
 

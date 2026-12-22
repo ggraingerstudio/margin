@@ -47,8 +47,15 @@ struct NoteTextTests {
         #expect(covered(.link(name: "Link")) == ["[[Link]]"])
     }
 
-    @Test func aMarkerAloneIsPlainText() {
-        #expect(NoteText.spans(in: "- \n##\n#").isEmpty)
+    @Test func aHeadingMarkerAloneIsPlainText() {
+        #expect(NoteText.spans(in: "##\n#\n-").isEmpty)
+    }
+
+    @Test func aNewItemShowsItsBullet() {
+        #expect(NoteText.spans(in: "  - ") == [
+            NoteSpan(.marker, NSRange(location: 0, length: 4)),
+            NoteSpan(.bullet, NSRange(location: 4, length: 0)),
+        ])
     }
 
     @Test func findsTheLinkBeingTyped() throws {

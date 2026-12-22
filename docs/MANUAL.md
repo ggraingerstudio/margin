@@ -127,8 +127,10 @@ The Notes page shows **Pinned** notes, then **Recent** ones, with a search field
 | Type | Get |
 | --- | --- |
 | `# `, `## ` | Headings |
-| `- ` | A bullet. ↵ starts the next one; ↵ on an empty one ends the list |
+| `- ` | A bullet. ↵ starts the next one; ↵ on an empty one steps out a level, then ends the list |
 | `- [ ] ` | A box |
+| Tab / ⇧Tab on a bullet or box | Nest it under the one above, or step it out. Up to 4 levels; what's under it moves too |
+| ⌫ just after a bullet | Step it out a level, then back to plain text |
 | `#tag` | A tag (used to filter in Search) |
 | `[[` | Pick a note to link to. Click the link to open it |
 

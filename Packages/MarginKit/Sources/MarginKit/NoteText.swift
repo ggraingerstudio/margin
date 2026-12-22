@@ -168,7 +168,8 @@ public enum NoteText {
     private static let link = regex(#"\[\[([^\[\]\n]+)\]\]"#)
     private static let heading = regex(#"^(#{1,3}) +(?=\S)"#)
     private static let checkbox = regex(#"^ *[-*] \[([ xX])\] "#)
-    private static let bullet = regex(#"^ *[-*] +(?=\S)"#)
+    /// `- text`, or a `- ` just started, so a new item shows its bullet at once.
+    private static let bullet = regex(#"^ *[-*] (?: *(?=\S)|$)"#)
 
     private static func regex(_ pattern: String) -> NSRegularExpression {
         // The patterns are fixed, so this can't fail.
