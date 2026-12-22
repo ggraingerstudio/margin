@@ -16,7 +16,8 @@ struct NoteView: View {
     let onOpenNote: (UUID) -> Void
     /// A note in the sidebar was clicked.
     let onSwitchNote: (UUID) -> Void
-    let onNewNote: () -> Void
+    /// + in the sidebar, or in one of its folders.
+    let onNewNote: (UUID?) -> Void
     @FocusState private var isTitleFocused: Bool
 
     var body: some View {
@@ -56,7 +57,8 @@ struct NoteView: View {
         .modifier(AtLeast(height: minHeight))
         .task(id: editor.id) {
             _ = await editor.load()
-            if editor.isSaved {
+            // A dated note already has its title, so it starts in the text.
+            if editor.isSaved || editor.autoTitle != nil {
                 editor.focusBody(atEnd: true)
             } else {
                 isTitleFocused = true

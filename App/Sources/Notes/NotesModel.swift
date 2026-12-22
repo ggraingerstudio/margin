@@ -37,9 +37,22 @@ final class NotesModel {
         Task { await follow() }
     }
 
+    /// Every note, in the order the sidebar shows them.
     var all: [NoteSummary] {
-        (index?.pinned ?? []) + (index?.recent ?? [])
+        (index?.pinned ?? []) + (index?.folders ?? []).flatMap(\.notes) + (index?.recent ?? [])
     }
+
+    /// Folders shut in the sidebar and on the Notes page. How they look, so not a command.
+    var collapsedFolders: Set<UUID> = NotesModel.savedCollapsedFolders() {
+        didSet {
+            UserDefaults.standard.set(collapsedFolders.map(\.uuidString), forKey: Self.collapsedFoldersKey)
+        }
+    }
+
+    /// The folder whose name is being typed.
+    var renamingFolder: UUID?
+    /// The folder each new, unsaved note goes in when it's saved.
+    @ObservationIgnored var newNoteFolders: [UUID: UUID] = [:]
 
     var count: Int {
         all.count
@@ -59,11 +72,13 @@ final class NotesModel {
     }
 
     /// A new note's id, for its page. Nothing is saved until something is typed.
-    func newNoteID() -> UUID {
-        if let editor, !editor.isSaved, editor.isEmpty {
+    func newNoteID(in folder: UUID? = nil) -> UUID {
+        if let editor, !editor.isSaved, editor.isEmpty, newNoteFolders[editor.id] == folder {
             return editor.id
         }
-        return UUID()
+        let id = UUID()
+        newNoteFolders[id] = folder
+        return id
     }
 
     /// Leaving the note's page, or closing the panel: saves what's left to save.
@@ -173,6 +188,11 @@ final class NoteEditor {
     var caretLine = CaretLine()
     /// The to-dos made from its lines, by line id.
     private(set) var todos: [String: NoteTodo] = [:]
+    /// The folder a new note is saved in (N12).
+    private(set) var folderID: UUID?
+    /// The day's date, given as a new note's title by a dated folder. A note with only that
+    /// isn't saved.
+    private(set) var autoTitle: String?
     /// The body's text view, to type into from outside (a picked link).
     @ObservationIgnored weak var textView: NSTextView?
 
@@ -187,7 +207,8 @@ final class NoteEditor {
     }
 
     var isEmpty: Bool {
-        title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (title.isEmpty || title == autoTitle)
             && body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
@@ -203,12 +224,15 @@ final class NoteEditor {
         } catch {
             NotesModel.log.error("Couldn't open the note: \(error.localizedDescription)")
         }
-        isLoaded = true
-        follow()
         guard let note else {
-            // Not saved yet: a new note.
+            // Not saved yet: a new note, maybe in a folder that dates its notes.
+            startNew()
+            isLoaded = true
+            follow()
             return true
         }
+        isLoaded = true
+        follow()
         isSaved = true
         saved = (note.title, note.body)
         title = note.title
@@ -232,6 +256,19 @@ final class NoteEditor {
                 }
                 try? await Task.sleep(for: .milliseconds(30))
             }
+        }
+    }
+
+    /// Files a new note in the folder it was made in, titled with the day if that folder dates
+    /// its notes. Set before the note counts as loaded, so it isn't saved yet.
+    private func startNew() {
+        guard let folder = notes.newNoteFolders[id] else { return }
+        folderID = folder
+        let contents = notes.index?.folders.first { $0.id == folder }
+        if contents?.folder.datesNotes == true {
+            let date = NoteFolder.datedTitle(for: Date(), calendar: .autoupdatingCurrent, locale: .autoupdatingCurrent)
+            autoTitle = date
+            title = date
         }
     }
 
@@ -303,7 +340,7 @@ final class NoteEditor {
         saved = current
         let command: Command = isSaved
             ? .editNote(id, title: current.title, body: current.body)
-            : .addNote(id: id, title: current.title, body: current.body)
+            : .addNote(id: id, title: current.title, body: current.body, folder: folderID)
         isSaved = true
         updatedAt = Date()
         await notes.perform(command)

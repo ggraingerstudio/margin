@@ -92,6 +92,9 @@ struct TodoRow: View {
             if case let .mcp(app) = item.source {
                 SourceBadge(app: app)
             }
+            if let noteID = item.noteLine?.noteID {
+                NoteBadge(noteID: noteID)
+            }
             if let link {
                 TicketChip(link: link)
             }

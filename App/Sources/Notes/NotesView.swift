@@ -3,18 +3,23 @@ import MarginKit
 import MarginStore
 import SwiftUI
 
-/// Every note (Figma 26:2184 and N1.1 51:5529): search, pinned notes as cards, then the rest
-/// with the newest change first.
+/// Every note (Figma 26:2184 and N1.1 51:5529): search, pinned notes as cards, folders (N12),
+/// then the rest with the newest change first.
 struct NotesView: View {
     let model: NotesModel
     let onOpen: (UUID) -> Void
-    let onNewNote: () -> Void
+    /// A new note, in a folder or in none.
+    let onNewNote: (UUID?) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
                 PageTitle(title: "Notes", detail: model.count == 1 ? "1 note" : "\(model.count) notes")
-                Button(action: onNewNote) {
+                Button { model.addFolder() } label: { Image("icon-folder-plus") }
+                    .buttonStyle(.margin(.icon))
+                    .tip("New folder")
+                    .accessibilityLabel("New folder")
+                Button { onNewNote(nil) } label: {
                     HStack(spacing: 6) {
                         Image("icon-plus")
                         Text("New note")
@@ -22,7 +27,7 @@ struct NotesView: View {
                 }
                 .buttonStyle(.margin(.primary))
                 .tip("New note", key: "⌘N")
-                .keyTarget(.newNote, action: onNewNote)
+                .keyTarget(.newNote) { onNewNote(nil) }
             }
             NotesSearchField(model: model)
             if let results = model.results {
@@ -32,7 +37,15 @@ struct NotesView: View {
                     label("Pinned")
                     pinned(index.pinned)
                 }
-                section("Recent", notes: index.recent, empty: index.pinned.isEmpty ? "No notes yet" : nil)
+                if !index.folders.isEmpty {
+                    label("Folders")
+                    folders(index.folders)
+                }
+                section(
+                    "Recent",
+                    notes: index.recent,
+                    empty: index.pinned.isEmpty && index.folders.isEmpty ? "No notes yet" : nil
+                )
             }
         }
         .padding(.horizontal, NotchMetrics.panelPadding)
@@ -49,10 +62,47 @@ struct NotesView: View {
         }
     }
 
+    private func folders(_ folders: [FolderContents]) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(folders) { contents in
+                NoteFolderHeader(contents: contents, model: model) { onNewNote($0) }
+                    .keyTarget(.folder(contents.id)) { model.toggleCollapsed(contents.id) }
+                if !model.collapsedFolders.contains(contents.id) {
+                    rows(contents.notes)
+                        .padding(.leading, 16)
+                        .padding(.bottom, 6)
+                }
+            }
+        }
+    }
+
+    private func rows(_ notes: [NoteSummary]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(notes) { note in
+                Button { onOpen(note.id) } label: { NoteRow(note: note) }
+                    .buttonStyle(NoteCardStyle(isRow: true))
+                    .keyTarget(.note(note.id), radius: NotchMetrics.cardRadius) { onOpen(note.id) }
+                    .draggable(note.id.uuidString) {
+                        Text(note.displayTitle)
+                            .marginText(.small)
+                            .padding(6)
+                    }
+                    .contextMenu { MoveToFolderMenu(note: note, model: model) }
+            }
+        }
+    }
+
     @ViewBuilder
     private func section(_ title: String, notes: [NoteSummary], empty: String?) -> some View {
         HStack {
             label(title)
+                .dropDestination(for: String.self) { ids, _ in
+                    guard title == "Recent" else { return false }
+                    for id in ids.compactMap(UUID.init(uuidString:)) {
+                        model.move(id, to: nil)
+                    }
+                    return true
+                }
             if title == "Recent" {
                 Text("Sort: edited")
                     .marginText(.small)
@@ -66,13 +116,7 @@ struct NotesView: View {
                 .foregroundStyle(Color.Margin.textMuted)
                 .padding(.horizontal, 8)
         }
-        VStack(spacing: 0) {
-            ForEach(notes) { note in
-                Button { onOpen(note.id) } label: { NoteRow(note: note) }
-                    .buttonStyle(NoteCardStyle(isRow: true))
-                    .keyTarget(.note(note.id), radius: NotchMetrics.cardRadius) { onOpen(note.id) }
-            }
-        }
+        rows(notes)
     }
 
     private func label(_ text: String) -> some View {

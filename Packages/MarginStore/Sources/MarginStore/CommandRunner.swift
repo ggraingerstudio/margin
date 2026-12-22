@@ -36,7 +36,7 @@ struct CommandRunner {
         case let .outdent(id):
             try outdent(item(id))
         case .setDue, .setPriority, .setNotes, .setLink, .makeSection, .addSection, .addList, .renameList, .deleteList,
-             .addNote, .editNote:
+             .addNote, .editNote, .addFolder, .editFolder, .deleteFolder, .moveNote:
             try runOther(command)
         }
     }
@@ -72,10 +72,12 @@ struct CommandRunner {
         case let .deleteList(id):
             let now = now
             try update(ownList(id)) { $0.record.deletedAt = now }
-        case let .addNote(id, title, body):
-            try addNote(id, title: title, body: body)
+        case let .addNote(id, title, body, folder):
+            try addNote(id, title: title, body: body, folder: folder)
         case let .editNote(id, title, body):
             try editNote(id, title: title, body: body)
+        case .addFolder, .editFolder, .deleteFolder, .moveNote:
+            try runFolder(command)
         default:
             try setDetail(command)
         }

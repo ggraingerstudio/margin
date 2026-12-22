@@ -150,6 +150,15 @@ The bar under the note does the same as the keys and markers, on the line with t
 
 The button for the kind of line you're on is outlined. ⌘Z takes back anything a button did.
 
+### Folders
+
+Folders keep notes together, like a **Standups** folder with one note a day. Click the folder button next to + to make one, and type its name. Click a folder to open or shut it.
+
+- **+** on a folder (rest the pointer on it) makes a note inside.
+- Right-click a folder and turn on **Date New Notes**: each new note in it is titled with the day, like "Mon, Dec 21", and you start typing straight into it.
+- Drag a note onto a folder to move it in, or onto **Recent** to take it out. Right-click a note for the same, under **Move to Folder**.
+- Deleting a folder keeps its notes; they go back to Recent. The toast's Undo puts them back in.
+
 ### Turning a line into a to-do
 
 | Key | Result |
@@ -157,6 +166,8 @@ The button for the kind of line you're on is outlined. ⌘Z takes back anything 
 | ⌘↵ on a line | It becomes a to-do in Today, with a linked checkbox. A new dot drops into the chin. |
 | ⌘⇧↵ on a line | Choose which list it goes to first: ↑ ↓ choose, ↵ picks, Esc closes |
 | ⌘↵ on a to-do line | Checks or unchecks it |
+
+In the list, a to-do made from a note shows the note's name beside it. Click it to open the note; Back takes you back to the list.
 
 The line shows which list it went to on its right. Checking either copy, in the note or in the list, checks both, and so does clicking the box. Renaming the task in its list leaves the note's words as they are. The toast's Undo, or ⌘Z, takes back both the task and the line.
 

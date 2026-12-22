@@ -193,6 +193,10 @@ struct NotchView: View {
                         ScrollViewReader { scroller in
                             ScrollView(.vertical) {
                                 screen(scroller)
+                                    .environment(\.noteLinks, NoteLinks(
+                                        title: { id in notes.all.first { $0.id == id }?.title },
+                                        open: { model.router.push(.note(id: $0.uuidString)) }
+                                    ))
                                     .onGeometryChange(for: CGFloat.self, of: \.size.height, action: onScreenHeight)
                                     .id(model.router.current)
                                     .transition(.opacity)
@@ -250,7 +254,8 @@ struct NotchView: View {
             if model.isOpen, let toast = model.toasts.current {
                 ToastView(toast: toast, onUndo: onUndo) { route in
                     model.toasts.dismiss()
-                    model.router.go(to: route)
+                    // On top of where you are, so Back comes back here.
+                    model.router.push(route)
                 }
                 .offset(y: model.openHeight + ToastMetrics.gap)
                 .transition(ToastTransition())
@@ -287,7 +292,7 @@ struct NotchView: View {
             NotesView(
                 model: notes,
                 onOpen: { model.router.push(.note(id: $0.uuidString)) },
-                onNewNote: { model.router.push(.note(id: notes.newNoteID().uuidString)) }
+                onNewNote: { model.router.push(.note(id: notes.newNoteID(in: $0).uuidString)) }
             )
         case let .note(id):
             NoteView(
@@ -297,7 +302,7 @@ struct NotchView: View {
                 onBack: { model.router.back() },
                 onOpenNote: { model.router.push(.note(id: $0.uuidString)) },
                 onSwitchNote: { model.router.go(to: .note(id: $0.uuidString)) },
-                onNewNote: { model.router.go(to: .note(id: notes.newNoteID().uuidString)) }
+                onNewNote: { model.router.go(to: .note(id: notes.newNoteID(in: $0).uuidString)) }
             )
             .id(id)
         default:

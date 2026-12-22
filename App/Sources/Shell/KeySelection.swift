@@ -28,6 +28,8 @@ enum KeyTarget: Hashable {
     case newNote
     /// The Notes page's search field.
     case noteSearch
+    /// A folder's name on the Notes page: ↵ opens or shuts it.
+    case folder(UUID)
 
     var isSection: Bool {
         if case .section = self {

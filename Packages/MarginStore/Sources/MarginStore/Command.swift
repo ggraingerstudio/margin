@@ -40,9 +40,17 @@ public enum Command: Hashable, Sendable {
     /// Deletes a list. Its lines go with it, and come back with it on undo.
     case deleteList(UUID)
     /// Adds a note. The caller picks the id, so the editor can keep going while it saves.
-    case addNote(id: UUID, title: String, body: String)
+    case addNote(id: UUID, title: String, body: String, folder: UUID? = nil)
     /// Saves a note's title and text. Its tags follow the `#tags` in the text.
     case editNote(UUID, title: String, body: String)
+    /// Adds a folder for notes after the others (N12). The caller picks the id.
+    case addFolder(id: UUID, title: String)
+    /// Renames a folder, and turns dated titles for its new notes on or off.
+    case editFolder(UUID, title: String, datesNotes: Bool)
+    /// Deletes a folder. Its notes stay, out of any folder, and go back in on undo.
+    case deleteFolder(UUID)
+    /// Puts a note in a folder, or takes it out of its folder with nil.
+    case moveNote(UUID, toFolder: UUID?)
 }
 
 public extension NewItem {

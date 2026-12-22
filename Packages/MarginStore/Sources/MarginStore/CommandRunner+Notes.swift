@@ -4,14 +4,15 @@ import MarginKit
 
 /// Notes and their tags.
 extension CommandRunner {
-    mutating func addNote(_ id: UUID, title: String, body: String) throws {
+    mutating func addNote(_ id: UUID, title: String, body: String, folder: UUID? = nil) throws {
         // Pinned notes keep the user's order; a new one goes last if it's ever pinned.
         let last = try Note.order(Column("sortKey").desc).fetchOne(db)
-        let note = Note(
+        let note = try Note(
             id: id,
             title: title,
             body: body,
             sortKey: SortKey.between(last?.sortKey, nil),
+            folderID: folder.map { try self.folder($0).id },
             record: RecordInfo(createdAt: now)
         )
         try note.insert(db)

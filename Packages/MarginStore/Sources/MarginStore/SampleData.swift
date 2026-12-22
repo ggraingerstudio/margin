@@ -169,10 +169,16 @@
                 ),
                 SampleNote("Reading", "Shape Up ch. 4 — appetite vs estimates.\n\n#books", 86400 * 24, false),
             ]
+            // A folder that dates its notes, for the standups (N12).
+            let standups = UUID()
+            var runner = CommandRunner(db, source: .user, now: now.addingTimeInterval(-86400 * 30))
+            try runner.run(.addFolder(id: standups, title: "Standups"))
+            try runner.run(.editFolder(standups, title: "Standups", datesNotes: true))
             for note in notes {
                 let id = UUID()
                 var runner = CommandRunner(db, source: .user, now: now.addingTimeInterval(-note.age))
-                try runner.run(.addNote(id: id, title: note.title, body: note.body))
+                let folder = note.title.hasPrefix("Standup") ? standups : nil
+                try runner.run(.addNote(id: id, title: note.title, body: note.body, folder: folder))
                 try db.execute(sql: "UPDATE note SET pinned = ? WHERE id = ?", arguments: [note.isPinned, id])
             }
         }
