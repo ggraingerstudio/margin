@@ -53,7 +53,7 @@ struct NotesView: View {
                             pinned(index.pinned)
                         }
                         section(
-                            "Recent",
+                            "Not in a folder",
                             notes: index.recent,
                             empty: index.pinned.isEmpty && index.folders.isEmpty ? "No notes yet" : nil
                         )
@@ -143,13 +143,13 @@ struct NotesView: View {
         HStack {
             label(title)
                 .dropDestination(for: String.self) { ids, _ in
-                    guard title == "Recent" else { return false }
+                    guard title == "Not in a folder" else { return false }
                     for id in ids.compactMap(UUID.init(uuidString:)) {
                         model.move(id, to: nil)
                     }
                     return true
                 }
-            if title == "Recent" {
+            if title == "Not in a folder" {
                 Text("Sort: edited")
                     .marginText(.small)
                     .foregroundStyle(Color.Margin.textMuted)

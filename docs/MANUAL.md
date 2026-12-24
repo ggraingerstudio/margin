@@ -120,7 +120,7 @@ Relative dates ("+2d", "Fri before due") resolve against the list's due date. A 
 
 ## Notes
 
-The Notes page has a search field on top, your folders on the left half, and **Pinned** notes then **Recent** ones on the right. ⌘F puts the cursor in it; start with `#` to filter by tag.
+The Notes page has a search field on top, your folders on the left half, and **Pinned** notes then **Not in a folder** on the right (notes outside any folder, newest edit first). ⌘F puts the cursor in it; start with `#` to filter by tag.
 
 **New note** (⌘N on the Notes tab, or **+** beside an open note): type a title, press ↵, then write. Margin saves as you type. Esc stops typing; a second Esc closes the panel. Notes are Markdown, styled as you write:
 
@@ -136,7 +136,7 @@ The Notes page has a search field on top, your folders on the left half, and **P
 
 ### The sidebar and the toolbar
 
-While a note is open, the panel widens and your other notes sit on the left, **Pinned** then **Recent**. Click one to switch to it; the note you leave is saved first. Back returns to the Notes page. Drag the line between the sidebar and the note to make the sidebar wider, so long folder and note names fit; double-click the line to put it back.
+While a note is open, the panel widens and your other notes sit on the left, **Pinned**, your folders, then **Not in a folder**. Click one to switch to it; the note you leave is saved first. Back returns to the Notes page. Drag the line between the sidebar and the note to make the sidebar wider, so long folder and note names fit; double-click the line to put it back.
 
 The bar under the note does the same as the keys and markers, on the line with the cursor. Rest the pointer on a button to see its key.
 
@@ -156,8 +156,8 @@ Folders keep notes together, like a **Standups** folder with one note a day. Cli
 
 - **+** on a folder (rest the pointer on it) makes a note inside.
 - Hover a folder and click **•••** (or right-click it) to rename it, delete it, or turn on **Date new notes**: each new note in it is titled with the day, like "Mon, Dec 21", and you start typing straight into it.
-- Drag a note onto a folder to move it in, or onto **Recent** to take it out. Right-click a note for the same, under **Move to Folder**.
-- Deleting a folder keeps its notes; they go back to Recent. The toast's Undo puts them back in.
+- Drag a note onto a folder to move it in, or onto **Not in a folder** to take it out. Right-click a note for the same, under **Move to Folder**.
+- Deleting a folder keeps its notes; they go back to **Not in a folder**. The toast's Undo puts them back in.
 
 ### Turning a line into a to-do
 

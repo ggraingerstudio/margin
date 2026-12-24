@@ -53,7 +53,7 @@ struct NoteSidebar: View {
                     }
                 }
                 if !index.recent.isEmpty || !index.folders.isEmpty {
-                    label("Recent")
+                    label("Not in a folder")
                         .background(
                             isRecentTargeted ? Color.Margin.stateHover : .clear,
                             in: RoundedRectangle(cornerRadius: Size.radiusMd, style: .continuous)
