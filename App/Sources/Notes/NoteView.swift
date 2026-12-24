@@ -19,10 +19,17 @@ struct NoteView: View {
     /// + in the sidebar, or in one of its folders.
     let onNewNote: (UUID?) -> Void
     @FocusState private var isTitleFocused: Bool
+    @AppStorage(NoteSidebar.widthKey) private var sidebarWidth = Double(NoteSidebar.defaultWidth)
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
-            NoteSidebar(model: model, openID: editor.id, onOpen: switchNote, onNewNote: onNewNote)
+            NoteSidebar(
+                model: model,
+                openID: editor.id,
+                onOpen: switchNote,
+                onNewNote: onNewNote,
+                width: CGFloat(sidebarWidth)
+            )
             VStack(alignment: .leading, spacing: 14) {
                 header
                 if editor.isLoaded {
@@ -44,12 +51,10 @@ struct NoteView: View {
             }
             .padding(.leading, 17)
         }
-        // The rule between them runs the height of whichever side is taller.
+        // The rule between them runs the height of whichever side is taller. Drag it to
+        // give the sidebar more room.
         .overlay(alignment: .leading) {
-            Rectangle()
-                .fill(Color.Margin.borderRule)
-                .frame(width: 1)
-                .padding(.leading, NoteSidebar.width)
+            NoteSidebarDivider(width: $sidebarWidth)
         }
         .padding(.horizontal, NotchMetrics.panelPadding)
         .modifier(AtLeast(height: minHeight))

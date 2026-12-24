@@ -136,7 +136,7 @@ The Notes page shows **Pinned** notes, then **Recent** ones, with a search field
 
 ### The sidebar and the toolbar
 
-While a note is open, the panel widens and your other notes sit on the left, **Pinned** then **Recent**. Click one to switch to it; the note you leave is saved first. Back returns to the Notes page.
+While a note is open, the panel widens and your other notes sit on the left, **Pinned** then **Recent**. Click one to switch to it; the note you leave is saved first. Back returns to the Notes page. Drag the line between the sidebar and the note to make the sidebar wider, so long folder and note names fit; double-click the line to put it back.
 
 The bar under the note does the same as the keys and markers, on the line with the cursor. Rest the pointer on a button to see its key.
 

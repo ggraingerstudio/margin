@@ -12,9 +12,13 @@ struct NoteSidebar: View {
     let onOpen: (UUID) -> Void
     /// A new note, in a folder or in none.
     let onNewNote: (UUID?) -> Void
+    /// Set by dragging the line beside it (NoteSidebarDivider).
+    var width = NoteSidebar.defaultWidth
     @State private var isRecentTargeted = false
 
-    static let width: CGFloat = 176
+    static let defaultWidth: CGFloat = 176
+    static let widths: ClosedRange<CGFloat> = 140 ... 320
+    static let widthKey = "noteSidebarWidth"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -63,7 +67,7 @@ struct NoteSidebar: View {
             }
         }
         .padding(.trailing, 12)
-        .frame(width: Self.width, alignment: .topLeading)
+        .frame(width: width, alignment: .topLeading)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Other notes")
     }
