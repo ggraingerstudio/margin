@@ -189,6 +189,7 @@ A list is a title and lines; Tab makes a hierarchy and ` ## ` makes a section. F
 - One list is tracked at a time, and its tasks are the notch dots. It is Today until you pick another. A yellow dot marks it on the Lists page.
 - Hovering a list's count ("10/12") shows •••, with Track in notch, Rename and, apart from them, Hold to delete. The list's own page has the same menu.
 - Every ••• opens the same kind of menu, drawn by Margin. A task's has its details, due date, Skip, Nest, Un-nest, Move up, Move down and, apart from them, Hold to delete. A section's has Move up, Move down and Hold to delete section. A short panel grows to fit an open menu.
+- **Popups open toward the middle.** A menu, picker or other popup from something on the left half of the panel opens rightward, lined up with its left edge; from the right half it opens leftward, lined up with its right edge. It never goes past the panel's sides (8 pt clear). This holds for every ••• menu and for the note's `[[` and list pickers.
 - Deleting takes a press of about a second, and the toast can undo it. Today can only be tracked.
 
 **Row rules**

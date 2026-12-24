@@ -336,7 +336,8 @@ extension View {
 }
 
 /// The open menu, over the whole panel so the screen's scrolling can't crop it. It hangs under
-/// its button, or above it near the bottom. A click anywhere else closes it.
+/// its button, or above it near the bottom, and opens toward the middle of the panel: rightward
+/// from a button on the left half, leftward from one on the right. A click anywhere else closes it.
 struct MenuOverlay: View {
     let anchor: Anchor<CGRect>?
     let content: MenuContent?
@@ -359,7 +360,7 @@ struct MenuOverlay: View {
                         .accessibilityHidden(true)
                     PanelMenu(content: content, menu: menu, onClose: onClose)
                         .offset(
-                            x: button.maxX - MenuMetrics.width,
+                            x: MenuMetrics.x(for: button, in: proxy.size.width),
                             y: below(button, content) <= max(proxy.size.height, needed)
                                 ? button.maxY + MenuMetrics.gap
                                 : button.minY - MenuMetrics.gap - content.height
@@ -394,4 +395,13 @@ enum MenuMetrics {
     static let gap: CGFloat = 6
     /// Long enough not to happen by accident.
     static let holdTime: TimeInterval = 0.9
+    /// Kept clear of the panel's sides.
+    static let edge: CGFloat = 8
+
+    /// Where a popup `width` wide starts, under `button` in a container `bounds` wide: it opens
+    /// toward the middle, lined up with the button's near edge, and never past a side.
+    static func x(for button: CGRect, width: CGFloat = width, in bounds: CGFloat) -> CGFloat {
+        let wanted = button.midX < bounds / 2 ? button.minX : button.maxX - width
+        return min(max(wanted, edge), bounds - width - edge)
+    }
 }

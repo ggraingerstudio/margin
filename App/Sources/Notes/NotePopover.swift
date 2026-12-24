@@ -10,25 +10,23 @@ struct NotePopover: View {
     struct Placement: Equatable {
         var anchor: CGRect
         var rows: Int
-        var alignsRight: Bool
         /// The rows with a header above them.
         var headed: Set<Int> = []
 
         @MainActor init?(_ editor: NoteEditor) {
             if let picker = editor.linkPicker {
-                self.init(anchor: picker.caret, rows: picker.matches.count, alignsRight: false)
+                self.init(anchor: picker.caret, rows: picker.matches.count)
             } else if let picker = editor.listPicker {
-                self.init(anchor: picker.caret, rows: picker.lists.count, alignsRight: picker.moving != nil)
+                self.init(anchor: picker.caret, rows: picker.lists.count)
                 headed = Set(picker.headers.keys)
             } else {
                 return nil
             }
         }
 
-        init(anchor: CGRect, rows: Int, alignsRight: Bool) {
+        init(anchor: CGRect, rows: Int) {
             self.anchor = anchor
             self.rows = rows
-            self.alignsRight = alignsRight
         }
     }
 
@@ -93,7 +91,10 @@ final class NotePopoverWindow {
         let size = host.fittingSize
         let anchor = parent.convertToScreen(view.convert(placement.anchor, to: nil))
         let room = parent.screen?.visibleFrame ?? parent.frame
-        let wanted = placement.alignsRight ? anchor.maxX - size.width : anchor.minX - 8
+        // Toward the middle of the panel, like its menus (MenuMetrics.x), and on the screen.
+        let frame = parent.frame
+        let inPanel = anchor.offsetBy(dx: -frame.minX, dy: 0)
+        let wanted = frame.minX + MenuMetrics.x(for: inPanel, width: size.width, in: frame.width)
         let x = min(max(wanted, room.minX + 4), room.maxX - size.width - 4)
         // Under the anchor; over it when there's no room under it on the screen.
         let below = anchor.minY - 4 - size.height
