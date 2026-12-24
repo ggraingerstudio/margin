@@ -154,7 +154,7 @@ extension NoteBodyView {
         return .none
     }
 
-    /// Long to-dos end in "…", except the one the caret is in, which wraps so all of it can
+    /// Long to-dos are cut in the middle with "…", except the one the caret is in, which wraps so all of it can
     /// be read and written.
     func wrapCaretTodo() {
         guard let storage = textStorage else { return }
@@ -165,7 +165,7 @@ extension NoteBodyView {
             let paragraph = text.paragraphRange(for: line.line)
             let isCaretLine = NSLocationInRange(caret.location, paragraph)
                 || (caret.location == NSMaxRange(paragraph) && caret.location == text.length)
-            let mode: NSLineBreakMode = isCaretLine ? .byWordWrapping : .byTruncatingTail
+            let mode: NSLineBreakMode = isCaretLine ? .byWordWrapping : .byTruncatingMiddle
             guard let style = storage.attribute(.paragraphStyle, at: paragraph.location, effectiveRange: nil)
                 as? NSParagraphStyle, style.lineBreakMode != mode,
                 let copy = style.mutableCopy() as? NSMutableParagraphStyle

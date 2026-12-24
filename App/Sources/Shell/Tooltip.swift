@@ -152,9 +152,10 @@ private struct TipView: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
         HStack(spacing: 8) {
-            Text(tip.name.count > 60 ? tip.name.prefix(59) + "…" : tip.name)
+            Text(tip.name.count > 60 ? tip.name.prefix(30) + "…" + tip.name.suffix(29) : tip.name)
                 .foregroundStyle(Color.Margin.textPrimary)
                 .lineLimit(1)
+                .truncationMode(.middle)
             if let key = tip.key {
                 Text(key)
                     .foregroundStyle(Color.Margin.textSecondary)

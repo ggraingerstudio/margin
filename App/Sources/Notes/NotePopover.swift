@@ -245,6 +245,7 @@ struct NotePickerList: View {
             RoundedRectangle(cornerRadius: NotchMetrics.cardRadius)
                 .strokeBorder(Color.Margin.borderRule, lineWidth: 1)
         }
+        .truncationMode(.middle)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
     }

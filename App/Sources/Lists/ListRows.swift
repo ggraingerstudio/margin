@@ -107,7 +107,7 @@ struct OutlineLine<Content: View>: View {
 /// A row's text, which you can click and type in.
 ///
 /// The field is always there but only shows its text while it has the cursor: a plain `Text`
-/// can be crossed out and shortened with "…", which a field can't.
+/// can be crossed out and shortened in the middle with "…", which a field can't.
 struct LineText: View {
     let item: Item
     let editor: OutlineEditor

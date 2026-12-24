@@ -376,7 +376,10 @@ final class OutlineEditor {
     }
 
     static func short(_ text: String) -> String {
-        text.count > 32 ? text.prefix(30).trimmingCharacters(in: .whitespaces) + "…" : text
+        // Both ends kept, like truncated text everywhere: "Call the…dentist".
+        guard text.count > 32 else { return text }
+        return text.prefix(15).trimmingCharacters(in: .whitespaces) + "…" + text.suffix(15)
+            .trimmingCharacters(in: .whitespaces)
     }
 
     private static let log = Logger(subsystem: "studio.ggrainger.margin", category: "outline")

@@ -265,6 +265,8 @@ struct NotchView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Margin")
+        // Long text keeps both ends: "longw…rd", not "longwo…" (spec: Text).
+        .truncationMode(.middle)
     }
 
     static let screenID = "screen"
