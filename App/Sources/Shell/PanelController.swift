@@ -207,7 +207,7 @@ final class PanelController {
             + NotchMetrics.scrollBottomInset
         let tallest = Self.tallestPanel(geometry, home: homeHeight)
         let panelHeight = min(max(chrome + screenHeight, menuHeight), tallest).rounded(.up)
-        let panelWidth = if case .note = model.router.current {
+        let panelWidth = if model.router.current.section == .notes {
             NotchMetrics.notePanelWidth
         } else {
             Size.panelWidth

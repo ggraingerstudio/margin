@@ -3,13 +3,15 @@ import MarginKit
 import MarginStore
 import SwiftUI
 
-/// Every note (Figma 26:2184 and N1.1 51:5529): search, pinned notes as cards, folders (N12),
-/// then the rest with the newest change first.
+/// Every note (Figma 26:2184 and N1.1 51:5529): search, then two columns like an open note's,
+/// folders (N12) on the left and pinned notes as cards, then the rest with the newest change
+/// first, on the right. The line between them drags, and shares its width with a note's sidebar.
 struct NotesView: View {
     let model: NotesModel
     let onOpen: (UUID) -> Void
     /// A new note, in a folder or in none.
     let onNewNote: (UUID?) -> Void
+    @AppStorage(NoteSidebar.widthKey) private var folderWidth = Double(NoteSidebar.defaultWidth)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -30,22 +32,40 @@ struct NotesView: View {
                 .keyTarget(.newNote) { onNewNote(nil) }
             }
             NotesSearchField(model: model)
-            if let results = model.results {
-                section("Results", notes: results, empty: "Nothing matches “\(model.query)”")
-            } else if let index = model.index {
-                if !index.pinned.isEmpty {
-                    label("Pinned")
-                    pinned(index.pinned)
-                }
-                if !index.folders.isEmpty {
+            HStack(alignment: .top, spacing: 0) {
+                VStack(alignment: .leading, spacing: 8) {
                     label("Folders")
-                    folders(index.folders)
+                    if let folders = model.index?.folders, !folders.isEmpty {
+                        self.folders(folders)
+                    } else {
+                        Text("No folders yet")
+                            .marginText(.small)
+                            .foregroundStyle(Color.Margin.textMuted)
+                            .padding(.horizontal, 8)
+                    }
                 }
-                section(
-                    "Recent",
-                    notes: index.recent,
-                    empty: index.pinned.isEmpty && index.folders.isEmpty ? "No notes yet" : nil
-                )
+                .padding(.trailing, 12)
+                .frame(width: CGFloat(folderWidth), alignment: .topLeading)
+                VStack(alignment: .leading, spacing: 14) {
+                    if let results = model.results {
+                        section("Results", notes: results, empty: "Nothing matches “\(model.query)”")
+                    } else if let index = model.index {
+                        if !index.pinned.isEmpty {
+                            label("Pinned")
+                            pinned(index.pinned)
+                        }
+                        section(
+                            "Recent",
+                            notes: index.recent,
+                            empty: index.pinned.isEmpty && index.folders.isEmpty ? "No notes yet" : nil
+                        )
+                    }
+                }
+                .padding(.leading, 17)
+            }
+            // The same line as beside an open note's sidebar: drag it to give folders more room.
+            .overlay(alignment: .leading) {
+                NoteSidebarDivider(width: $folderWidth)
             }
         }
         .padding(.horizontal, NotchMetrics.panelPadding)
@@ -67,10 +87,36 @@ struct NotesView: View {
                 NoteFolderHeader(contents: contents, model: model) { onNewNote($0) }
                     .keyTarget(.folder(contents.id)) { model.toggleCollapsed(contents.id) }
                 if !model.collapsedFolders.contains(contents.id) {
-                    rows(contents.notes)
+                    folderRows(contents.notes)
                         .padding(.leading, 16)
                         .padding(.bottom, 6)
                 }
+            }
+        }
+    }
+
+    /// A folder's notes, one line each, to fit the narrow column.
+    private func folderRows(_ notes: [NoteSummary]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(notes) { note in
+                Button { onOpen(note.id) } label: {
+                    Text(note.displayTitle)
+                        .marginText(.small)
+                        .foregroundStyle(Color.Margin.textPrimary)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 8)
+                        .frame(height: 26)
+                        .tip(note.displayTitle)
+                }
+                .buttonStyle(NoteCardStyle(isRow: true))
+                .keyTarget(.note(note.id), radius: NotchMetrics.cardRadius) { onOpen(note.id) }
+                .draggable(note.id.uuidString) {
+                    Text(note.displayTitle)
+                        .marginText(.small)
+                        .padding(6)
+                }
+                .contextMenu { MoveToFolderMenu(note: note, model: model) }
             }
         }
     }

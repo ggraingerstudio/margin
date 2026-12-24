@@ -120,7 +120,7 @@ Relative dates ("+2d", "Fri before due") resolve against the list's due date. A 
 
 ## Notes
 
-The Notes page shows **Pinned** notes, then **Recent** ones, with a search field on top. ⌘F puts the cursor in it; start with `#` to filter by tag.
+The Notes page has a search field on top, your **Folders** in a column on the left, and **Pinned** notes then **Recent** ones on the right. Drag the line between the columns to give folders more room. ⌘F puts the cursor in it; start with `#` to filter by tag.
 
 **New note** (⌘N on the Notes tab, or **+** beside an open note): type a title, press ↵, then write. Margin saves as you type. Esc stops typing; a second Esc closes the panel. Notes are Markdown, styled as you write:
 
