@@ -11,12 +11,15 @@ struct NotePopover: View {
         var anchor: CGRect
         var rows: Int
         var alignsRight: Bool
+        /// Where the first row starts, below the padding and any header.
+        var top: CGFloat = NotePickerList.padding
 
         @MainActor init?(_ editor: NoteEditor) {
             if let picker = editor.linkPicker {
                 self.init(anchor: picker.caret, rows: picker.matches.count, alignsRight: false)
             } else if let picker = editor.listPicker {
                 self.init(anchor: picker.caret, rows: picker.lists.count, alignsRight: picker.moving != nil)
+                top += NotePickerList.headerHeight + NotePickerList.spacing
             } else {
                 return nil
             }
@@ -45,6 +48,7 @@ struct NotePopover: View {
                 rows: picker.lists.map { "→ " + $0.displayTitle },
                 highlighted: picker.highlighted,
                 empty: "No lists",
+                header: "Lists",
                 label: picker.moving == nil ? "Add to a list" : "Move to a list"
             ) { editor.pickList(at: $0) }
         }
@@ -81,6 +85,7 @@ final class NotePopoverWindow {
         }
         host.rootView = AnyView(NotePopover(editor: editor))
         host.rows = placement.rows
+        host.top = placement.top
         host.pick = { [weak editor] row in editor?.pickRow(row) }
         host.highlight = { [weak editor] row in editor?.highlightRow(row) }
         host.layoutSubtreeIfNeeded()
@@ -111,6 +116,7 @@ final class NotePopoverWindow {
 /// the clicks and hovering itself and hands them to the rows.
 private final class PopoverHostingView: NSHostingView<AnyView> {
     var rows = 0
+    var top = NotePickerList.padding
     var pick: (Int) -> Void = { _ in }
     var highlight: (Int) -> Void = { _ in }
 
@@ -142,12 +148,12 @@ private final class PopoverHostingView: NSHostingView<AnyView> {
         }
     }
 
-    /// Rows are 26 tall and 2 apart, inside 4 of padding (NotePickerList).
+    /// Rows are evenly spaced below `top` (NotePickerList).
     private func row(at event: NSEvent) -> Int? {
         let point = convert(event.locationInWindow, from: nil)
-        let fromTop = isFlipped ? point.y : bounds.height - point.y
-        let row = Int((fromTop - 4) / 28)
-        return fromTop >= 4 && (0 ..< rows).contains(row) ? row : nil
+        let fromTop = (isFlipped ? point.y : bounds.height - point.y) - top
+        let row = Int(fromTop / (NotePickerList.rowHeight + NotePickerList.spacing))
+        return fromTop >= 0 && (0 ..< rows).contains(row) ? row : nil
     }
 }
 
@@ -168,17 +174,32 @@ struct NotePickerList: View {
     let rows: [String]
     let highlighted: Int
     let empty: String
+    var header: String?
     let label: String
     let onPick: (Int) -> Void
 
+    nonisolated static let padding: CGFloat = 4
+    nonisolated static let spacing: CGFloat = 2
+    nonisolated static let rowHeight: CGFloat = 26
+    nonisolated static let headerHeight: CGFloat = 22
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: Self.spacing) {
+            if let header {
+                Text(header.uppercased())
+                    .marginText(.monoLabel)
+                    .foregroundStyle(Color.Margin.textMuted)
+                    .padding(.horizontal, 8)
+                    .frame(height: Self.headerHeight, alignment: .bottom)
+                    .accessibilityLabel(header)
+                    .accessibilityAddTraits(.isHeader)
+            }
             if rows.isEmpty {
                 Text(empty)
                     .marginText(.small)
                     .foregroundStyle(Color.Margin.textMuted)
                     .padding(.horizontal, 8)
-                    .frame(height: 26)
+                    .frame(height: Self.rowHeight)
             }
             ForEach(Array(rows.enumerated()), id: \.offset) { index, title in
                 Button { onPick(index) } label: {
@@ -188,7 +209,7 @@ struct NotePickerList: View {
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 8)
-                        .frame(height: 26)
+                        .frame(height: Self.rowHeight)
                         .background(
                             index == highlighted ? Color.Margin.stateHover : .clear,
                             in: RoundedRectangle(cornerRadius: Size.radiusMd, style: .continuous)
@@ -198,7 +219,7 @@ struct NotePickerList: View {
                 .buttonStyle(.plain)
             }
         }
-        .padding(4)
+        .padding(Self.padding)
         .frame(width: 240, alignment: .leading)
         .background(Color.Margin.bgRaised, in: RoundedRectangle(cornerRadius: NotchMetrics.cardRadius))
         .overlay {
