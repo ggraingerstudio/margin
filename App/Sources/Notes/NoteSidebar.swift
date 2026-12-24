@@ -16,9 +16,11 @@ struct NoteSidebar: View {
     var width = NoteSidebar.defaultWidth
     @State private var isRecentTargeted = false
 
-    static let defaultWidth: CGFloat = 176
+    /// About 30% of an open note's panel; the note gets the rest.
+    static let defaultWidth: CGFloat = 216
     static let widths: ClosedRange<CGFloat> = 140 ... 320
-    static let widthKey = "noteSidebarWidth"
+    /// A new key, so the 30% start replaces widths saved under the old 176 pt one.
+    static let widthKey = "noteSidebarWidth.v2"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -39,8 +41,9 @@ struct NoteSidebar: View {
                     label("Pinned").padding(.top, 4)
                     rows(index.pinned)
                 }
+                // No header: the folder icons say what they are.
                 if !index.folders.isEmpty {
-                    label("Folders").padding(.top, 8)
+                    Spacer().frame(height: 8)
                     ForEach(index.folders) { contents in
                         NoteFolderHeader(contents: contents, model: model) { onNewNote($0) }
                         if !model.collapsedFolders.contains(contents.id) {

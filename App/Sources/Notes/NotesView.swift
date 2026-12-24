@@ -3,15 +3,13 @@ import MarginKit
 import MarginStore
 import SwiftUI
 
-/// Every note (Figma 26:2184 and N1.1 51:5529): search, then two columns like an open note's,
-/// folders (N12) on the left and pinned notes as cards, then the rest with the newest change
-/// first, on the right. The line between them drags, and shares its width with a note's sidebar.
+/// Every note (Figma 26:2184 and N1.1 51:5529): search, then two even columns: folders (N12) on
+/// the left, and pinned notes as cards, then the rest with the newest change first, on the right.
 struct NotesView: View {
     let model: NotesModel
     let onOpen: (UUID) -> Void
     /// A new note, in a folder or in none.
     let onNewNote: (UUID?) -> Void
-    @AppStorage(NoteSidebar.widthKey) private var folderWidth = Double(NoteSidebar.defaultWidth)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -33,8 +31,8 @@ struct NotesView: View {
             }
             NotesSearchField(model: model)
             HStack(alignment: .top, spacing: 0) {
+                // No header: the folder icons say what they are.
                 VStack(alignment: .leading, spacing: 8) {
-                    label("Folders")
                     if let folders = model.index?.folders, !folders.isEmpty {
                         self.folders(folders)
                     } else {
@@ -45,7 +43,7 @@ struct NotesView: View {
                     }
                 }
                 .padding(.trailing, 12)
-                .frame(width: CGFloat(folderWidth), alignment: .topLeading)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
                 VStack(alignment: .leading, spacing: 14) {
                     if let results = model.results {
                         section("Results", notes: results, empty: "Nothing matches “\(model.query)”")
@@ -61,11 +59,14 @@ struct NotesView: View {
                         )
                     }
                 }
-                .padding(.leading, 17)
+                .padding(.leading, 12)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
             }
-            // The same line as beside an open note's sidebar: drag it to give folders more room.
-            .overlay(alignment: .leading) {
-                NoteSidebarDivider(width: $folderWidth)
+            // Half and half, with a line down the middle.
+            .overlay {
+                Rectangle()
+                    .fill(Color.Margin.borderRule)
+                    .frame(width: 1)
             }
         }
         .padding(.horizontal, NotchMetrics.panelPadding)
