@@ -46,12 +46,15 @@ extension NoteEditor {
     /// A click on a to-do line's "→ Today": the list picker, on the list it's in now.
     func chooseList(forTodo lineID: String, at rect: CGRect) {
         guard let todo = todos[lineID], let view = textView else { return }
-        let lists = notes.lists()
+        var lists = notes.lists()
         guard !lists.isEmpty else { return }
+        // Its own list first, marked "Active list"; the others under it.
+        if let active = lists.firstIndex(where: { $0.id == todo.listID }) {
+            lists.insert(lists.remove(at: active), at: 0)
+        }
         listPicker = ListPicker(
             line: view.selectedRange().location,
             lists: lists,
-            highlighted: lists.firstIndex { $0.id == todo.listID } ?? 0,
             caret: rect,
             moving: todo.itemID
         )

@@ -155,7 +155,7 @@ The button for the kind of line you're on is outlined. ⌘Z takes back anything 
 Folders keep notes together, like a **Standups** folder with one note a day. Click the folder button next to + to make one, and type its name. Click a folder to open or shut it.
 
 - **+** on a folder (rest the pointer on it) makes a note inside.
-- Right-click a folder and turn on **Date New Notes**: each new note in it is titled with the day, like "Mon, Dec 21", and you start typing straight into it.
+- Hover a folder and click **•••** (or right-click it) to rename it, delete it, or turn on **Date new notes**: each new note in it is titled with the day, like "Mon, Dec 21", and you start typing straight into it.
 - Drag a note onto a folder to move it in, or onto **Recent** to take it out. Right-click a note for the same, under **Move to Folder**.
 - Deleting a folder keeps its notes; they go back to Recent. The toast's Undo puts them back in.
 
@@ -171,7 +171,7 @@ Folders keep notes together, like a **Standups** folder with one note a day. Cli
 
 A linked to-do looks like a task row. Long ones end in "…" until you click into them. To delete one, first delete its words; then press Delete again and hold it until the red bar fills. A quick press does nothing. Its task goes too, and the toast's Undo brings both back.
 
-To change which list a to-do is in, click its list tag on the right ("→ Today") and pick another.
+To change which list a to-do is in, click its list tag on the right ("→ Today") and pick another. Its current list is at the top, marked "Active list"; the others are under **Other lists**.
 
 In the list, a to-do made from a note shows the note's name beside it. Click it to open the note; Back takes you back to the list.
 

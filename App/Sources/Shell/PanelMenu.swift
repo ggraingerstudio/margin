@@ -111,6 +111,18 @@ struct MenuContent {
     }
 }
 
+@MainActor
+extension MenuContent {
+    /// Whichever ••• menu is open: the capture field's, a note folder's, or a list's.
+    static func open(lists: ListsModel, home: HomeModel, notes: NotesModel) -> MenuContent? {
+        guard let id = lists.menu.openID else { return nil }
+        if id == HomeModel.destinationMenuID {
+            return home.destinationMenu
+        }
+        return notes.folderMenu(for: id) ?? lists.menuContent
+    }
+}
+
 /// The menu every ••• in the panel opens, and the capture field's list picker.
 ///
 /// Drawn inside the panel because a macOS menu can't hold a button you press and hold.

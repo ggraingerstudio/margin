@@ -15,6 +15,19 @@ extension NotesModel {
         index?.folders ?? []
     }
 
+    /// A folder's •••: rename it, date its new notes, or delete it. Nil if `id` isn't a folder.
+    func folderMenu(for id: UUID) -> MenuContent? {
+        guard let folder = folders.first(where: { $0.id == id })?.folder else { return nil }
+        return MenuContent(
+            name: folder.title,
+            groups: [[
+                .init(title: "Rename") { self.renamingFolder = folder.id },
+                .init(title: "Date new notes", mark: folder.datesNotes ? .check : nil) { self.toggleDates(folder) },
+            ]],
+            deletion: .init(name: folder.title) { self.delete(folder) }
+        )
+    }
+
     /// Makes a folder and starts typing its name.
     func addFolder() {
         let id = UUID()

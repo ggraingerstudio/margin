@@ -4,8 +4,8 @@ import MarginStore
 import SwiftUI
 
 /// A folder's name above its notes (spec N12), in the sidebar and on the Notes page. A click
-/// opens or shuts it; + makes a note in it; drop a note on it to move it in. Right-click to
-/// rename it, date its new notes, or delete it.
+/// opens or shuts it; + makes a note in it; drop a note on it to move it in. Its count turns
+/// into ••• on hover, for renaming it, dating its new notes, or deleting it; so does right-click.
 struct NoteFolderHeader: View {
     let contents: FolderContents
     let model: NotesModel
@@ -14,6 +14,7 @@ struct NoteFolderHeader: View {
     @State private var isTargeted = false
     @State private var name = ""
     @FocusState private var isNameFocused: Bool
+    @Environment(KeySelection.self) private var keys: KeySelection?
 
     private var folder: NoteFolder {
         contents.folder
@@ -25,6 +26,10 @@ struct NoteFolderHeader: View {
 
     private var isRenaming: Bool {
         model.renamingFolder == folder.id
+    }
+
+    private var isMenuOpen: Bool {
+        model.menu.openID == folder.id
     }
 
     var body: some View {
@@ -44,15 +49,14 @@ struct NoteFolderHeader: View {
                     .tip("New notes are dated")
             }
             Spacer(minLength: 4)
-            if isHovered, !isRenaming {
-                Button { onNewNote(folder.id) } label: { Image("icon-plus") }
-                    .buttonStyle(.margin(.icon))
-                    .tip("New note in \(folder.title)")
-                    .accessibilityLabel("New note in \(folder.title)")
-            } else {
-                Text("\(contents.notes.count)")
-                    .marginText(.monoLabel)
-                    .foregroundStyle(Color.Margin.textDim)
+            if !isRenaming {
+                if isHovered {
+                    Button { onNewNote(folder.id) } label: { Image("icon-plus") }
+                        .buttonStyle(.margin(.icon))
+                        .tip("New note in \(folder.title)")
+                        .accessibilityLabel("New note in \(folder.title)")
+                }
+                moreButton
             }
         }
         .padding(.leading, 4)
@@ -109,6 +113,25 @@ struct NoteFolderHeader: View {
                 .foregroundStyle(Color.Margin.textPrimary)
                 .lineLimit(1)
         }
+    }
+
+    /// The count, or ••• while hovered, selected by the arrow keys, or open.
+    private var moreButton: some View {
+        let showsMore = isHovered || isMenuOpen || keys?.selected == .folderMenu(folder.id)
+        return Button { model.menu.open(folder.id) } label: {
+            if showsMore {
+                Image("icon-more")
+            } else {
+                Text("\(contents.notes.count)")
+                    .marginText(.monoLabel)
+                    .foregroundStyle(Color.Margin.textDim)
+            }
+        }
+        .buttonStyle(.margin(.icon))
+        .menuAnchor(isOpen: isMenuOpen)
+        .keyTarget(.folderMenu(folder.id)) { model.menu.open(folder.id) }
+        .tip("More")
+        .accessibilityLabel("More for \(folder.title)")
     }
 
     @ViewBuilder

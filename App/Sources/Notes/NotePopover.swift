@@ -11,15 +11,15 @@ struct NotePopover: View {
         var anchor: CGRect
         var rows: Int
         var alignsRight: Bool
-        /// Where the first row starts, below the padding and any header.
-        var top: CGFloat = NotePickerList.padding
+        /// The rows with a header above them.
+        var headed: Set<Int> = []
 
         @MainActor init?(_ editor: NoteEditor) {
             if let picker = editor.linkPicker {
                 self.init(anchor: picker.caret, rows: picker.matches.count, alignsRight: false)
             } else if let picker = editor.listPicker {
                 self.init(anchor: picker.caret, rows: picker.lists.count, alignsRight: picker.moving != nil)
-                top += NotePickerList.headerHeight + NotePickerList.spacing
+                headed = Set(picker.headers.keys)
             } else {
                 return nil
             }
@@ -48,7 +48,8 @@ struct NotePopover: View {
                 rows: picker.lists.map { "→ " + $0.displayTitle },
                 highlighted: picker.highlighted,
                 empty: "No lists",
-                header: "Lists",
+                headers: picker.headers,
+                notes: picker.notes,
                 label: picker.moving == nil ? "Add to a list" : "Move to a list"
             ) { editor.pickList(at: $0) }
         }
@@ -85,7 +86,7 @@ final class NotePopoverWindow {
         }
         host.rootView = AnyView(NotePopover(editor: editor))
         host.rows = placement.rows
-        host.top = placement.top
+        host.headed = placement.headed
         host.pick = { [weak editor] row in editor?.pickRow(row) }
         host.highlight = { [weak editor] row in editor?.highlightRow(row) }
         host.layoutSubtreeIfNeeded()
@@ -116,7 +117,7 @@ final class NotePopoverWindow {
 /// the clicks and hovering itself and hands them to the rows.
 private final class PopoverHostingView: NSHostingView<AnyView> {
     var rows = 0
-    var top = NotePickerList.padding
+    var headed: Set<Int> = []
     var pick: (Int) -> Void = { _ in }
     var highlight: (Int) -> Void = { _ in }
 
@@ -148,12 +149,21 @@ private final class PopoverHostingView: NSHostingView<AnyView> {
         }
     }
 
-    /// Rows are evenly spaced below `top` (NotePickerList).
+    /// Laid out as NotePickerList does: rows with a gap between, and a header over some.
     private func row(at event: NSEvent) -> Int? {
         let point = convert(event.locationInWindow, from: nil)
-        let fromTop = (isFlipped ? point.y : bounds.height - point.y) - top
-        let row = Int(fromTop / (NotePickerList.rowHeight + NotePickerList.spacing))
-        return fromTop >= 0 && (0 ..< rows).contains(row) ? row : nil
+        let fromTop = isFlipped ? point.y : bounds.height - point.y
+        var top = NotePickerList.padding
+        for row in 0 ..< rows {
+            if headed.contains(row) {
+                top += NotePickerList.headerHeight + NotePickerList.spacing
+            }
+            if fromTop >= top, fromTop < top + NotePickerList.rowHeight {
+                return row
+            }
+            top += NotePickerList.rowHeight + NotePickerList.spacing
+        }
+        return nil
     }
 }
 
@@ -174,7 +184,10 @@ struct NotePickerList: View {
     let rows: [String]
     let highlighted: Int
     let empty: String
-    var header: String?
+    /// Headers above rows, by row.
+    var headers: [Int: String] = [:]
+    /// Muted words on the right of a row, by row.
+    var notes: [Int: String] = [:]
     let label: String
     let onPick: (Int) -> Void
 
@@ -185,16 +198,10 @@ struct NotePickerList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Self.spacing) {
-            if let header {
-                Text(header.uppercased())
-                    .marginText(.monoLabel)
-                    .foregroundStyle(Color.Margin.textMuted)
-                    .padding(.horizontal, 8)
-                    .frame(height: Self.headerHeight, alignment: .bottom)
-                    .accessibilityLabel(header)
-                    .accessibilityAddTraits(.isHeader)
-            }
             if rows.isEmpty {
+                if let header = headers[0] {
+                    headerView(header)
+                }
                 Text(empty)
                     .marginText(.small)
                     .foregroundStyle(Color.Margin.textMuted)
@@ -202,19 +209,30 @@ struct NotePickerList: View {
                     .frame(height: Self.rowHeight)
             }
             ForEach(Array(rows.enumerated()), id: \.offset) { index, title in
+                if let header = headers[index] {
+                    headerView(header)
+                }
                 Button { onPick(index) } label: {
-                    Text(title)
-                        .marginText(.small)
-                        .foregroundStyle(Color.Margin.textPrimary)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 8)
-                        .frame(height: Self.rowHeight)
-                        .background(
-                            index == highlighted ? Color.Margin.stateHover : .clear,
-                            in: RoundedRectangle(cornerRadius: Size.radiusMd, style: .continuous)
-                        )
-                        .contentShape(Rectangle())
+                    HStack(spacing: 8) {
+                        Text(title)
+                            .marginText(.small)
+                            .foregroundStyle(Color.Margin.textPrimary)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                        if let note = notes[index] {
+                            Text(note)
+                                .marginText(.monoMeta)
+                                .foregroundStyle(Color.Margin.textMuted)
+                                .fixedSize()
+                        }
+                    }
+                    .padding(.horizontal, 8)
+                    .frame(height: Self.rowHeight)
+                    .background(
+                        index == highlighted ? Color.Margin.stateHover : .clear,
+                        in: RoundedRectangle(cornerRadius: Size.radiusMd, style: .continuous)
+                    )
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
@@ -228,6 +246,16 @@ struct NotePickerList: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
+    }
+
+    private func headerView(_ header: String) -> some View {
+        Text(header.uppercased())
+            .marginText(.monoLabel)
+            .foregroundStyle(Color.Margin.textMuted)
+            .padding(.horizontal, 8)
+            .frame(height: Self.headerHeight, alignment: .bottom)
+            .accessibilityLabel(header)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 

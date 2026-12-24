@@ -235,9 +235,7 @@ struct NotchView: View {
                     .overlayPreferenceValue(MenuAnchor.self) { anchor in
                         MenuOverlay(
                             anchor: anchor,
-                            content: lists.menu.openID == HomeModel.destinationMenuID
-                                ? home.destinationMenu
-                                : lists.menuContent,
+                            content: MenuContent.open(lists: lists, home: home, notes: notes),
                             menu: lists.menu,
                             top: notch.height + metrics.chinHeight,
                             onClose: { lists.menu.close() },

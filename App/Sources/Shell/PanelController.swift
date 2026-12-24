@@ -42,7 +42,7 @@ final class PanelController {
         model = NotchModel(geometry: geometry)
         home = HomeModel(database: database, commands: commands, toasts: model.toasts)
         lists = ListsModel(database: database, commands: commands, toasts: model.toasts, home: home)
-        notes = NotesModel(database: database, commands: commands, toasts: model.toasts)
+        notes = NotesModel(database: database, commands: commands, toasts: model.toasts, menu: lists.menu)
         notes.lists = { [home] in home.lists }
         panel = NotchPanel(contentRect: geometry.closedFrame)
 
@@ -296,12 +296,12 @@ final class PanelController {
             MainActor.assumeIsolated { self?.handleKeyUp(event) }
             return event
         }
-        eventMonitors = [outside, keys, keyUps].compactMap(\.self)
+        eventMonitors = [outside, keys, keyUps, notePickerClickMonitor()].compactMap(\.self)
     }
 
     /// The open menu, of a list, a line in one, or the capture field.
     var openMenu: MenuContent? {
-        lists.menu.openID == HomeModel.destinationMenuID ? home.destinationMenu : lists.menuContent
+        MenuContent.open(lists: lists, home: home, notes: notes)
     }
 
     /// Closes the panel, or first an open menu, a name being typed, the due box, a row's

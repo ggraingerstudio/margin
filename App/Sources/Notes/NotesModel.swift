@@ -28,12 +28,15 @@ final class NotesModel {
     @ObservationIgnored let database: MarginDatabase
     @ObservationIgnored private let commands: CommandLog
     @ObservationIgnored let toasts: ToastModel
+    /// The panel's one ••• menu, shared with Lists. A folder's opens with its id.
+    @ObservationIgnored let menu: MenuModel
     @ObservationIgnored private var searching: Task<Void, Never>?
 
-    init(database: MarginDatabase, commands: CommandLog, toasts: ToastModel) {
+    init(database: MarginDatabase, commands: CommandLog, toasts: ToastModel, menu: MenuModel) {
         self.database = database
         self.commands = commands
         self.toasts = toasts
+        self.menu = menu
         Task { await follow() }
     }
 
@@ -382,6 +385,17 @@ struct ListPicker: Equatable {
     /// The to-do being moved to another list, when its list tag was clicked. Nil when the
     /// picker makes a new to-do.
     var moving: UUID?
+
+    /// The headers above rows, by row: "Lists", or the to-do's list first and then "Other lists".
+    var headers: [Int: String] {
+        guard moving != nil else { return [0: "Lists"] }
+        return lists.count > 1 ? [1: "Other lists"] : [:]
+    }
+
+    /// The to-do's own list, first when moving, is marked "Active list".
+    var notes: [Int: String] {
+        moving == nil ? [:] : [0: "Active list"]
+    }
 }
 
 /// The notes a `[[` being typed could link to.

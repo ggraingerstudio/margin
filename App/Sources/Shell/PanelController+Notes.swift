@@ -32,6 +32,26 @@ extension PanelController {
         return editor.commandReturn(choosingList: modifiers.contains(.shift))
     }
 
+    /// A click in the panel outside the note's text closes its `[[` or list picker, so a
+    /// half-typed `[[` doesn't keep its list open. Clicks in the picker's own window pass.
+    func notePickerClickMonitor() -> Any? {
+        NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+            MainActor.assumeIsolated { self?.closeNotePickers(clickedAt: event) }
+            return event
+        }
+    }
+
+    private func closeNotePickers(clickedAt event: NSEvent) {
+        guard event.window === panel, let editor = notes.editor,
+              editor.linkPicker != nil || editor.listPicker != nil
+        else { return }
+        if let view = editor.textView, view.bounds.contains(view.convert(event.locationInWindow, from: nil)) {
+            return
+        }
+        editor.linkPicker = nil
+        editor.listPicker = nil
+    }
+
     /// Esc in a note: closes the `[[` list, then stops typing and selects Back, so the next
     /// Esc closes the panel.
     func leaveNote() -> Bool {
