@@ -173,7 +173,7 @@ extension PanelController {
     /// The fields you type in take the cursor when they're selected; anything else drops it.
     private func focusSelection() {
         lists.editor.focus = model.keys.selected == .newTask ? .newTask : nil
-        if model.keys.selected != .capture, model.keys.selected != .newTask {
+        if model.keys.selected != .capture, model.keys.selected != .newTask, model.keys.selected != .searchField {
             panel.makeFirstResponder(nil)
         }
     }
@@ -186,6 +186,8 @@ extension PanelController {
         switch model.router.current {
         case .home:
             return home.newListTitle == nil && (isVertical || (direction == .right && field.string.isEmpty))
+        case .search:
+            return isVertical
         case .list:
             switch lists.editor.focus {
             case .row, .newTask: return isVertical

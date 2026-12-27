@@ -56,6 +56,7 @@ struct NotchView: View {
     let lists: ListsModel
     let notes: NotesModel
     let connections: ConnectionsModel
+    let search: SearchModel
     /// Clicking the notch or chin: opens the closed panel, closes the open one.
     let onTapNotch: () -> Void
     let onPick: (PanelSection) -> Void
@@ -325,6 +326,12 @@ struct NotchView: View {
                 onNewNote: { model.router.go(to: .note(id: notes.newNoteID(in: $0).uuidString)) }
             )
             .id(id)
+        case .search:
+            SearchView(
+                model: search,
+                onOpenNote: { model.router.push(.note(id: $0.uuidString)) },
+                onOpenList: { model.router.push(.list(id: $0.uuidString)) }
+            )
         case .settings:
             SettingsView(onConnect: { model.router.push(.connect(client: $0.rawValue)) }, connections: connections)
         case let .connect(client):

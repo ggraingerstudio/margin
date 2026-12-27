@@ -17,6 +17,7 @@ final class PanelController {
     let lists: ListsModel
     let notes: NotesModel
     let connections: ConnectionsModel
+    let search: SearchModel
     /// Event monitors for the current state; replaced on every state change.
     var eventMonitors: [Any] = []
     var hoverTask: Task<Void, Never>?
@@ -46,6 +47,7 @@ final class PanelController {
         notes = NotesModel(database: database, commands: commands, toasts: model.toasts, menu: lists.menu)
         notes.lists = { [home] in home.lists }
         connections = ConnectionsModel(database: database, commands: commands)
+        search = SearchModel(database: database, notes: notes)
         panel = NotchPanel(contentRect: geometry.closedFrame)
 
         let hosting = NotchHostingView(rootView: NotchView(
@@ -54,6 +56,7 @@ final class PanelController {
             lists: lists,
             notes: notes,
             connections: connections,
+            search: search,
             onTapNotch: {},
             onPick: { _ in },
             onUndo: { _ in },
@@ -430,6 +433,7 @@ extension PanelController {
             lists: lists,
             notes: notes,
             connections: connections,
+            search: search,
             onTapNotch: { [weak self] in self?.toggle() },
             onPick: { [weak self] section in self?.open(on: PanelRoute(section)) },
             onUndo: { [weak self] entry in self?.undo(entry) },

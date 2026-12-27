@@ -293,7 +293,7 @@ private struct NoteRow: View {
     }
 }
 
-private struct NoteCardStyle: ButtonStyle {
+struct NoteCardStyle: ButtonStyle {
     /// A recent note: no fill until hovered.
     var isRow = false
 

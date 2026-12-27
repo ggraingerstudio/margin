@@ -34,7 +34,8 @@ enum KeyTarget: Hashable {
     case folderMenu(UUID)
     /// A control on Settings, by name.
     case setting(String)
-    /// A search result.
+    /// The Search screen's field, and a result under it.
+    case searchField
     case result(UUID)
 
     var isSection: Bool {
@@ -55,7 +56,7 @@ enum KeyTarget: Hashable {
     /// Where the first arrow press lands on a page with nothing selected.
     fileprivate var isStart: Bool {
         switch self {
-        case .capture, .list, .row, .newTask, .note: true
+        case .capture, .list, .row, .newTask, .note, .searchField: true
         default: false
         }
     }
