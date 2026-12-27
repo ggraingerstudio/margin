@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "margin-feedback",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // Off until the address is chosen, so a deploy can't publish the Worker by accident.
+  "workers_dev": false,
+  "preview_urls": false,
+  // Request logs would record IP addresses.
+  "observability": { "enabled": false },
+  "vars": { "DAILY_LIMIT": "25" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "margin-feedback",
+      // Placeholder. Replace with the ID that `wrangler d1 create` prints.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "RATE_LIMITER",
+      "namespace_id": "2331",
+      "simple": { "limit": 5, "period": 60 }
+    }
+  ]
+}
