@@ -6,7 +6,7 @@ DERIVED_DATA   := build/DerivedData
 APP            := $(DERIVED_DATA)/Build/Products/$(CONFIGURATION)/Margin.app
 PACKAGES       := MarginKit MarginStore MarginDesign MarginMCP
 
-.PHONY: help bootstrap project build test test-xcode test-kit test-linux lint format run tokens clean
+.PHONY: help bootstrap project build test journeys check test-xcode test-kit test-linux lint format run tokens clean
 
 help: ## List the make targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -24,6 +24,11 @@ build: project ## Build the app
 
 test: ## Run every package's tests with SwiftPM
 	@set -e; for p in $(PACKAGES); do echo "==> $$p"; swift test --package-path Packages/$$p; done
+
+journeys: ## Run the user-journey tests (capture, search, AI apps, undo) end to end
+	swift test --package-path Packages/MarginMCP --filter JourneyTests
+
+check: lint test build ## Everything before a commit: lint, every test, then a build
 
 test-kit: ## Run only MarginKit's tests (fast; also runs on Linux)
 	swift test --package-path Packages/MarginKit

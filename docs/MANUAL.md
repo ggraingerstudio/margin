@@ -183,7 +183,7 @@ Pin · Add tag · Move into a list · Make every line a to-do · Copy link (`mar
 
 ## Search
 
-Press ⌘F, or the search button. Search covers notes and to-dos together, grouped by type, with matches highlighted. Start the query with `#` to filter by tags instead.
+Press ⌘F, or the search button. Search covers notes and to-dos together: notes first, then to-dos, each with the words you typed highlighted. A to-do shows which list it's in. Start with `#` to find notes with that tag. ↑ ↓ move through the results and ↵ opens one; ↵ in the field opens the best match. On the Notes page, ⌘F searches just your notes.
 
 ## Settings
 
@@ -191,29 +191,32 @@ Press ⌘, or the right-hand nav button.
 
 | Group | Setting | Default |
 | --- | --- | --- |
-| General | Open Margin shortcut | ⌥Space |
 | General | Launch at login | On |
-| General | Quick actions shortcut | ⌥↓ |
-| General | Show quick actions on hover | On |
-| Notch | Show task dots | On |
-| Notch | Dot style: Focus / Urgency / Fill | Focus |
-| Notch | Animate changes | On (off when Reduce Motion is on) |
-| Notch | Show on: main display / display with the pointer | Main display |
-| Connections | Claude, ChatGPT, any MCP client | Not connected |
+| General | Show Quick actions on hover | On |
+| General | Show on: main display / display with the pointer | Main display |
+| Appearance | Accent: yellow, orange, pink, purple, blue or green | Yellow |
+| Appearance | Colorless: everything in greys, dots included | Off |
+| Appearance | Animate changes | On (off when Reduce Motion is on) |
+| Notch | When closed, show: task dots / Margin logo / nothing. Hovering still shows Quick actions | Task dots |
+| Notch | Dot color: Color / Line. Line draws urgency in one color: solid = overdue, thick ring = next, thin ring = later | Color |
+| Shortcuts | Every shortcut, including ⌥Space and ⌥↓ | See below |
+| Connections | Claude, ChatGPT, any MCP app | Not connected |
+| Help & feedback | Send feedback, this manual, the Margin site | — |
 | About | Version, check for updates, GitHub, Quit | — |
 
 ## Connecting an AI app
 
-Margin runs a small server on your Mac, and only while Margin is running. Nothing leaves your computer.
+Margin runs a small server on your Mac (127.0.0.1, port 7337), only while Margin is running. Nothing leaves your computer, and web pages can't reach it.
 
 1. In Settings → Connections, choose **Connect** next to the app.
-2. Copy the config snippet into that app, for example Claude or ChatGPT.
+2. Copy the setup into that app. Claude: Settings → Developer → Edit Config, inside `"mcpServers"`, then restart Claude. ChatGPT and others: add a server with the address and header shown.
 3. Choose what it may do:
-   - **Add to-dos** (on)
+   - **Add to-dos and notes** (on)
    - **Read lists and notes** (on)
    - **Complete or delete to-dos** (off)
+4. Choose **Done**. **Disconnect** forgets the app and its key.
 
-Anything an AI app adds shows a small "from Claude" label on its row.
+The app can add to-dos the way you type them ("Call Dana fri 3pm !high #Work"), add notes, read your lists, search, see Up next, and, if you allow it, check off or delete to-dos. Everything it does can be undone with ⌘Z, and anything it adds shows "from Claude" (or the app's name) on its row.
 
 ## All shortcuts
 
@@ -247,7 +250,7 @@ Anything an AI app adds shows a small "from Claude" label on its row.
 
 ## Customizing shortcuts
 
-⌥Space and ⌥↓ can be changed in Settings. Every other shortcut becomes customizable later. ⌥↓ only works while the panel is closed; inside the panel it moves a task down, like ⇧↓.
+Every shortcut can be changed in Settings → Shortcuts: click one, then press the new keys. Esc cancels, ⌫ clears it. Shortcuts that work anywhere, or in the panel, need ⌘, ⌥ or ⌃. Margin refuses a key another command already uses, and the arrows, ↵, Esc, Tab, ⌫ and Space on their own, which always do what's listed above. The arrow next to a changed shortcut puts it back; **Reset all** puts back every one. ⌥↓ only works while the panel is closed; inside the panel it moves a task down, like ⇧↓.
 
 ## Menu bar
 
