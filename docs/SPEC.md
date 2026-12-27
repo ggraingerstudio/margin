@@ -425,7 +425,10 @@ The work is 55 issues across nine milestones in the [Margin project](https://lin
 | M4 · Lists & Notes | L1, L2, L3, L5, N1–N9 | GGS-111, 112, 113, 114, 115, 116, 117, 118, 161, 164, 181–186 |
 | M5 · Notch dots & motion | Ranking engine, chin and row dots, motion A–M, overdue scheduler, panel spring | GGS-119, 120, 121, 122, 123, 162 |
 | M6 · Templates, Settings & MCP | L4, H3.1, MCP server, H3.2 | GGS-124, 125, 126, 127, 163 |
-| M7 · 1.0 release | Release pipeline, Sparkle, accessibility and performance, public name | GGS-99, 128, 129, 130 |
-| Later · post-1.0 | Sharing (L6), ticket lookups, iCloud sync, Windows and Linux | GGS-131, 132, 133, 134, 165 |
+| M7 · 1.0 release (Mac) | Release pipeline, Sparkle, TestFlight and Mac App Store build, desktop Macs without a notch, first-launch tour, accessibility and performance, public name | GGS-99, 128, 129, 130, 232, 234, 235 |
+| M8 · 1.1 iPhone, iPad & widgets | iCloud sync, iOS groundwork, iPhone, iPhone Duo, iPad, widgets | GGS-133, 237, 174, 238, 239, 240 |
+| Later · post-1.0 | Sharing (L6), ticket lookups, Windows and Linux | GGS-131, 132, 134, 165 |
+
+1.0 is the Mac app (MacBook and desktop Macs). It ships two ways: TestFlight then the Mac App Store (sandboxed, no Sparkle), and a signed, notarized download with Sparkle and Homebrew. iPhone, iPad and widgets follow in 1.1.
 
 Cloud-friendly issues (pure `MarginKit`, run on Linux): GGS-106 parser, GGS-119 ranking engine, and the stamping half of GGS-124.
