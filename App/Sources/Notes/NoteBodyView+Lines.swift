@@ -79,7 +79,7 @@ extension NoteBodyView {
             while location < NSMaxRange(block) {
                 let line = text.paragraphRange(for: NSRange(location: location, length: 0))
                 let rect = lineRect(line).insetBy(dx: -6, dy: -3)
-                NSColor(Color.Margin.accentHighlighter).withAlphaComponent(0.14).setFill()
+                accent.withAlphaComponent(0.14).setFill()
                 NSBezierPath(roundedRect: rect, xRadius: Size.radiusMd, yRadius: Size.radiusMd).fill()
                 handles.append((line, true))
                 location = NSMaxRange(line)
@@ -114,7 +114,7 @@ extension NoteBodyView {
     /// Six dots, two across, like a grip.
     private func drawHandle(at midY: CGFloat, isPicked: Bool) {
         guard midY.isFinite, midY != 0 else { return }
-        NSColor(isPicked ? Color.Margin.accentHighlighter : Color.Margin.textMuted).setFill()
+        (isPicked ? accent : NSColor(Color.Margin.textMuted)).setFill()
         let dot: CGFloat = 2.5
         let left = textLeft - 13
         for row in -1 ... 1 {

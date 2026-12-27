@@ -6,6 +6,7 @@ import SwiftUI
 /// the left, Make to-do on the right. The button for the caret line's kind shows as on, and
 /// hovering one names it with its key.
 struct NoteToolbar: View {
+    @Environment(\.marginPalette) private var palette
     let editor: NoteEditor
 
     private var line: CaretLine {
@@ -64,7 +65,7 @@ struct NoteToolbar: View {
             .overlay {
                 if isOn {
                     RoundedRectangle(cornerRadius: Size.radiusMd, style: .continuous)
-                        .strokeBorder(Color.Margin.accentHighlighter, lineWidth: 1)
+                        .strokeBorder(palette.accentColor, lineWidth: 1)
                         .allowsHitTesting(false)
                 }
             }

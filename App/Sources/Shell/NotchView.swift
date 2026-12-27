@@ -55,6 +55,7 @@ struct NotchView: View {
     let home: HomeModel
     let lists: ListsModel
     let notes: NotesModel
+    let connections: ConnectionsModel
     /// Clicking the notch or chin: opens the closed panel, closes the open one.
     let onTapNotch: () -> Void
     let onPick: (PanelSection) -> Void
@@ -66,7 +67,19 @@ struct NotchView: View {
     /// Links the chin's mark and the logo button's, so the mark travels between them.
     @Namespace private var glyphSpace
     @State private var isChinHovered = false
-    @AppStorage(ShellPreferences.showTaskDotsKey) private var showsTaskDots = true
+    @AppStorage(ShellPreferences.notchIdleKey) private var idle = NotchIdle.dots
+    @AppStorage(ShellPreferences.accentKey) private var accent = MarginAccent.yellow
+    @AppStorage(ShellPreferences.colorlessKey) private var isColorless = false
+    @AppStorage(ShellPreferences.lineDotsKey) private var prefersLineDots = false
+
+    private var showsTaskDots: Bool {
+        idle == .dots
+    }
+
+    /// With "Nothing", the closed notch is only the notch: no chin until something comes out.
+    private var showsClosedChin: Bool {
+        model.showsChin && (idle != .nothing || model.isOpen || model.showsQuickActions)
+    }
 
     /// Empty when there are no tasks or the setting is off; the chin then shows the Margin mark.
     private var dots: [ShownDot] {
@@ -106,7 +119,7 @@ struct NotchView: View {
                         .animation(Motion.hover, value: model.isBackdropBlack)
                 }
                 .frame(width: chinWidth, height: metrics.chinHeight)
-                .scaleEffect(x: model.showsChin ? 1 : 0.7, y: model.showsChin ? 1 : 0, anchor: .top)
+                .scaleEffect(x: showsClosedChin ? 1 : 0.7, y: showsClosedChin ? 1 : 0, anchor: .top)
                 .offset(y: notch.height)
 
             if !dots.isEmpty {
@@ -124,7 +137,7 @@ struct NotchView: View {
 
             // With no tasks the chin shows the Margin mark.
             // While Quick actions or the panel are out, the mark lives on the logo button instead.
-            if dots.isEmpty, !model.showsQuickActions, !model.isOpen {
+            if dots.isEmpty, idle != .nothing, !model.showsQuickActions, !model.isOpen {
                 MarginGlyph()
                     .fill(Color.Margin.textPrimary)
                     .matchedGeometryEffect(id: GlyphID.mark, in: glyphSpace)
@@ -265,6 +278,11 @@ struct NotchView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Margin")
+        .environment(\.marginPalette, MarginPalette(
+            accent: accent,
+            isColorless: isColorless,
+            prefersLineDots: prefersLineDots
+        ))
         // Long text keeps both ends: "longw…rd", not "longwo…" (spec: Text).
         .truncationMode(.middle)
     }
@@ -307,6 +325,11 @@ struct NotchView: View {
                 onNewNote: { model.router.go(to: .note(id: notes.newNoteID(in: $0).uuidString)) }
             )
             .id(id)
+        case .settings:
+            SettingsView(onConnect: { model.router.push(.connect(client: $0.rawValue)) }, connections: connections)
+        case let .connect(client):
+            ConnectView(kind: AIClient(rawValue: client) ?? .other, model: connections) { model.router.back() }
+                .id(client)
         default:
             PanelPlaceholder(router: model.router) { model.router.back() }
         }

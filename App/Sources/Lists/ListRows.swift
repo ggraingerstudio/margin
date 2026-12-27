@@ -5,6 +5,7 @@ import SwiftUI
 /// What sits around a row's text: the yellow outline while typing, the hover color, the lines
 /// that show nesting, and the drag handle in the margin.
 struct OutlineLine<Content: View>: View {
+    @Environment(\.marginPalette) private var palette
     let row: OutlineRow
     let editor: OutlineEditor
     let isEditing: Bool
@@ -54,7 +55,7 @@ struct OutlineLine<Content: View>: View {
             }
             .overlay {
                 if isEditing {
-                    shape.strokeBorder(Color.Margin.accentHighlighter)
+                    shape.strokeBorder(palette.accentColor)
                 }
             }
             .overlay(alignment: .leading) {
@@ -109,6 +110,7 @@ struct OutlineLine<Content: View>: View {
 /// The field is always there but only shows its text while it has the cursor: a plain `Text`
 /// can be crossed out and shortened in the middle with "…", which a field can't.
 struct LineText: View {
+    @Environment(\.marginPalette) private var palette
     let item: Item
     let editor: OutlineEditor
     let style: MarginTextStyle
@@ -132,7 +134,7 @@ struct LineText: View {
                     .textFieldStyle(.plain)
                     .marginText(style)
                     .foregroundStyle(isEditing ? color : .clear)
-                    .tint(Color.Margin.accentHighlighter)
+                    .tint(palette.accentColor)
                     .focused(focus, equals: .row(item.id))
                     .onSubmit { editor.openLine(below: item.id) }
                     .accessibilityLabel(item.text)
@@ -162,6 +164,7 @@ struct LineText: View {
 
 /// A task: checkbox, its notch dot if it has one, text, and what there is to know about it.
 struct TaskLine: View {
+    @Environment(\.marginPalette) private var palette
     let item: Item
     let link: ItemLink?
     let editor: OutlineEditor
@@ -195,7 +198,7 @@ struct TaskLine: View {
                 if canNest {
                     Text("tab → nest")
                         .marginText(.monoMeta)
-                        .foregroundStyle(Color.Margin.accentHighlighter)
+                        .foregroundStyle(palette.accentColor)
                         .accessibilityHidden(true)
                 }
             } else {

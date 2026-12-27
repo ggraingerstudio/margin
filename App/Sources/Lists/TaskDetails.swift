@@ -12,6 +12,7 @@ enum DetailField: Hashable {
 
 /// A task's notes, due date, priority and ticket, open right under it (Figma 50:4962).
 struct TaskDetails: View {
+    @Environment(\.marginPalette) private var palette
     let item: Item
     let link: ItemLink?
     let editor: OutlineEditor
@@ -55,7 +56,7 @@ struct TaskDetails: View {
         .textFieldStyle(.plain)
         .marginText(.small)
         .foregroundStyle(Color.Margin.textSecondary)
-        .tint(Color.Margin.accentHighlighter)
+        .tint(palette.accentColor)
         .lineLimit(1 ... 10)
         .focused(focus, equals: .notes(item.id))
         // The ring gets some room, and the text stays where Figma has it.
@@ -184,6 +185,7 @@ private struct DetailLine<Value: View>: View {
 
 /// A yellow box to type one detail in (Figma "Field/DUE").
 struct DetailInput: View {
+    @Environment(\.marginPalette) private var palette
     let label: String
     let icon: String
     let name: String
@@ -208,19 +210,20 @@ struct DetailInput: View {
                 .textFieldStyle(.plain)
                 .marginText(.body)
                 .foregroundStyle(Color.Margin.textPrimary)
-                .tint(Color.Margin.accentHighlighter)
+                .tint(palette.accentColor)
                 .focused(focus, equals: field)
                 .onSubmit(onSubmit)
         }
         .padding(.horizontal, 13)
         .frame(height: 40)
         .background(Color.Margin.bgPanel, in: shape)
-        .overlay(shape.strokeBorder(Color.Margin.accentHighlighter))
+        .overlay(shape.strokeBorder(palette.accentColor))
     }
 }
 
 /// Linking a ticket: paste its address and ↵ (Figma 50:5260).
 private struct TicketEditor: View {
+    @Environment(\.marginPalette) private var palette
     let draft: TicketDraft
     let editor: OutlineEditor
     var focus: FocusState<OutlineEditor.Focus?>.Binding
@@ -268,7 +271,7 @@ private struct TicketEditor: View {
             Spacer(minLength: 0)
             Text("↵ link")
                 .marginText(.monoMeta)
-                .foregroundStyle(Color.Margin.accentHighlighter)
+                .foregroundStyle(palette.accentColor)
         }
         .padding(.horizontal, 8)
         .frame(height: 36)

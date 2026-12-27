@@ -1,4 +1,5 @@
 import AppKit
+import MarginKit
 
 /// The keys on the right of a task's ••• menu. They work on the selected row, and on the menu's
 /// row while it's open.
@@ -12,8 +13,15 @@ enum RowShortcut {
     case moveUp
     case moveDown
 
-    /// Nil when the key isn't one of these.
+    /// Nil when the key isn't one of these. D, − and + can be changed in Settings → Shortcuts.
+    @MainActor
     init?(_ event: NSEvent) {
+        let keys = ShortcutStore.shared
+        let rebindable: [(ShortcutCommand, RowShortcut)] = [(.dueDate, .due), (.skip, .skip), (.bringBack, .unskip)]
+        if let found = rebindable.first(where: { keys.matches($0.0, event) }) {
+            self = found.1
+            return
+        }
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
         guard modifiers.isEmpty || modifiers == .shift else { return nil }
         let isShifted = modifiers == .shift
@@ -22,26 +30,17 @@ enum RowShortcut {
         case KeyCode.tab: self = isShifted ? .unnest : .nest
         case KeyCode.upArrow where isShifted: self = .moveUp
         case KeyCode.downArrow where isShifted: self = .moveDown
-        default: self.init(character: event.charactersIgnoringModifiers, isShifted: isShifted)
-        }
-    }
-
-    private init?(character: String?, isShifted: Bool) {
-        switch character?.lowercased() {
-        case "-": self = .skip
-        // + is ⇧= on most keyboards, so = alone counts too.
-        case "+", "=": self = .unskip
-        case "d" where !isShifted: self = .due
         default: return nil
         }
     }
 
+    @MainActor
     var label: String {
         switch self {
         case .details: "→"
-        case .due: "D"
-        case .skip: "−"
-        case .unskip: "+"
+        case .due: ShortcutStore.shared.label(for: .dueDate) ?? ""
+        case .skip: ShortcutStore.shared.label(for: .skip) ?? ""
+        case .unskip: ShortcutStore.shared.label(for: .bringBack) ?? ""
         case .nest: "Tab"
         case .unnest: "⇧Tab"
         case .moveUp: "⇧↑"

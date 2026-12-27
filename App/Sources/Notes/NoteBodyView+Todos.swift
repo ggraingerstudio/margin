@@ -157,7 +157,7 @@ extension NoteBodyView {
         let font = NoteStyle.font(.monoMeta)
         let hint = NSMutableAttributedString(string: "⌘↵", attributes: [
             .font: font,
-            .foregroundColor: NSColor(Color.Margin.accentHighlighter),
+            .foregroundColor: accent,
         ])
         hint.append(NSAttributedString(string: " make it a todo", attributes: [
             .font: font,

@@ -7,6 +7,7 @@ import SwiftUI
 /// opens or shuts it; + makes a note in it; drop a note on it to move it in. Its count turns
 /// into ••• on hover, for renaming it, dating its new notes, or deleting it; so does right-click.
 struct NoteFolderHeader: View {
+    @Environment(\.marginPalette) private var palette
     let contents: FolderContents
     let model: NotesModel
     let onNewNote: (UUID) -> Void
@@ -94,7 +95,7 @@ struct NoteFolderHeader: View {
                 .textFieldStyle(.plain)
                 .marginText(.small)
                 .foregroundStyle(Color.Margin.textPrimary)
-                .tint(Color.Margin.accentHighlighter)
+                .tint(palette.accentColor)
                 .focused($isNameFocused)
                 .onSubmit { model.rename(folder, to: name) }
                 .onExitCommand { model.renamingFolder = nil }

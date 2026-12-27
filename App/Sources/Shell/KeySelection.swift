@@ -32,6 +32,10 @@ enum KeyTarget: Hashable {
     case folder(UUID)
     /// A folder's •••.
     case folderMenu(UUID)
+    /// A control on Settings, by name.
+    case setting(String)
+    /// A search result.
+    case result(UUID)
 
     var isSection: Bool {
         if case .section = self {

@@ -119,14 +119,15 @@ private struct ToastButtonStyle: ButtonStyle {
     }
 
     private struct Label: View {
+        @Environment(\.marginPalette) private var palette
         let configuration: ButtonStyleConfiguration
         @State private var isHovered = false
 
         private var color: Color {
             if configuration.isPressed {
-                return Color.Margin.accentPressed
+                return palette.accentPressed
             }
-            return isHovered ? Color.Margin.accentHover : Color.Margin.accentHighlighter
+            return isHovered ? palette.accentHover : palette.accentColor
         }
 
         var body: some View {

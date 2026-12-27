@@ -4,18 +4,18 @@ import MarginKit
 /// The Notes pages' keys.
 extension PanelController {
     /// ⌘N makes a note and ⌘F searches them, while Notes is showing. Returns true when handled.
-    func handleNotesKey(_ key: String?) -> Bool {
+    func handleNotesKey(_ event: NSEvent) -> Bool {
         guard model.router.current.section == .notes else { return false }
-        switch key {
-        case "n":
+        let keys = ShortcutStore.shared
+        if keys.matches(.newItem, event) {
             notes.saveOpenNote()
             model.router.push(.note(id: notes.newNoteID().uuidString))
-        case "f":
+        } else if keys.matches(.search, event) {
             if case .note = model.router.current {
                 model.router.back()
             }
             notes.isSearchFocused = true
-        default:
+        } else {
             return false
         }
         return true
@@ -24,12 +24,13 @@ extension PanelController {
     /// ⌘↵ on a note's line makes it a to-do in Today, or checks one; ⌘⇧↵ picks the list.
     func handleNoteLineKey(_ event: NSEvent) -> Bool {
         guard case .note = model.router.current, let editor = notes.editor,
-              panel.firstResponder === editor.textView,
-              [KeyCode.returnKey, KeyCode.keypadEnter].contains(event.keyCode)
+              panel.firstResponder === editor.textView
         else { return false }
-        let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
-        guard modifiers == .command || modifiers == [.command, .shift] else { return false }
-        return editor.commandReturn(choosingList: modifiers.contains(.shift))
+        let keys = ShortcutStore.shared
+        if keys.matches(.chooseList, event) {
+            return editor.commandReturn(choosingList: true)
+        }
+        return keys.matches(.promoteToToday, event) && editor.commandReturn(choosingList: false)
     }
 
     /// A click in the panel outside the note's text closes its `[[` or list picker, so a

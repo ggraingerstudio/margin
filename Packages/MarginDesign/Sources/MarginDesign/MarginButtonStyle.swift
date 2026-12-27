@@ -137,6 +137,7 @@ public struct MarginButtonChrome<Label: View>: View {
     let kind: MarginButtonKind
     let state: InteractionState
     let label: Label
+    @Environment(\.marginPalette) private var palette
 
     public init(kind: MarginButtonKind, state: InteractionState, @ViewBuilder label: () -> Label) {
         self.kind = kind
@@ -148,9 +149,19 @@ public struct MarginButtonChrome<Label: View>: View {
         let look = kind.appearance(state)
         let shape = RoundedRectangle(cornerRadius: kind.cornerRadius, style: .continuous)
         sized(label.marginText(kind.textStyle).foregroundStyle(look.foreground.color))
-            .background(shape.fill(look.background.color))
+            .background(shape.fill(background(look)))
             .overlay(shape.strokeBorder(look.border?.color ?? .clear, lineWidth: look.borderWidth))
             .contentShape(shape)
+    }
+
+    /// The primary button takes the accent chosen in Settings.
+    private func background(_ look: ButtonAppearance) -> Color {
+        guard kind == .primary else { return look.background.color }
+        return switch state {
+        case .default: palette.accentColor
+        case .hover: palette.accentHover
+        case .pressed: palette.accentPressed
+        }
     }
 
     @ViewBuilder

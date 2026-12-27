@@ -16,6 +16,7 @@ final class PanelController {
     let home: HomeModel
     let lists: ListsModel
     let notes: NotesModel
+    let connections: ConnectionsModel
     /// Event monitors for the current state; replaced on every state change.
     var eventMonitors: [Any] = []
     var hoverTask: Task<Void, Never>?
@@ -44,6 +45,7 @@ final class PanelController {
         lists = ListsModel(database: database, commands: commands, toasts: model.toasts, home: home)
         notes = NotesModel(database: database, commands: commands, toasts: model.toasts, menu: lists.menu)
         notes.lists = { [home] in home.lists }
+        connections = ConnectionsModel(database: database, commands: commands)
         panel = NotchPanel(contentRect: geometry.closedFrame)
 
         let hosting = NotchHostingView(rootView: NotchView(
@@ -51,6 +53,7 @@ final class PanelController {
             home: home,
             lists: lists,
             notes: notes,
+            connections: connections,
             onTapNotch: {},
             onPick: { _ in },
             onUndo: { _ in },
@@ -60,31 +63,7 @@ final class PanelController {
         ))
         hosting.sizingOptions = []
         panel.contentView = hosting
-        // Wired after init so the closures can capture self.
-        hosting.rootView = NotchView(
-            model: model,
-            home: home,
-            lists: lists,
-            notes: notes,
-            onTapNotch: { [weak self] in self?.toggle() },
-            onPick: { [weak self] section in self?.open(on: PanelRoute(section)) },
-            onUndo: { [weak self] entry in self?.undo(entry) },
-            onScreenHeight: { [weak self] height in
-                // A screen that's still loading has no height yet.
-                guard let self, height > 0 else { return }
-                screenHeight = height
-                rememberNotesHeight(height)
-                fitPanel()
-            },
-            onMenuHeight: { [weak self] height in
-                self?.menuHeight = height
-                self?.fitPanel()
-            },
-            onRouteChange: { [weak self] old, new in
-                self?.selectAfterMoving(from: old, to: new)
-                self?.fitPanel()
-            }
-        )
+        wire(hosting)
         hosting.onHoverChange = { [weak self] inside in self?.pointerMoved(inside: inside) }
 
         observeDisplays()
@@ -331,6 +310,9 @@ final class PanelController {
     /// redo; ⌘N makes a list, or a note on Notes; ⌘F searches the notes on Notes; ⌘1 ⌘2 ⌘3 ⌘F ⌘,
     /// move around the nav row. Returns true when handled.
     private func handlePanelKey(_ event: NSEvent) -> Bool {
+        if ShortcutStore.shared.record(event) {
+            return true
+        }
         if event.keyCode == KeyCode.escape {
             handleEscape()
             return true
@@ -344,21 +326,25 @@ final class PanelController {
         if handleArrowKey(event) {
             return true
         }
-        let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
-        let key = event.charactersIgnoringModifiers?.lowercased()
-        if key == "z", modifiers == .command || modifiers == [.command, .shift] {
-            return handleUndoKey(isRedo: modifiers.contains(.shift))
+        return handleCommandKey(event)
+    }
+
+    /// The panel's rebindable keys (Settings → Shortcuts).
+    private func handleCommandKey(_ event: NSEvent) -> Bool {
+        let keys = ShortcutStore.shared
+        if keys.matches(.undo, event) || keys.matches(.redo, event) {
+            return handleUndoKey(isRedo: keys.matches(.redo, event))
         }
-        if modifiers == .command, handleNotesKey(key) {
+        if handleNotesKey(event) {
             return true
         }
-        if key == "n", modifiers == .command {
+        if keys.matches(.newItem, event) {
             model.router.push(.list(id: lists.startDraft().uuidString))
             return true
         }
-        guard modifiers == .command,
-              let section = PanelSection.allCases.first(where: { $0.shortcutKey == key })
-        else { return false }
+        guard let section = PanelSection.allCases.first(where: { keys.matches($0.command, event) }) else {
+            return false
+        }
         model.router.go(to: PanelRoute(section))
         return true
     }
@@ -413,70 +399,6 @@ extension PanelController {
     }
 }
 
-/// The chin popping out of the notch at launch, and back in on quit.
-enum LaunchMotion {
-    static let chinOut = Animation.spring(duration: 0.35, bounce: 0.3).delay(0.25)
-    static let markIn = Motion.pop.delay(0.45)
-    static let markOut = Animation.easeIn(duration: 0.14)
-    static let chinIn = Animation.easeIn(duration: 0.18).delay(0.1)
-    /// How long the open panel gets to close before the chin retracts.
-    static let panelCloseTime: TimeInterval = 0.3
-    /// `markOut` and `chinIn` together, plus a frame or two.
-    static let quitTime: TimeInterval = 0.32
-}
-
-enum KeyCode {
-    static let escape: UInt16 = 53
-    static let returnKey: UInt16 = 36
-    static let keypadEnter: UInt16 = 76
-    static let tab: UInt16 = 48
-    static let space: UInt16 = 49
-    static let delete: UInt16 = 51
-    static let upArrow: UInt16 = 126
-    static let downArrow: UInt16 = 125
-    static let leftArrow: UInt16 = 123
-    static let rightArrow: UInt16 = 124
-}
-
-/// Hosts the notch view. Accepts the first click even though another app is active, and
-/// reports when the pointer enters or leaves the window, whether or not Margin is active.
-final class NotchHostingView<Content: View>: NSHostingView<Content> {
-    var onHoverChange: ((Bool) -> Void)?
-    private var hoverArea: NSTrackingArea?
-
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
-        true
-    }
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if let hoverArea {
-            removeTrackingArea(hoverArea)
-        }
-        let area = NSTrackingArea(
-            rect: .zero,
-            options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
-            owner: self
-        )
-        addTrackingArea(area)
-        hoverArea = area
-    }
-
-    override func mouseEntered(with event: NSEvent) {
-        super.mouseEntered(with: event)
-        if event.trackingArea === hoverArea {
-            onHoverChange?(true)
-        }
-    }
-
-    override func mouseExited(with event: NSEvent) {
-        super.mouseExited(with: event)
-        if event.trackingArea === hoverArea {
-            onHoverChange?(false)
-        }
-    }
-}
-
 extension PanelController {
     /// Keeps Home's height, and the Notes page's, so a note opened from it stays as tall.
     func rememberNotesHeight(_ height: CGFloat) {
@@ -496,5 +418,36 @@ extension PanelController {
     static func tallestPanel(_ geometry: NotchGeometry, home: CGFloat) -> CGFloat {
         let full = geometry.screenFrame.height
         return min(max((full * 2 / 3).rounded(.down), home.rounded(.up)), full - ToastMetrics.windowSpace)
+    }
+}
+
+extension PanelController {
+    /// Wired after init so the closures can capture self.
+    private func wire(_ hosting: NotchHostingView<NotchView>) {
+        hosting.rootView = NotchView(
+            model: model,
+            home: home,
+            lists: lists,
+            notes: notes,
+            connections: connections,
+            onTapNotch: { [weak self] in self?.toggle() },
+            onPick: { [weak self] section in self?.open(on: PanelRoute(section)) },
+            onUndo: { [weak self] entry in self?.undo(entry) },
+            onScreenHeight: { [weak self] height in
+                // A screen that's still loading has no height yet.
+                guard let self, height > 0 else { return }
+                screenHeight = height
+                rememberNotesHeight(height)
+                fitPanel()
+            },
+            onMenuHeight: { [weak self] height in
+                self?.menuHeight = height
+                self?.fitPanel()
+            },
+            onRouteChange: { [weak self] old, new in
+                self?.selectAfterMoving(from: old, to: new)
+                self?.fitPanel()
+            }
+        )
     }
 }

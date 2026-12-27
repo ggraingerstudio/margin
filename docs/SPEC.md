@@ -270,20 +270,24 @@ Overdue is checked by a timer set to the next due time, plus on wake and on time
 
 ## Settings & AI connections
 
-Settings is one scrolling panel screen behind the right-hand nav button, grouped into General, Notch and Connections. Figma: [H3.1 Settings](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=52-7985), [H3.2 Connect an AI app](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=52-8215).
+Settings is one scrolling panel screen behind the right-hand nav button (⌘,). Figma: [H3.1 Settings](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=52-7985), [H3.2 Connect an AI app](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=52-8215). Groups, top to bottom: General, Appearance, Notch, Shortcuts, Connections, Help & feedback, About. Every change applies at once; there is no Save.
 
 | Group | Setting | Default |
 | --- | --- | --- |
-| General | Open Margin shortcut | ⌥Space |
-| General | Quick actions shortcut | ⌥↓ |
 | General | Launch at login | On |
-| General | Show quick actions on hover | On |
-| Notch | Show task dots | On |
-| Notch | Dot style: Focus / Urgency / Fill | Focus (only Focus is required for 1.0) |
-| Notch | Animate changes | On (also off when Reduce Motion is on) |
-| Notch | Show on: main display / display with pointer | Main display |
-| Connections | Claude, ChatGPT, any MCP client | Not connected |
-| About | Version, check for updates, GitHub link, Quit | — |
+| General | Show quick actions on hover (off: ⌥↓ only) | On |
+| General | Show on: main display / display with pointer | Main display |
+| Appearance | Accent: Yellow, Orange, Pink, Purple, Blue, Green (buttons, focus rings, progress, the Today dot) | Yellow |
+| Appearance | Colorless: everything in greys, dots included | Off |
+| Appearance | Animate changes (also off when Reduce Motion is on) | On |
+| Notch | When closed, show: Task dots / Margin logo / Nothing (the notch alone). Hover and ⌥↓ still bring out Quick actions with any choice. | Task dots |
+| Notch | Dot color: Color / Line (only with Task dots). Line draws urgency in one color: solid = overdue, thick ring = next, thin ring = later (Figma 410:3178). Colorless always uses Line | Color |
+| Shortcuts | Every command, with its keys. Click a shortcut, press the new keys; Esc cancels, ⌫ clears it. A combination already in use says by what and isn't taken. "Reset all" puts back the defaults. Open Margin and Quick actions work from anywhere; the rest work in the panel. | See Keyboard |
+| Connections | Claude, ChatGPT, any MCP client: Connect / Connected | Not connected |
+| Help & feedback | Send feedback (opens the feedback form, GGS-236; until then a new GitHub issue), User manual, Product site | — |
+| About | Version and build, Check for updates, GitHub, License (MIT), Quit Margin | — |
+
+Fixed keys that can't be rebound: the arrows, ↵, Esc, Tab and ⇧Tab, ⌫, and typing itself.
 
 **MCP server**
 

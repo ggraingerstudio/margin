@@ -7,6 +7,7 @@ import SwiftUI
 /// A note's body: a TextKit 2 text view that styles its Markdown as you type (spec § Notes).
 /// The text stays plain Markdown; only how it looks changes.
 struct NoteTextView: NSViewRepresentable {
+    @Environment(\.marginPalette) private var palette
     let editor: NoteEditor
     /// Titles of the other notes, for `[[`.
     let titles: () -> [String]
@@ -33,7 +34,8 @@ struct NoteTextView: NSViewRepresentable {
         view.textContainer?.lineFragmentPadding = 0
         view.textContainer?.widthTracksTextView = true
         view.isVerticallyResizable = false
-        view.insertionPointColor = NSColor(Color.Margin.accentHighlighter)
+        view.accent = NSColor(palette.accentColor)
+        view.insertionPointColor = view.accent
         view.selectedTextAttributes = [.backgroundColor: NSColor(Color.Margin.stateHover)]
         view.linkTextAttributes = [.cursor: NSCursor.pointingHand]
         view.typingAttributes = NoteStyle.body
@@ -52,6 +54,11 @@ struct NoteTextView: NSViewRepresentable {
 
     func updateNSView(_ view: NoteBodyView, context: Context) {
         context.coordinator.parent = self
+        let accent = NSColor(palette.accentColor)
+        if view.accent != accent {
+            view.accent = accent
+            view.insertionPointColor = accent
+        }
         // Text set from outside, such as the note loading or a to-do checked in a list.
         if view.string != editor.body, !view.hasMarkedText() {
             view.show(editor.body)

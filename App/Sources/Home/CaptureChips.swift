@@ -94,6 +94,8 @@ private struct CaptureHighlight: ViewModifier {
     let text: String
     let isFocused: Bool
 
+    @Environment(\.marginPalette) private var palette
+
     private struct Trigger: Equatable {
         var chips: [CaptureChip]
         var text: String
@@ -120,7 +122,7 @@ private struct CaptureHighlight: ViewModifier {
             let isUrgent = chip.kind == .priority && preview.priority == .high
             return (
                 range: NSRange(chip.range, in: text),
-                color: NSColor(isUrgent ? Color.Margin.statusOverdue : Color.Margin.accentHighlighter)
+                color: NSColor(isUrgent ? palette.overdue : palette.accentColor)
             )
         }
         if let layout = view.textLayoutManager, let content = layout.textContentManager {

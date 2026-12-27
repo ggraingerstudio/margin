@@ -28,6 +28,10 @@ extension OutlineEditor {
         default:
             break
         }
+        if ShortcutStore.shared.matches(.fold, event) {
+            foldFocused()
+            return true
+        }
         if modifiers == .command, handleCommand(event.charactersIgnoringModifiers) {
             return true
         }
@@ -77,9 +81,6 @@ extension OutlineEditor {
 
     private func handleCommand(_ key: String?) -> Bool {
         switch key {
-        case ".":
-            foldFocused()
-            return true
         case "v":
             if case let .row(id) = focus, pasteTicket(on: id) {
                 return true

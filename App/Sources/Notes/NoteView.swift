@@ -7,6 +7,7 @@ import SwiftUI
 /// sidebar, then its title, when it was edited and its tags, the text, and the toolbar. A new
 /// note starts with the title focused; ↵ goes on to the text.
 struct NoteView: View {
+    @Environment(\.marginPalette) private var palette
     let editor: NoteEditor
     let model: NotesModel
     /// The screen is at least this tall; the toolbar sits at the bottom.
@@ -91,7 +92,7 @@ struct NoteView: View {
                 .textFieldStyle(.plain)
                 .marginText(.heading)
                 .foregroundStyle(Color.Margin.textPrimary)
-                .tint(Color.Margin.accentHighlighter)
+                .tint(palette.accentColor)
                 .focused($isTitleFocused)
                 .onSubmit(goToBody)
                 .onKeyPress(.downArrow) {

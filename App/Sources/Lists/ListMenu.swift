@@ -82,9 +82,10 @@ extension OutlineEditor {
 
 /// Marks the tracked list, in the color of the next task's dot.
 struct TrackedDot: View {
+    @Environment(\.marginPalette) private var palette
     var body: some View {
         Circle()
-            .fill(Color.Margin.accentHighlighter)
+            .fill(palette.accentColor)
             .frame(width: ChinDotMetrics.size, height: ChinDotMetrics.size)
             .accessibilityHidden(true)
     }

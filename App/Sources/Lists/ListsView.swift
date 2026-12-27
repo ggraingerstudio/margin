@@ -207,6 +207,7 @@ private struct ListCount: View {
 
 /// The title of a card while it's being renamed. Clicking away saves it.
 private struct RenameField: View {
+    @Environment(\.marginPalette) private var palette
     let list: TaskList
     let model: ListsModel
     @FocusState private var isFocused: Bool
@@ -220,7 +221,7 @@ private struct RenameField: View {
         .textFieldStyle(.plain)
         .marginText(.bodyStrong)
         .foregroundStyle(Color.Margin.textPrimary)
-        .tint(Color.Margin.accentHighlighter)
+        .tint(palette.accentColor)
         .focused($isFocused)
         .onSubmit { model.finishRenaming(list) }
         .onAppear { isFocused = true }
@@ -235,6 +236,7 @@ private struct RenameField: View {
 
 /// How much of a list is done (Figma "Progress ring" 26:2176).
 struct ProgressRing: View {
+    @Environment(\.marginPalette) private var palette
     let value: Double
 
     var body: some View {
@@ -245,7 +247,7 @@ struct ProgressRing: View {
             Circle()
                 .inset(by: 1.75)
                 .trim(from: 0, to: value)
-                .stroke(Color.Margin.accentHighlighter, lineWidth: 3.5)
+                .stroke(palette.accentColor, lineWidth: 3.5)
                 .rotationEffect(.degrees(-90))
         }
         .frame(width: 28, height: 28)

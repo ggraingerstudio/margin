@@ -58,13 +58,13 @@ struct RowDot: View {
 
 private struct DotView: View {
     let dot: ShownDot
+    @Environment(\.marginPalette) private var palette
 
     var body: some View {
-        Circle()
-            .fill(dot.tint.color)
+        shape
             .frame(width: ChinDotMetrics.size, height: ChinDotMetrics.size)
             .shadow(
-                color: Color.Margin.statusOnline.opacity(dot.glow * 0.9),
+                color: palette.done.opacity(dot.glow * 0.9),
                 radius: DotMotion.glowRadius / 2
             )
     }
@@ -72,24 +72,56 @@ private struct DotView: View {
 
 /// The ring that spreads from a finished dot as it pops.
 private struct DotRing: View {
+    @Environment(\.marginPalette) private var palette
     let dot: ShownDot
 
     var body: some View {
         Circle()
-            .stroke(Color.Margin.statusOnline, lineWidth: 1)
+            .stroke(palette.done, lineWidth: 1)
             .frame(width: ChinDotMetrics.size, height: ChinDotMetrics.size)
             .scaleEffect(dot.ringScale)
             .opacity(dot.ringOpacity)
     }
 }
 
+extension DotView {
+    /// Colored, or with Line dots: overdue solid, next a thick ring, later a thin ring, all white.
+    @ViewBuilder
+    private var shape: some View {
+        if palette.drawsLineDots, let ring = dot.tint.ringWidth {
+            Circle()
+                .strokeBorder(Color.Margin.textPrimary.opacity(dot.tint.isDimmed ? 0.3 : 1), lineWidth: ring)
+        } else if palette.drawsLineDots {
+            Circle().fill(Color.Margin.textPrimary)
+        } else {
+            Circle().fill(dot.tint.color(palette))
+        }
+    }
+}
+
 private extension ShownDot.Tint {
-    var color: Color {
+    /// Line dots: nil draws a solid dot.
+    var ringWidth: CGFloat? {
         switch self {
-        case .ranked(.overdue): Color.Margin.statusOverdue
-        case .ranked(.next): Color.Margin.accentHighlighter
+        case .ranked(.overdue), .done: nil
+        case .ranked(.next): 2
+        case .ranked(.later), .dimmed: 1
+        }
+    }
+
+    var isDimmed: Bool {
+        if case .dimmed = self {
+            return true
+        }
+        return false
+    }
+
+    func color(_ palette: MarginPalette) -> Color {
+        switch self {
+        case .ranked(.overdue): palette.overdue
+        case .ranked(.next): palette.accentColor
         case .ranked(.later): Color.Margin.textDim
-        case .done: Color.Margin.statusOnline
+        case .done: palette.done
         case .dimmed: Color.Margin.borderRule
         }
     }

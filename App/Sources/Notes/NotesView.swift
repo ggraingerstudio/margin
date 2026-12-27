@@ -179,6 +179,7 @@ struct NotesView: View {
 
 /// "Search notes, or #tag" (Figma 51:5549). ⌘F puts the cursor here on the Notes page.
 private struct NotesSearchField: View {
+    @Environment(\.marginPalette) private var palette
     @Bindable var model: NotesModel
     @FocusState private var isFocused: Bool
 
@@ -194,7 +195,7 @@ private struct NotesSearchField: View {
             .textFieldStyle(.plain)
             .marginText(.body)
             .foregroundStyle(Color.Margin.textPrimary)
-            .tint(Color.Margin.accentHighlighter)
+            .tint(palette.accentColor)
             .focused($isFocused)
             .accessibilityLabel("Search notes")
             Text("⌘F")

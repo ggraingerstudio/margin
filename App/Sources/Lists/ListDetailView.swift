@@ -6,6 +6,7 @@ import SwiftUI
 /// One list: its title, progress and lines, with a field at the end to add more (Figma 25:2059).
 /// Also the page for naming a new list (L1.2). `OutlineEditor` has what the keys do.
 struct ListDetailView: View {
+    @Environment(\.marginPalette) private var palette
     let id: UUID
     @Bindable var model: ListsModel
     /// The dots, for the rows that have one.
@@ -195,7 +196,7 @@ struct ListDetailView: View {
         .overlay(alignment: .topLeading) {
             if let target = editor.drag?.target {
                 Capsule()
-                    .fill(Color.Margin.accentHighlighter)
+                    .fill(palette.accentColor)
                     .frame(height: 2)
                     .padding(.leading, CGFloat(target.depth) * ListMetrics.indent)
                     .offset(y: target.lineY - 1)
@@ -394,6 +395,7 @@ private enum ListLine: Identifiable {
 
 /// The title while it's being typed (Figma 49:2049).
 private struct TitleField: View {
+    @Environment(\.marginPalette) private var palette
     @Binding var text: String
     let detail: String
     let onSubmit: () -> Void
@@ -404,7 +406,7 @@ private struct TitleField: View {
                 .textFieldStyle(.plain)
                 .marginText(.heading)
                 .foregroundStyle(Color.Margin.textPrimary)
-                .tint(Color.Margin.accentHighlighter)
+                .tint(palette.accentColor)
                 .onSubmit(onSubmit)
                 .frame(height: 19)
             Text(detail)

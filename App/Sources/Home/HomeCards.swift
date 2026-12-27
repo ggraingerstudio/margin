@@ -97,12 +97,13 @@ struct ListsCard: View {
 
 /// A thin bar. At zero it still shows a 2 pt sliver, as in Figma.
 struct ProgressBar: View {
+    @Environment(\.marginPalette) private var palette
     let value: Double
 
     var body: some View {
         GeometryReader { proxy in
             Capsule()
-                .fill(Color.Margin.accentHighlighter)
+                .fill(palette.accentColor)
                 .frame(width: max(2, proxy.size.width * value))
         }
         .frame(height: 3)

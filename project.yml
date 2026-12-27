@@ -34,6 +34,20 @@ packages:
     from: "3.1.0"
 
 targets:
+  # Passes stdio through to the app's MCP server (Packages/MarginMCP/Sources/margin-mcp).
+  margin-mcp:
+    type: tool
+    platform: macOS
+    sources:
+      - path: Packages/MarginMCP/Sources/margin-mcp
+    settings:
+      base:
+        PRODUCT_NAME: margin-mcp
+        PRODUCT_BUNDLE_IDENTIFIER: studio.ggrainger.margin.mcp
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES
+
   Margin:
     type: application
     platform: macOS
@@ -69,6 +83,10 @@ targets:
       - package: MarginDesign
       - package: MarginMCP
       - package: KeyboardShortcuts
+      # Inside the app at Contents/MacOS/margin-mcp, for AI apps that only launch commands.
+      - target: margin-mcp
+        copy:
+          destination: executables
     scheme:
       testTargets:
         - package: MarginKit/MarginKitTests

@@ -6,6 +6,11 @@ import SwiftUI
 
 /// The note body's text view. Sized to its text, so the panel scrolls rather than the view.
 final class NoteBodyView: NSTextView {
+    /// The accent chosen in Settings, for the picked line and to-do tags.
+    var accent = NSColor(Color.Margin.accentHighlighter) {
+        didSet { needsDisplay = true }
+    }
+
     /// The to-dos made from its lines, by line id, for their list tags.
     var todos: [String: NoteTodo] = [:] {
         didSet { needsDisplay = true }
@@ -39,13 +44,11 @@ final class NoteBodyView: NSTextView {
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard window?.firstResponder === self else { return super.performKeyEquivalent(with: event) }
-        let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        let key = event.charactersIgnoringModifiers?.lowercased()
-        if modifiers == [.command, .shift], key == "l" {
+        if ShortcutStore.shared.matches(.checkbox, event) {
             onShortcut?(.checkbox)
             return true
         }
-        if modifiers == .command, key == "k" {
+        if ShortcutStore.shared.matches(.link, event) {
             onShortcut?(.link)
             return true
         }
