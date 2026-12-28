@@ -44,6 +44,16 @@ public enum NoteText {
         }
         spans += matches(of: tag, in: text).map { NoteSpan(.tag, $0.range) }
         spans += todoLines(in: text).map { NoteSpan(.todoID($0.id), $0.marker) }
+        let markdownLinks = matches(of: markdownLink, in: text)
+        spans += markdownLinks.map { match in
+            NoteSpan(
+                .markdownLink(url: string.substring(with: match.range(at: 2)), text: match.range(at: 1)),
+                match.range
+            )
+        }
+        spans += webLinks(in: text, outside: markdownLinks.map(\.range)).map { range in
+            NoteSpan(.webLink(url: string.substring(with: range)), range)
+        }
         spans += matches(of: link, in: text).map { match in
             NoteSpan(
                 .link(name: string.substring(with: match.range(at: 1)).trimmingCharacters(in: .whitespaces)),
@@ -166,6 +176,33 @@ public enum NoteText {
     private static let todoID = regex(#" \^([a-z0-9]{6})$"#)
     private static let tag = regex(#"(?<![\p{L}\p{N}_#/&])#(\p{L}[\p{L}\p{N}_\-]*)"#)
     private static let link = regex(#"\[\[([^\[\]\n]+)\]\]"#)
+    /// `[text](https://…)`, but not `[[Title]]`.
+    private static let markdownLink = regex(#"(?<!\[)\[([^\[\]\n]+)\]\(((?:https?|mailto):[^)\s]+)\)"#)
+    private static let webURL = regex(#"\b(?:https?://|www\.)[^\s<>()\[\]]+"#)
+
+    /// Web addresses typed or pasted as they are, without the full stop or bracket that ends a
+    /// sentence, and not the ones already inside a `[text](url)`.
+    static func webLinks(in text: String, outside taken: [NSRange] = []) -> [NSRange] {
+        let string = text as NSString
+        return matches(of: webURL, in: text).compactMap { match in
+            var range = match.range
+            while range.length > 0, ".,;:!?'\"".contains(string.substring(with: NSRange(
+                location: range.upperBound - 1,
+                length: 1
+            ))) {
+                range.length -= 1
+            }
+            guard range.length > 4,
+                  !taken.contains(where: { NSIntersectionRange($0, range).length > 0 }) else { return nil }
+            return range
+        }
+    }
+
+    /// What a web link opens: `www.` addresses get `https://`.
+    public static func url(forWebLink text: String) -> URL? {
+        URL(string: text.hasPrefix("www.") ? "https://" + text : text)
+    }
+
     private static let heading = regex(#"^(#{1,3}) +(?=\S)"#)
     private static let checkbox = regex(#"^ *[-*] \[([ xX])\] "#)
     /// `- text`, or a `- ` just started, so a new item shows its bullet at once.
@@ -231,6 +268,11 @@ public enum NoteText {
                 withTemplate: ""
             )
         }
+        text = markdownLink.stringByReplacingMatches(
+            in: text,
+            range: NSRange(location: 0, length: (text as NSString).length),
+            withTemplate: "$1"
+        )
         text = link.stringByReplacingMatches(
             in: text,
             range: NSRange(location: 0, length: (text as NSString).length),
@@ -256,6 +298,10 @@ public struct NoteSpan: Hashable, Sendable {
         case link(name: String)
         /// The ` ^id` that ties a line to its to-do. Hidden.
         case todoID(String)
+        /// A web address written out. Clicking opens it.
+        case webLink(url: String)
+        /// `[text](url)`: only `text` (its range in the whole text) shows, and opens `url`.
+        case markdownLink(url: String, text: NSRange)
     }
 
     public var kind: Kind

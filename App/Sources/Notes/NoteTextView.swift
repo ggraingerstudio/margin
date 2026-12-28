@@ -49,6 +49,9 @@ struct NoteTextView: NSViewRepresentable {
             }
         }
         view.onTodoTagClick = { [weak editor] lineID, rect in editor?.chooseList(forTodo: lineID, at: rect) }
+        view.onImagePaste = { [weak editor] in
+            editor?.notes.toasts.show("Images can’t go in notes yet.", icon: .none)
+        }
         return view
     }
 
@@ -154,6 +157,13 @@ struct NoteTextView: NSViewRepresentable {
         }
 
         func textView(_: NSTextView, clickedOnLink link: Any, at _: Int) -> Bool {
+            // A web address opens in the browser; only these schemes, never a file or an app.
+            if let url = link as? URL {
+                if ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "") {
+                    NSWorkspace.shared.open(url)
+                }
+                return true
+            }
             guard let title = link as? String else { return false }
             parent.onOpenLink(title)
             return true

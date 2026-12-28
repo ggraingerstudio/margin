@@ -48,6 +48,8 @@ enum NoteStyle {
         guard range.length > 0 else { return }
         let removed: [NSAttributedString.Key] = [
             .link,
+            .underlineStyle,
+            .underlineColor,
             .strikethroughStyle,
             .kern,
             .noteHeading,
@@ -145,7 +147,47 @@ enum NoteStyle {
             storage.removeAttribute(.notePlain, range: range)
         case let .todoID(id):
             styleTodo(id, marker: range, in: storage)
+        case .webLink, .markdownLink:
+            styleWebLink(span.kind, at: range, in: storage)
         }
+    }
+
+    /// A web address, or `[words](url)` showing only its words.
+    private static func styleWebLink(_ kind: NoteSpan.Kind, at range: NSRange, in storage: NSTextStorage) {
+        switch kind {
+        case let .webLink(text):
+            guard let url = NoteText.url(forWebLink: text) else { return }
+            storage.addAttributes(webLinkLook(url), range: range)
+        case let .markdownLink(url, words):
+            guard let url = URL(string: url) else { return }
+            // `[` and `](url)` take no room; the words show as the link.
+            let hidden: [NSAttributedString.Key: Any] = [
+                .font: NSFont.systemFont(ofSize: 0.01),
+                .foregroundColor: NSColor.clear,
+            ]
+            storage.addAttributes(
+                hidden,
+                range: NSRange(location: range.location, length: words.location - range.location)
+            )
+            storage.addAttributes(
+                hidden,
+                range: NSRange(location: words.upperBound, length: range.upperBound - words.upperBound)
+            )
+            storage.removeAttribute(.notePlain, range: range)
+            storage.addAttributes(webLinkLook(url), range: words)
+        default:
+            break
+        }
+    }
+
+    /// A web link: underlined in the accent's place of a muted line, opening in the browser.
+    private static func webLinkLook(_ url: URL) -> [NSAttributedString.Key: Any] {
+        [
+            .foregroundColor: NSColor(Color.Margin.textPrimary),
+            .underlineStyle: NSUnderlineStyle.single.rawValue,
+            .underlineColor: NSColor(Color.Margin.textDim),
+            .link: url,
+        ]
     }
 
     /// The ` ^id` is hidden, and the line keeps room at its end for the list it went to.

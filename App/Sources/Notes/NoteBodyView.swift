@@ -42,8 +42,41 @@ final class NoteBodyView: NSTextView {
     /// ⇧⌘L or ⌘K was pressed in the text.
     var onShortcut: ((NoteShortcut) -> Void)?
 
+    /// An image was pasted, which notes can't hold yet.
+    var onImagePaste: (() -> Void)?
+
+    /// Rich text from the web, Notes or Docs comes in as Markdown, keeping headings, lists and
+    /// links. Plain text comes in as it is. Images aren't kept, and a toast says so.
+    override func paste(_ sender: Any?) {
+        let board = NSPasteboard.general
+        let types = board.types ?? []
+        if !types.contains(.string), types.contains(where: { [.png, .tiff, .fileURL].contains($0) }) {
+            onImagePaste?()
+            return
+        }
+        guard let markdown = RichPaste.markdown(from: board), !markdown.isEmpty else {
+            super.paste(sender)
+            return
+        }
+        insertText(markdown, replacementRange: selectedRange())
+    }
+
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard window?.firstResponder === self else { return super.performKeyEquivalent(with: event) }
+        // ⇧⌘V: always the plain words, whatever was copied.
+        if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == [.command, .shift],
+           event.charactersIgnoringModifiers?.lowercased() == "v"
+        {
+            pasteAsPlainText(nil)
+            return true
+        }
+        // ⌘V goes through paste(_:) above even without an Edit menu.
+        if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+           event.charactersIgnoringModifiers == "v"
+        {
+            paste(nil)
+            return true
+        }
         if ShortcutStore.shared.matches(.checkbox, event) {
             onShortcut?(.checkbox)
             return true
