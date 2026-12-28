@@ -115,15 +115,15 @@ struct SettingsView: View {
                 title: "Send feedback",
                 detail: "Ideas, bugs, anything. It goes to the person who makes Margin."
             ) {
-                SettingsButton(title: "Send…", target: .setting("feedback")) { open(AppInfo.feedback) }
+                SettingsButton(title: "Send", target: .setting("feedback"), leavesApp: true) { open(AppInfo.feedback) }
             }
             RowDivider()
             SettingsRow(title: "User manual") {
-                SettingsButton(title: "Open", target: .setting("manual")) { open(AppInfo.manual) }
+                SettingsButton(title: "Open", target: .setting("manual"), leavesApp: true) { open(AppInfo.manual) }
             }
             RowDivider()
             SettingsRow(title: "Margin on the web") {
-                SettingsButton(title: "Open", target: .setting("site")) { open(AppInfo.site) }
+                SettingsButton(title: "Open", target: .setting("site"), leavesApp: true) { open(AppInfo.site) }
             }
         }
     }
@@ -135,8 +135,12 @@ struct SettingsView: View {
                 detail: "MIT License · Made by Garrett Grainger"
             ) {
                 HStack(spacing: 8) {
-                    SettingsButton(title: "Check for updates", target: .setting("updates")) { open(AppInfo.releases) }
-                    SettingsButton(title: "GitHub", target: .setting("github")) { open(AppInfo.repository) }
+                    SettingsButton(title: "Check for updates", target: .setting("updates"), leavesApp: true) {
+                        open(AppInfo.releases)
+                    }
+                    SettingsButton(title: "GitHub", target: .setting("github"), leavesApp: true) {
+                        open(AppInfo.repository)
+                    }
                     SettingsButton(title: "Quit", target: .setting("quit")) { NSApp.terminate(nil) }
                 }
             }

@@ -8,7 +8,7 @@ struct TicketChip: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        Button { link.open(with: openURL) } label: { TicketLabel(id: link.ticketID) }
+        Button { link.open(with: openURL) } label: { TicketLabel(id: link.ticketID, leavesApp: true) }
             .buttonStyle(TicketChipStyle())
             .tip("Open in \(link.provider?.name ?? "your browser")")
             .accessibilityLabel("Open \(link.ticketID)")
@@ -29,16 +29,25 @@ extension ItemLink {
 /// How the ID looks, without the button.
 struct TicketLabel: View {
     let id: String
+    /// Shows ↗: clicking it opens the ticket outside Margin.
+    var leavesApp = false
 
     var body: some View {
-        Text(id)
-            .marginText(.monoID)
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.horizontal, 6)
-            .frame(height: 18)
-            .background(Color.Margin.borderRule, in: RoundedRectangle(cornerRadius: Size.radiusSm))
-            .foregroundStyle(Color.Margin.textSecondary)
+        HStack(spacing: 3) {
+            Text(id)
+            if leavesApp {
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 7, weight: .bold))
+                    .foregroundStyle(Color.Margin.textMuted)
+            }
+        }
+        .marginText(.monoID)
+        .lineLimit(1)
+        .fixedSize()
+        .padding(.horizontal, 6)
+        .frame(height: 18)
+        .background(Color.Margin.borderRule, in: RoundedRectangle(cornerRadius: Size.radiusSm))
+        .foregroundStyle(Color.Margin.textSecondary)
     }
 }
 

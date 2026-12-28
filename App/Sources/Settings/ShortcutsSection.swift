@@ -6,31 +6,80 @@ import SwiftUI
 /// cancels, ⌫ clears. Keys another command has are refused, saying which.
 struct ShortcutsSection: View {
     private let store = ShortcutStore.shared
+    /// Folded until opened: most people never change a shortcut.
+    @AppStorage("settings.shortcutsOpen") private var isOpen = false
 
     var body: some View {
         SettingsGroup(title: "Shortcuts") {
-            ForEach(Array(ShortcutCommand.Group.allCases.enumerated()), id: \.offset) { index, group in
-                if index > 0 {
-                    RowDivider()
-                }
-                Text(group.rawValue)
-                    .marginText(.small)
-                    .foregroundStyle(Color.Margin.textMuted)
+            Button(action: toggle) {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Keyboard shortcuts")
+                            .marginText(.small)
+                            .foregroundStyle(Color.Margin.textPrimary)
+                        Text(summary)
+                            .marginText(.small)
+                            .foregroundStyle(Color.Margin.textMuted)
+                    }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 12)
-                    .padding(.top, 10)
-                    .padding(.bottom, 2)
-                ForEach(ShortcutCommand.allCases.filter { $0.group == group }) { command in
-                    ShortcutRow(command: command, store: store)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Color.Margin.textMuted)
+                        .rotationEffect(.degrees(isOpen ? 90 : 0))
                 }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .contentShape(Rectangle())
             }
-            RowDivider()
-            SettingsRow(title: "Arrows, ↵, Esc, Tab and ⌫ keep their jobs") {
-                SettingsButton(title: "Reset all", target: .setting("shortcuts.reset")) { store.resetAll() }
-                    .disabled(store.isDefault)
+            .buttonStyle(.plain)
+            .keyTarget(.setting("shortcuts.toggle"), radius: NotchMetrics.cardRadius, action: toggle)
+            .accessibilityLabel(isOpen ? "Hide keyboard shortcuts" : "Show keyboard shortcuts")
+            if isOpen {
+                RowDivider()
+                list
             }
         }
         .onDisappear { store.stopRecording() }
+    }
+
+    private var summary: String {
+        let changed = ShortcutCommand.allCases.filter { store.combos(for: $0) != $0.defaults }.count
+        return switch changed {
+        case 0: "\(ShortcutCommand.allCases.count) shortcuts, all as they came"
+        case 1: "1 changed"
+        default: "\(changed) changed"
+        }
+    }
+
+    private func toggle() {
+        if isOpen {
+            store.stopRecording()
+        }
+        withAnimation(Motion.hover) { isOpen.toggle() }
+    }
+
+    @ViewBuilder
+    private var list: some View {
+        ForEach(Array(ShortcutCommand.Group.allCases.enumerated()), id: \.offset) { index, group in
+            if index > 0 {
+                RowDivider()
+            }
+            Text(group.rawValue)
+                .marginText(.small)
+                .foregroundStyle(Color.Margin.textMuted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12)
+                .padding(.top, 10)
+                .padding(.bottom, 2)
+            ForEach(ShortcutCommand.allCases.filter { $0.group == group }) { command in
+                ShortcutRow(command: command, store: store)
+            }
+        }
+        RowDivider()
+        SettingsRow(title: "Arrows, ↵, Esc, Tab and ⌫ keep their jobs") {
+            SettingsButton(title: "Reset all", target: .setting("shortcuts.reset")) { store.resetAll() }
+                .disabled(store.isDefault)
+        }
     }
 }
 

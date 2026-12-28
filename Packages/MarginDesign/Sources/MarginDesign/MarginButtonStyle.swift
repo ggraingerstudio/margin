@@ -28,6 +28,8 @@ public struct ButtonAppearance: Equatable, Sendable {
 public enum MarginButtonKind: Hashable, Sendable {
     /// 28 pt square icon button (search, settings, back, more).
     case icon
+    /// The icon button's colors around a word or two, 28 pt tall ("Connect", "Open").
+    case secondary
     /// Highlighter primary action, 28 pt tall ("New list").
     case primary
     /// Global nav pill, 84 × 28 pt (Lists / Notes).
@@ -45,6 +47,7 @@ public enum MarginButtonKind: Hashable, Sendable {
     var textStyle: MarginTextStyle {
         switch self {
         case .icon, .logo: .body
+        case .secondary: .small
         case .primary: .bodyStrong
         case let .navPill(_, selected): selected ? .pillStrong : .pill
         }
@@ -53,7 +56,7 @@ public enum MarginButtonKind: Hashable, Sendable {
     /// Colors and border for `state`, exactly as in the Figma variants.
     public func appearance(_ state: InteractionState) -> ButtonAppearance {
         switch self {
-        case .icon: Self.icon(state)
+        case .icon, .secondary: Self.icon(state)
         case .primary: Self.primary(state)
         case let .navPill(context, selected): Self.navPill(context, selected: selected, state)
         case let .logo(context, selected): Self.logo(context, selected: selected, state)
@@ -169,6 +172,11 @@ public struct MarginButtonChrome<Label: View>: View {
         switch kind {
         case .icon:
             content.frame(width: Size.buttonHeight, height: Size.buttonHeight)
+        case .secondary:
+            content
+                .padding(.horizontal, 12)
+                .frame(minWidth: Size.buttonHeight)
+                .frame(height: Size.buttonHeight)
         case .primary:
             content
                 .padding(.leading, 10)

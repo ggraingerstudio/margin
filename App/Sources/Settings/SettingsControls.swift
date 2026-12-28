@@ -128,15 +128,26 @@ struct SegmentedChoice<Value: Hashable>: View {
 struct SettingsButton: View {
     let title: String
     let target: KeyTarget
+    /// It opens something outside Margin: a web page, or another app.
+    var leavesApp = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Text(title).padding(.horizontal, 12)
+            HStack(spacing: 5) {
+                Text(title)
+                if leavesApp {
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(Color.Margin.textMuted)
+                }
+            }
+            .lineLimit(1)
         }
-        .buttonStyle(.margin(.icon))
+        .buttonStyle(.margin(.secondary))
         .fixedSize()
         .keyTarget(target, action: action)
+        .accessibilityHint(leavesApp ? "Opens outside Margin" : "")
     }
 }
 
