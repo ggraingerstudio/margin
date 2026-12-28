@@ -6,7 +6,7 @@ DERIVED_DATA   := build/DerivedData
 APP            := $(DERIVED_DATA)/Build/Products/$(CONFIGURATION)/Margin.app
 PACKAGES       := MarginKit MarginStore MarginDesign MarginMCP
 
-.PHONY: help bootstrap project build test journeys check test-xcode test-kit test-linux lint format run tokens clean
+.PHONY: help bootstrap project build build-appstore smoke-appstore release-appstore test journeys check test-xcode test-kit test-linux lint format run tokens clean
 
 help: ## List the make targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -21,6 +21,16 @@ project: ## Regenerate Margin.xcodeproj from project.yml
 build: project ## Build the app
 	set -o pipefail; xcodebuild -project $(PROJECT) -scheme $(SCHEME) -configuration $(CONFIGURATION) \
 		-derivedDataPath $(DERIVED_DATA) -destination 'platform=macOS' build | $(XCPRETTY)
+
+build-appstore: project ## Build the App Store flavor (sandboxed), signed to run on this Mac only
+	set -o pipefail; xcodebuild -project $(PROJECT) -scheme $(SCHEME) -configuration AppStore \
+		-derivedDataPath $(DERIVED_DATA) -destination 'platform=macOS' CODE_SIGN_IDENTITY=- build | $(XCPRETTY)
+
+smoke-appstore: build-appstore ## Check the sandboxed build: sandbox on, server answers, bridge connects
+	scripts/smoke-appstore.sh "$(DERIVED_DATA)/Build/Products/AppStore/Margin.app"
+
+release-appstore: ## Archive the App Store flavor and upload it to TestFlight (needs your team and API key)
+	scripts/release-appstore.sh
 
 test: ## Run every package's tests with SwiftPM
 	@set -e; for p in $(PACKAGES); do echo "==> $$p"; swift test --package-path Packages/$$p; done

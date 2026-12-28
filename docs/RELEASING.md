@@ -1,0 +1,63 @@
+# Releasing Margin
+
+Margin ships two ways from one target (GGS-234):
+
+| Flavor | Configuration | Sandbox | Updates | Where |
+| --- | --- | --- | --- | --- |
+| App Store | `AppStore` | On | App Store | TestFlight, then the Mac App Store |
+| Direct | `Release` | Off | Sparkle (GGS-128) | GitHub Releases and Homebrew (GGS-99) |
+
+The App Store flavor differs only in its entitlements (`Config/Margin-AppStore.entitlements`,
+`Config/margin-mcp-AppStore.entitlements`) and the `APPSTORE` compile flag. In it:
+
+- The database lives in the app's container,
+  `~/Library/Containers/studio.ggrainger.margin/Data/Library/Application Support/Margin/`.
+  A Mac that ran the direct build keeps that data where it was; the two don't share it.
+- `margin-mcp` runs in its own sandbox and can't read Margin's settings, so Connect puts
+  `--port` in Claude's setup.
+
+## Check the sandboxed build on this Mac
+
+```sh
+make smoke-appstore
+```
+
+Builds the App Store flavor signed for this Mac only, launches it, and checks: both programs
+sandboxed, the privacy manifest present, the database in the container, the server answering,
+and the sandboxed bridge reaching it. Quit Margin first; they share a bundle ID.
+
+## First TestFlight build (one-time setup)
+
+1. **Apple Developer Program** membership (developer.apple.com/programs, $99 a year).
+2. **Team ID**: copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` and fill it in.
+   It's gitignored.
+3. **Bundle ID**: in Certificates, Identifiers & Profiles, register `studio.ggrainger.margin`
+   and `studio.ggrainger.margin.mcp` (or let Xcode do it on the first archive).
+4. **App Store Connect record**: My Apps → + → New App, macOS, bundle ID
+   `studio.ggrainger.margin`. It needs the public name (GGS-130); a working name is fine for
+   TestFlight and can change before review.
+5. **API key**: Users and Access → Integrations → App Store Connect API → generate a key with
+   App Manager access. Keep the `.p8` outside the repo.
+
+## Each TestFlight build
+
+```sh
+export ASC_KEY_ID=… ASC_ISSUER_ID=… ASC_KEY_PATH=~/keys/AuthKey_….p8
+make release-appstore
+```
+
+Archives with the `AppStore` configuration, signs with your Apple Distribution certificate
+(Xcode makes one if needed), and uploads. The build number is the commit count, so each upload
+is higher than the last. `scripts/release-appstore.sh --no-upload` stops after exporting.
+
+Then in App Store Connect → TestFlight: add yourself as an internal tester and install from the
+TestFlight app on another Mac. Smoke test there: ⌥Space opens Home, add a to-do, write a note,
+connect Claude in Settings → Connections.
+
+## App Store review notes
+
+- **Privacy**: "Data Not Collected". `PrivacyInfo.xcprivacy` declares no tracking and one
+  required-reason API (UserDefaults, CA92.1). Feedback (GGS-233) sends only what the user types.
+- **Encryption**: `ITSAppUsesNonExemptEncryption` is false, so no export questions per upload.
+- **Local server**: explain in the review notes that Margin listens on 127.0.0.1 only, for AI
+  apps the user connects in Settings, each with its own token.

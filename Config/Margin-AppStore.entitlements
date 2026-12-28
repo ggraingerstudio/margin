@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Margin in the App Sandbox (GGS-234). Its database moves into the app's container. -->
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<!-- The local MCP server listens on 127.0.0.1 for AI apps (GGS-126). -->
+	<key>com.apple.security.network.server</key>
+	<true/>
+</dict>
+</plist>

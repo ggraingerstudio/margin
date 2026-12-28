@@ -9,9 +9,17 @@ options:
   createIntermediateGroups: true
   groupSortPosition: top
 
+# Release is the direct download (Developer ID, notarized, Sparkle). AppStore is the same app
+# in the App Sandbox, for TestFlight and the Mac App Store (GGS-234).
+configs:
+  Debug: debug
+  Release: release
+  AppStore: release
+
 configFiles:
   Debug: Config/Margin.xcconfig
   Release: Config/Margin.xcconfig
+  AppStore: Config/Margin.xcconfig
 
 settings:
   base:
@@ -44,9 +52,18 @@ targets:
       base:
         PRODUCT_NAME: margin-mcp
         PRODUCT_BUNDLE_IDENTIFIER: studio.ggrainger.margin.mcp
+        # A sandboxed tool needs its identity inside the binary, or macOS stops it at launch.
+        GENERATE_INFOPLIST_FILE: YES
+        CREATE_INFOPLIST_SECTION_IN_BINARY: YES
         ENABLE_HARDENED_RUNTIME: YES
         CODE_SIGN_STYLE: Automatic
         SKIP_INSTALL: YES
+      configs:
+        # Every program in a sandboxed app must be sandboxed too. AI apps launch this one
+        # themselves, so it gets its own sandbox (not "inherit") and may only connect out.
+        AppStore:
+          ENABLE_APP_SANDBOX: YES
+          CODE_SIGN_ENTITLEMENTS: Config/margin-mcp-AppStore.entitlements
 
   Margin:
     type: application
@@ -68,6 +85,8 @@ targets:
           - CFBundleURLName: studio.ggrainger.margin
             CFBundleURLSchemes: [margin]
         NSHumanReadableCopyright: "Copyright © 2026 Garrett Grainger. MIT License."
+        # Only standard HTTPS and nothing else: no export compliance questions per upload.
+        ITSAppUsesNonExemptEncryption: false
     settings:
       base:
         PRODUCT_NAME: Margin
@@ -77,6 +96,11 @@ targets:
         ENABLE_APP_SANDBOX: NO
         CODE_SIGN_STYLE: Automatic
         COMBINE_HIDPI_IMAGES: YES
+      configs:
+        AppStore:
+          ENABLE_APP_SANDBOX: YES
+          CODE_SIGN_ENTITLEMENTS: Config/Margin-AppStore.entitlements
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: APPSTORE
     dependencies:
       - package: MarginKit
       - package: MarginStore

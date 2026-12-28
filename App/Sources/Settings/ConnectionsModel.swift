@@ -98,7 +98,7 @@ final class ConnectionsModel {
             return """
             "margin": {
               "command": "\(Self.bridgePath)",
-              "args": ["--token", "\(token)"]
+              "args": [\(Self.bridgeArguments(token: token, port: port))]
             }
             """
         case .chatgpt, .other:
@@ -117,6 +117,16 @@ final class ConnectionsModel {
 
     func stop() {
         server.stop()
+    }
+
+    /// The bridge's arguments, quoted. In the App Sandbox it can't read Margin's settings to
+    /// find the port, so the port goes in the setup; otherwise it reads the port Margin got.
+    static func bridgeArguments(token: String, port: UInt16?) -> String {
+        #if APPSTORE
+            "\"--token\", \"\(token)\", \"--port\", \"\(port ?? MarginMCP.defaultPort)\""
+        #else
+            "\"--token\", \"\(token)\""
+        #endif
     }
 
     /// `margin-mcp`, inside the app.
