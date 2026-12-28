@@ -10,7 +10,7 @@ struct ConnectionsSection: View {
     @Environment(\.marginPalette) private var palette
 
     var body: some View {
-        SettingsGroup(title: "Connections") {
+        SettingsGroup(title: "Connections", searches: SettingsSearchIndex.connections) {
             ForEach(Array(AIClient.allCases.enumerated()), id: \.element) { index, kind in
                 if index > 0 {
                     RowDivider()

@@ -45,6 +45,18 @@ enum ShellPreferences {
         ])
     }
 
+    /// Settings → Reset all settings: every choice on the page back as it came. Launch at login
+    /// (a system setting) and AI connections stay as they are.
+    @MainActor
+    static func resetToDefaults(in defaults: UserDefaults = .standard) {
+        let keys = [
+            showQuickActionsOnHoverKey, displayChoiceKey, showTaskDotsKey, animateDotsKey, notchIdleKey,
+            accentKey, colorlessKey, lineDotsKey, "settings.shortcutsOpen",
+        ]
+        keys.forEach(defaults.removeObject(forKey:))
+        ShortcutStore.shared.resetAll()
+    }
+
     /// "Show quick actions on hover", on by default.
     static var showQuickActionsOnHover: Bool {
         UserDefaults.standard.bool(forKey: showQuickActionsOnHoverKey)

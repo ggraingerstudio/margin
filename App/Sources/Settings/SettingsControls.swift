@@ -5,9 +5,18 @@ import SwiftUI
 /// `RowDivider` between rows.
 struct SettingsGroup<Content: View>: View {
     let title: String
+    /// What search looks through besides the title: its rows' names and other words for them.
+    var searches: [String] = []
     @ViewBuilder let content: Content
+    @Environment(\.settingsFilter) private var filter
 
     var body: some View {
+        if filter.matches([title] + searches) {
+            card.environment(\.settingsFilter, SettingsFilter(query: filter.query, showsAll: filter.matches([title])))
+        }
+    }
+
+    private var card: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title.uppercased())
                 .marginText(.monoLabel)
@@ -22,7 +31,16 @@ struct SettingsGroup<Content: View>: View {
 
 /// The line between two rows of a group.
 struct RowDivider: View {
+    @Environment(\.settingsFilter) private var filter
+
     var body: some View {
+        // While searching, the rows left are too few to need lines between them.
+        if !filter.isActive || filter.showsAll {
+            line
+        }
+    }
+
+    private var line: some View {
         Rectangle()
             .fill(Color.Margin.borderRule)
             .frame(height: 1)
@@ -34,9 +52,18 @@ struct RowDivider: View {
 struct SettingsRow<Trailing: View>: View {
     let title: String
     var detail: String?
+    /// Other words search finds it by.
+    var also: [String] = []
     @ViewBuilder let trailing: Trailing
+    @Environment(\.settingsFilter) private var filter
 
     var body: some View {
+        if filter.shows([title, detail ?? ""] + also) {
+            row
+        }
+    }
+
+    private var row: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)

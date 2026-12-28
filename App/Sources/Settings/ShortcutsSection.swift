@@ -8,9 +8,15 @@ struct ShortcutsSection: View {
     private let store = ShortcutStore.shared
     /// Folded until opened: most people never change a shortcut.
     @AppStorage("settings.shortcutsOpen") private var isOpen = false
+    @Environment(\.settingsFilter) private var filter
+
+    /// Open, or searching: a search shows the shortcuts it found without a click.
+    private var showsList: Bool {
+        isOpen || filter.isActive
+    }
 
     var body: some View {
-        SettingsGroup(title: "Shortcuts") {
+        SettingsGroup(title: "Shortcuts", searches: SettingsSearchIndex.shortcuts) {
             Button(action: toggle) {
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -25,7 +31,7 @@ struct ShortcutsSection: View {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(Color.Margin.textMuted)
-                        .rotationEffect(.degrees(isOpen ? 90 : 0))
+                        .rotationEffect(.degrees(showsList ? 90 : 0))
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
@@ -34,7 +40,7 @@ struct ShortcutsSection: View {
             .buttonStyle(.plain)
             .keyTarget(.setting("shortcuts.toggle"), radius: NotchMetrics.cardRadius, action: toggle)
             .accessibilityLabel(isOpen ? "Hide keyboard shortcuts" : "Show keyboard shortcuts")
-            if isOpen {
+            if showsList {
                 RowDivider()
                 list
             }
@@ -58,9 +64,18 @@ struct ShortcutsSection: View {
         withAnimation(Motion.hover) { isOpen.toggle() }
     }
 
+    /// The commands in `group` a search found, or all of them.
+    private func commands(in group: ShortcutCommand.Group) -> [ShortcutCommand] {
+        ShortcutCommand.allCases.filter { $0.group == group && filter.shows([$0.title, group.rawValue, "shortcut"]) }
+    }
+
+    private var groups: [ShortcutCommand.Group] {
+        ShortcutCommand.Group.allCases.filter { !commands(in: $0).isEmpty }
+    }
+
     @ViewBuilder
     private var list: some View {
-        ForEach(Array(ShortcutCommand.Group.allCases.enumerated()), id: \.offset) { index, group in
+        ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
             if index > 0 {
                 RowDivider()
             }
@@ -71,7 +86,7 @@ struct ShortcutsSection: View {
                 .padding(.horizontal, 12)
                 .padding(.top, 10)
                 .padding(.bottom, 2)
-            ForEach(ShortcutCommand.allCases.filter { $0.group == group }) { command in
+            ForEach(commands(in: group)) { command in
                 ShortcutRow(command: command, store: store)
             }
         }

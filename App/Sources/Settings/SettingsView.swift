@@ -19,25 +19,40 @@ struct SettingsView: View {
     @AppStorage(ShellPreferences.lineDotsKey) private var lineDots = false
     @State private var launchesAtLogin = LoginItem.isEnabled
     @State private var loginError: String?
+    @State private var query = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             PageTitle(title: "Settings", detail: "Margin \(AppInfo.version) · open source")
-            general
-            appearance
-            notch
-            ShortcutsSection()
-            ConnectionsSection(model: connections, onConnect: onConnect)
-            help
-            about
+            SettingsSearchField(query: $query)
+            Group {
+                general
+                appearance
+                notch
+                ShortcutsSection()
+                ConnectionsSection(model: connections, onConnect: onConnect)
+                help
+                about
+            }
+            .environment(\.settingsFilter, SettingsFilter(query: query))
+            if !SettingsSearchIndex.anything(matches: query) {
+                Text("No setting has “\(query.trimmingCharacters(in: .whitespaces))”.")
+                    .marginText(.small)
+                    .foregroundStyle(Color.Margin.textMuted)
+                    .padding(.horizontal, 8)
+            }
         }
         .padding(.horizontal, NotchMetrics.panelPadding)
         .onAppear { launchesAtLogin = LoginItem.isEnabled }
     }
 
     private var general: some View {
-        SettingsGroup(title: "General") {
-            SettingsRow(title: "Launch at login", detail: loginError ?? loginDetail) {
+        SettingsGroup(title: "General", searches: SettingsSearchIndex.general) {
+            SettingsRow(
+                title: "Launch at login",
+                detail: loginError ?? loginDetail,
+                also: ["startup", "boot", "open at login"]
+            ) {
                 MarginSwitch(isOn: loginBinding, label: "Launch at login", target: .setting("login"))
             }
             RowDivider()
@@ -52,7 +67,7 @@ struct SettingsView: View {
                 )
             }
             RowDivider()
-            SettingsRow(title: "Show on") {
+            SettingsRow(title: "Show on", also: ["display", "monitor", "screen"]) {
                 SegmentedChoice(
                     options: [(.main, "Main display"), (.pointer, "Where the pointer is")],
                     selection: $display,
@@ -63,13 +78,21 @@ struct SettingsView: View {
     }
 
     private var appearance: some View {
-        SettingsGroup(title: "Appearance") {
-            SettingsRow(title: "Accent", detail: isColorless ? "Off while Colorless is on" : accent.title) {
+        SettingsGroup(title: "Appearance", searches: SettingsSearchIndex.appearance) {
+            SettingsRow(
+                title: "Accent",
+                detail: isColorless ? "Off while Colorless is on" : accent.title,
+                also: ["color", "theme", "highlight"] + MarginAccent.allCases.map(\.title)
+            ) {
                 AccentSwatches(selection: $accent, isColorless: isColorless)
                     .disabled(isColorless)
             }
             RowDivider()
-            SettingsRow(title: "Colorless", detail: "Everything in greys; the dots tell apart by line weight") {
+            SettingsRow(
+                title: "Colorless",
+                detail: "Everything in greys; the dots tell apart by line weight",
+                also: ["grey", "gray", "monochrome", "accessibility", "theme"]
+            ) {
                 MarginSwitch(isOn: $isColorless, label: "Colorless", target: .setting("colorless"))
             }
             RowDivider()
@@ -84,8 +107,12 @@ struct SettingsView: View {
     }
 
     private var notch: some View {
-        SettingsGroup(title: "Notch") {
-            SettingsRow(title: "When closed, show", detail: idleDetail) {
+        SettingsGroup(title: "Notch", searches: SettingsSearchIndex.notch) {
+            SettingsRow(
+                title: "When closed, show",
+                detail: idleDetail,
+                also: ["idle", "dots", "logo", "nothing", "hide"]
+            ) {
                 SegmentedChoice(
                     options: NotchIdle.allCases.map { ($0, $0.title) },
                     selection: $idle,
@@ -110,7 +137,7 @@ struct SettingsView: View {
     }
 
     private var help: some View {
-        SettingsGroup(title: "Help & feedback") {
+        SettingsGroup(title: "Help & feedback", searches: SettingsSearchIndex.help) {
             SettingsRow(
                 title: "Send feedback",
                 detail: "Ideas, bugs, anything. It goes to the person who makes Margin."
@@ -118,18 +145,18 @@ struct SettingsView: View {
                 SettingsButton(title: "Send", target: .setting("feedback"), leavesApp: true) { open(AppInfo.feedback) }
             }
             RowDivider()
-            SettingsRow(title: "User manual") {
+            SettingsRow(title: "User manual", also: ["help", "docs", "guide"]) {
                 SettingsButton(title: "Open", target: .setting("manual"), leavesApp: true) { open(AppInfo.manual) }
             }
             RowDivider()
-            SettingsRow(title: "Margin on the web") {
+            SettingsRow(title: "Margin on the web", also: ["site", "website"]) {
                 SettingsButton(title: "Open", target: .setting("site"), leavesApp: true) { open(AppInfo.site) }
             }
         }
     }
 
     private var about: some View {
-        SettingsGroup(title: "About") {
+        SettingsGroup(title: "About", searches: SettingsSearchIndex.about) {
             SettingsRow(
                 title: "Margin \(AppInfo.version) (\(AppInfo.build))",
                 detail: "MIT License · Made by Garrett Grainger"
@@ -144,6 +171,8 @@ struct SettingsView: View {
                     SettingsButton(title: "Quit", target: .setting("quit")) { NSApp.terminate(nil) }
                 }
             }
+            RowDivider()
+            ResetSettingsRow()
         }
     }
 
