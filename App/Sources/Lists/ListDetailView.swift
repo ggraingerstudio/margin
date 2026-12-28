@@ -40,6 +40,7 @@ struct ListDetailView: View {
             // One field for both, so it keeps focus when a new list is saved.
             if contents != nil || isDraft {
                 addField
+                templatePicker
             }
         }
         // Full width while empty too, or the list slides in from the middle as it loads.
@@ -341,6 +342,17 @@ struct ListDetailView: View {
 }
 
 private extension ListDetailView {
+    /// `/` in "Add a task": the templates it could stamp.
+    @ViewBuilder var templatePicker: some View {
+        if let templates = editor.templateMatches {
+            TemplatePicker(
+                templates: templates,
+                highlighted: min(editor.templateHighlight, max(0, templates.count - 1))
+            ) { editor.stamp($0) }
+                .transition(.opacity)
+        }
+    }
+
     func details(_ row: OutlineRow) -> some View {
         TaskDetails(
             item: row.item,

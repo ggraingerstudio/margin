@@ -63,6 +63,11 @@ final class OutlineEditor {
     var noteEdits: [UUID: String] = [:]
     /// Open in the details while a ticket is being linked.
     var ticketDraft: TicketDraft?
+    /// Every template, for `/` in "Add a task".
+    var templates: [Template] = []
+    var templateHighlight = 0
+    /// What was typed when Esc closed the templates; they stay closed until it changes.
+    var templateDismissedFor: String?
 
     /// The open ••• menu.
     let menu: MenuModel
@@ -79,6 +84,7 @@ final class OutlineEditor {
         self.toasts = toasts
         self.home = home
         self.menu = menu
+        Task { [weak self] in await self?.followTemplates() }
     }
 
     // MARK: - What's on screen

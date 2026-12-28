@@ -40,6 +40,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         LoginItem.enableOnFirstRun()
 
         let panel = PanelController(database: database)
+        // Two to start from, on a Mac that's never had templates (GGS-124).
+        Task { try? await database.addStarterTemplates() }
         panel.show()
         panelController = panel
 

@@ -31,7 +31,11 @@ extension ListsModel {
         }
         return MenuContent(
             name: list.title,
-            groups: [[track, .init(title: "Rename") { self.startRenaming(list) }]],
+            groups: [[
+                track,
+                .init(title: "Rename") { self.startRenaming(list) },
+                .init(title: "Save as template") { self.saveAsTemplate(list) },
+            ]],
             deletion: .init(name: list.title) { self.delete(list) }
         )
     }

@@ -54,6 +54,11 @@ public enum Command: Hashable, Sendable {
     case deleteFolder(UUID)
     /// Puts a note in a folder, or takes it out of its folder with nil.
     case moveNote(UUID, toFolder: UUID?)
+    /// Saves an outline as a template (GGS-124). The caller picks the id. If another template
+    /// has `command`, a number goes on the end.
+    case addTemplate(id: UUID, name: String, command: String, body: [Template.Line])
+    /// Deletes a template. Lists stamped from it keep their lines.
+    case deleteTemplate(UUID)
 }
 
 public extension NewItem {

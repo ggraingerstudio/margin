@@ -36,7 +36,7 @@ struct CommandRunner {
         case let .outdent(id):
             try outdent(item(id))
         case .setDue, .setPriority, .setNotes, .setLink, .makeSection, .addSection, .addList, .renameList, .deleteList,
-             .addNote, .editNote, .addFolder, .editFolder, .deleteFolder, .moveNote:
+             .addNote, .editNote, .addFolder, .editFolder, .deleteFolder, .moveNote, .addTemplate, .deleteTemplate:
             try runOther(command)
         }
     }
@@ -78,6 +78,8 @@ struct CommandRunner {
             try editNote(id, title: title, body: body)
         case .addFolder, .editFolder, .deleteFolder, .moveNote:
             try runFolder(command)
+        case .addTemplate, .deleteTemplate:
+            try runTemplate(command)
         default:
             try setDetail(command)
         }

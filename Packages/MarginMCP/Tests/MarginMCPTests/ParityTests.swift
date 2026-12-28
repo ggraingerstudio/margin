@@ -34,8 +34,22 @@ struct ParityTests {
             "add_todo", "update_todo", "move_todo", "add_section", "make_section", "complete_todo",
             "set_todo_state", "delete_todo", "undo", "list_notes", "get_note", "add_note", "edit_note",
             "move_note", "create_folder", "update_folder", "delete_folder", "make_todo_from_note", "fold_section",
+            "list_templates", "stamp_template", "save_template", "delete_template",
         ]
         #expect(names == expected)
+    }
+
+    @Test func templatesSaveStampDelete() async throws {
+        let saved = try await call(
+            "save_template",
+            ["name": "Launch", "outline": "## Prep\nWrite notes +2d\n  Proofread"]
+        )
+        #expect(saved["command"] == "/launch")
+        let stamped = try await call("stamp_template", ["template": "/launch", "list": "Today"])
+        #expect(stamped["added"] == 3)
+        #expect(try await lines("Today").map { $0["text"] }.suffix(3) == ["Prep", "Write notes", "Proofread"])
+        _ = try await call("delete_template", ["template": "launch"])
+        #expect(try await call("list_templates")["templates"] == .array([]))
     }
 
     @Test func listsCreateRenameDelete() async throws {
