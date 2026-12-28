@@ -187,6 +187,10 @@ final class NoteEditor {
     var linkPicker: LinkPicker?
     /// ⌘⇧↵: the lists the line could go to.
     var listPicker: ListPicker?
+    /// The `/word` at the start of a line, and what the line could become (N7).
+    var slashPicker: SlashPicker?
+    /// Esc closed the `/` menu that starts here; it stays closed until that `/` goes.
+    var slashDismissedAt: Int?
     /// The caret's line, for the toolbar (N10).
     var caretLine = CaretLine()
     /// The to-dos made from its lines, by line id.
@@ -403,6 +407,20 @@ struct ListPicker: Equatable {
     /// The to-do's own list, first when moving, is marked "Active list".
     var notes: [Int: String] {
         moving == nil ? [:] : [0: "Active list"]
+    }
+}
+
+/// What the line a `/` starts could become.
+struct SlashPicker: Equatable {
+    /// Where the `/` is in the body.
+    var start: Int
+    var query: String
+    var items: [NoteSlash.Item]
+    var highlighted = 0
+    var caret: CGRect
+
+    var highlightedItem: NoteSlash.Item? {
+        items.indices.contains(highlighted) ? items[highlighted] : nil
     }
 }
 

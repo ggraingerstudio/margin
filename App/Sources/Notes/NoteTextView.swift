@@ -88,6 +88,7 @@ struct NoteTextView: NSViewRepresentable {
             parent.editor.listPicker = nil
             view.invalidateIntrinsicContentSize()
             updateLinkPicker(in: view)
+            updateSlashPicker(in: view)
             parent.editor.updateCaretLine()
         }
 
@@ -97,6 +98,7 @@ struct NoteTextView: NSViewRepresentable {
             view.wrapCaretTodo()
             view.updateSelectionLook()
             updateLinkPicker(in: view)
+            updateSlashPicker(in: view)
             parent.editor.updateCaretLine()
             if let picker = parent.editor.listPicker,
                view.selectedRange() != NSRange(location: picker.line, length: 0)
@@ -135,6 +137,9 @@ struct NoteTextView: NSViewRepresentable {
 
         func textView(_ view: NSTextView, doCommandBy selector: Selector) -> Bool {
             if parent.editor.linkPicker != nil, handlePicker(selector, in: view) {
+                return true
+            }
+            if parent.editor.slashPicker != nil, handleSlashPicker(selector, in: view) {
                 return true
             }
             if parent.editor.listPicker != nil, handleListPicker(selector) {

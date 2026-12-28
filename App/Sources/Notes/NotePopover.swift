@@ -16,6 +16,8 @@ struct NotePopover: View {
         @MainActor init?(_ editor: NoteEditor) {
             if let picker = editor.linkPicker {
                 self.init(anchor: picker.caret, rows: picker.matches.count)
+            } else if let picker = editor.slashPicker {
+                self.init(anchor: picker.caret, rows: picker.items.count)
             } else if let picker = editor.listPicker {
                 self.init(anchor: picker.caret, rows: picker.lists.count)
                 headed = Set(picker.headers.keys)
@@ -40,6 +42,17 @@ struct NotePopover: View {
             ) { index in
                 guard let view = editor.textView else { return }
                 NoteTextView.insertLink(picker.matches[index], picker: picker, in: view)
+            }
+        } else if let picker = editor.slashPicker {
+            NotePickerList(
+                rows: picker.items.map(\.title),
+                highlighted: picker.highlighted,
+                empty: "Nothing called “\(picker.query)”",
+                notes: Dictionary(uniqueKeysWithValues: picker.items.enumerated().map { ($0.offset, $0.element.hint) }),
+                label: "Turn this line into"
+            ) { index in
+                guard let view = editor.textView else { return }
+                NoteTextView.insertSlash(picker.items[index], picker: picker, in: view)
             }
         } else if let picker = editor.listPicker {
             NotePickerList(
@@ -266,6 +279,8 @@ extension NoteEditor {
     func pickRow(_ row: Int) {
         if let picker = linkPicker, picker.matches.indices.contains(row), let view = textView {
             NoteTextView.insertLink(picker.matches[row], picker: picker, in: view)
+        } else if let picker = slashPicker, picker.items.indices.contains(row), let view = textView {
+            NoteTextView.insertSlash(picker.items[row], picker: picker, in: view)
         } else if listPicker != nil {
             pickList(at: row)
         }
@@ -275,6 +290,8 @@ extension NoteEditor {
     func highlightRow(_ row: Int) {
         if linkPicker != nil {
             linkPicker?.highlighted = row
+        } else if slashPicker != nil {
+            slashPicker?.highlighted = row
         } else if listPicker != nil {
             listPicker?.highlighted = row
         }
