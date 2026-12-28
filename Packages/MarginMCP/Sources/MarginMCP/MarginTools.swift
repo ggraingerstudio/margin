@@ -2,10 +2,36 @@ import Foundation
 import MarginKit
 import MarginStore
 
-/// Margin's tools (spec: MCP server): add a to-do or note, read lists, search, see Up next, and
-/// complete or delete a to-do. Every change goes through the command log, so the user can undo
-/// it, and carries `mcp:<app>` so its row says who added it.
+/// Margin's tools (spec: MCP server). An AI app can do anything the user can in the panel:
+/// lists, to-dos, sections, notes and folders, plus search and undo. Every change goes through
+/// the command log, so ⌘Z takes it back, and carries `mcp:<app>` so its row says who did it.
 public struct MarginTools: MCPToolbox {
+    /// One tool and what runs it.
+    struct Tool: Sendable {
+        let spec: MCPTool
+        let run: @Sendable (MarginTools, Call) async throws -> JSONValue
+    }
+
+    /// One `tools/call`: its arguments, and who's asking.
+    struct Call: Sendable {
+        let arguments: JSONValue
+        let source: Item.Source
+
+        subscript(key: String) -> JSONValue? {
+            arguments[key]
+        }
+
+        func string(_ key: String) -> String? {
+            arguments[key]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+
+        /// A string that must be there and not blank.
+        func required(_ key: String) throws -> String {
+            guard let value = string(key), !value.isEmpty else { throw MCPToolError("Missing “\(key)”.") }
+            return value
+        }
+    }
+
     let database: MarginDatabase
     let commands: CommandLog
     let now: @Sendable () -> Date
@@ -16,218 +42,165 @@ public struct MarginTools: MCPToolbox {
         self.now = now
     }
 
+    static let all: [Tool] = readTools + listTools + todoTools + moreTodoTools + noteTools + folderTools
+
     public var tools: [MCPTool] {
-        [
-            MCPTool(
-                name: "add_todo",
-                description: """
-                Add a to-do. Write it as the user would: "Call Dana fri 3pm !high" sets a due date and makes it \
-                urgent; "#Groceries" or `list` puts it in that list. Without a list it goes to Today.
-                """,
-                inputSchema: Self.schema(
-                    [
-                        "text": Self.string("The to-do, in plain words."),
-                        "list": Self.string("A list's title or id. Optional."),
-                    ],
-                    required: ["text"]
-                ),
-                needs: .addTodos
-            ),
-            MCPTool(
-                name: "add_note",
-                description: "Add a note. The body is Markdown: \"- [ ] \" lines are checkboxes.",
-                inputSchema: Self.schema(
-                    ["title": Self.string("The note's title."), "body": Self.string("The note's text. Optional.")],
-                    required: ["title"]
-                ),
-                needs: .addTodos
-            ),
-            MCPTool(
-                name: "list_lists",
-                description: "Every list, Today first, with its id and how many to-dos are done.",
-                inputSchema: Self.schema([:]),
-                needs: .read
-            ),
-            MCPTool(
-                name: "get_list",
-                description: "One list's to-dos and sections, in order, with ids, states and due dates.",
-                inputSchema: Self.schema(["list": Self.string("The list's title or id.")], required: ["list"]),
-                needs: .read
-            ),
-            MCPTool(
-                name: "search",
-                description: "Find notes and to-dos containing every word; each word may be the start of one.",
-                inputSchema: Self.schema(["query": Self.string("Words to find.")], required: ["query"]),
-                needs: .read
-            ),
-            MCPTool(
-                name: "get_up_next",
-                description: "What's planned for today, most pressing first: overdue, then due soonest, then urgent.",
-                inputSchema: Self.schema(["limit": [
-                    "type": "integer",
-                    "description": "At most this many. Default 10.",
-                ]]),
-                needs: .read
-            ),
-            MCPTool(
-                name: "complete_todo",
-                description: "Check off a to-do by id. The user can undo it in Margin.",
-                inputSchema: Self.schema(
-                    ["id": Self.string("The to-do's id, from get_list, get_up_next or search.")],
-                    required: ["id"]
-                ),
-                needs: .completeOrDelete
-            ),
-            MCPTool(
-                name: "delete_todo",
-                description: "Delete a to-do by id. The user can undo it in Margin.",
-                inputSchema: Self.schema(["id": Self.string("The to-do's id.")], required: ["id"]),
-                needs: .completeOrDelete
-            ),
-        ]
+        Self.all.map(\.spec)
     }
 
     public func call(_ name: String, arguments: JSONValue, by client: MCPClient) async throws -> String {
-        let source = Item.Source.mcp(app: client.kind.sourceName)
-        switch name {
-        case "add_todo": return try await addTodo(arguments, source: source)
-        case "add_note": return try await addNote(arguments, source: source)
-        case "list_lists": return try await listLists()
-        case "get_list": return try await getList(arguments)
-        case "search": return try await search(arguments)
-        case "get_up_next": return try await upNext(arguments)
-        case "complete_todo": return try await finish(arguments, source: source, delete: false)
-        case "delete_todo": return try await finish(arguments, source: source, delete: true)
-        default: throw MCPToolError("Unknown tool: \(name)")
+        guard let tool = Self.all.first(where: { $0.spec.name == name }) else {
+            throw MCPToolError("Unknown tool: \(name)")
         }
+        let call = Call(arguments: arguments, source: .mcp(app: client.kind.sourceName))
+        return try await tool.run(self, call).jsonText
     }
 
-    // MARK: Writes
-
-    private func addTodo(_ arguments: JSONValue, source: Item.Source) async throws -> String {
-        let text = try Self.required("text", in: arguments)
-        let home = try await database.homeNow(now: now())
-        let lists = home.lists.map(\.list)
-        let capture = CaptureParser.parse(
-            text, now: now(), calendar: .autoupdatingCurrent, locale: .autoupdatingCurrent, lists: lists.map(\.title)
-        )
-        let named = try arguments["list"]?.stringValue.map { try Self.find($0, in: lists) }
-            ?? capture.listToken.flatMap { ListMatcher.bestMatch(for: $0, in: lists.map(\.title)) }.map { lists[$0] }
-        let list = named ?? lists.first { $0.id == TaskList.todayID }
-        guard let list else { throw MCPToolError("Margin has no Today list right now.") }
-        let title = capture.title.isEmpty ? text : capture.title
-        let item = NewItem(text: title, due: capture.due, priority: capture.priority)
-        try await commands.perform(.add(item, to: Placement(list: list.id)), by: source)
-        return try Self.json([
-            "added": [
-                "id": .string(item.id.uuidString),
-                "text": .string(title),
-                "list": .string(list.title),
-                "due": Self.due(capture.due),
-                "urgent": .bool(capture.priority == .high),
-            ],
-        ])
-    }
-
-    private func addNote(_ arguments: JSONValue, source: Item.Source) async throws -> String {
-        let title = try Self.required("title", in: arguments)
-        let id = UUID()
-        try await commands.perform(
-            .addNote(id: id, title: title, body: arguments["body"]?.stringValue ?? ""),
-            by: source
-        )
-        return try Self.json(["added": ["id": .string(id.uuidString), "title": .string(title)]])
-    }
-
-    private func finish(_ arguments: JSONValue, source: Item.Source, delete: Bool) async throws -> String {
-        let text = try Self.required("id", in: arguments)
-        guard let id = UUID(uuidString: text), let item = try await database.itemNow(id), item.kind == .task else {
-            throw MCPToolError("No to-do has the id \(text). Use get_list or search to find it.")
-        }
-        if delete {
-            try await commands.perform(.delete(item: id), by: source)
-            return try Self.json(["deleted": ["id": .string(text), "text": .string(item.text)]])
-        }
-        guard item.state != .done else {
-            return try Self.json(["alreadyDone": ["id": .string(text), "text": .string(item.text)]])
-        }
+    /// Runs a change as the app. Turns the store's refusals into words the AI can act on.
+    func perform(_ command: Command, _ call: Call) async throws {
         do {
-            try await commands.perform(.setState(item: id, .done), by: source)
-        } catch let CommandError.openSubtasks(_, open) {
-            throw MCPToolError("“\(item.text)” has \(open.count) open to-dos under it; finish those first.")
+            try await commands.perform(command, by: call.source)
+        } catch let error as CommandError {
+            throw MCPToolError(Self.explain(error))
         }
-        return try Self.json(["completed": ["id": .string(text), "text": .string(item.text)]])
     }
 
-    // MARK: Reads
-
-    private func listLists() async throws -> String {
-        let home = try await database.homeNow(now: now())
-        return try Self.json(["lists": .array(home.lists.map { progress in
-            [
-                "id": .string(progress.list.id.uuidString), "title": .string(progress.list.title),
-                "done": .number(Double(progress.done)), "total": .number(Double(progress.total)),
-                "overdue": .number(Double(progress.overdue)),
-            ]
-        })])
-    }
-
-    private func getList(_ arguments: JSONValue) async throws -> String {
-        let name = try Self.required("list", in: arguments)
-        let lists = try await database.homeNow(now: now()).lists.map(\.list)
-        let list = try Self.find(name, in: lists)
-        guard let contents = try await database.listNow(list.id) else {
-            throw MCPToolError("The list “\(name)” is gone.")
+    static func explain(_ error: CommandError) -> String {
+        switch error {
+        case let .notFound(id): "Nothing has the id \(id.uuidString) any more."
+        case .tooDeep: "Lists nest at most \(Outline.maxDepth) levels deep."
+        case .insideItself: "A to-do can't go inside itself or one of its own."
+        case .notATask: "That's a section heading, not a to-do."
+        case let .openSubtasks(_, open): "It has \(open.count) open to-dos under it; finish or skip those first."
+        case .builtInList: "Today is built in: it can't be renamed or deleted."
         }
-        return try Self.json([
-            "id": .string(list.id.uuidString), "title": .string(list.title),
-            "lines": .array(contents.rows.map { row in Self.describe(row.item, depth: row.depth) }),
-        ])
+    }
+}
+
+// MARK: - Finding things
+
+extension MarginTools {
+    func lists() async throws -> [TaskList] {
+        try await database.homeNow(now: now()).lists.map(\.list)
     }
 
-    private func search(_ arguments: JSONValue) async throws -> String {
-        let query = try Self.required("query", in: arguments)
-        let found = try await database.search(query, limit: 20)
-        return try Self.json([
-            "notes": .array(found.notes.map { [
-                "id": .string($0.id.uuidString),
-                "title": .string($0.title),
-                "snippet": .string($0.snippet),
-            ] }),
-            "todos": .array(found.items.map { match in
-                var line = Self.describe(match.item, depth: 0)
-                if case var .object(object) = line {
-                    object["list"] = .string(match.listTitle)
-                    line = .object(object)
-                }
-                return line
-            }),
-        ])
+    /// A list by id, exact title, or best guess at the title.
+    func list(_ name: String) async throws -> TaskList {
+        let all = try await lists()
+        if let id = UUID(uuidString: name), let found = all.first(where: { $0.id == id }) {
+            return found
+        }
+        if let found = all.first(where: { $0.title.caseInsensitiveCompare(name) == .orderedSame }) {
+            return found
+        }
+        if let index = ListMatcher.bestMatch(for: name, in: all.map(\.title)) {
+            return all[index]
+        }
+        throw MCPToolError("No list is called “\(name)”. Lists: \(all.map(\.title).joined(separator: ", ")).")
     }
 
-    private func upNext(_ arguments: JSONValue) async throws -> String {
-        let limit = max(1, min(arguments["limit"]?.intValue ?? 10, 50))
-        let home = try await database.homeNow(now: now())
-        return try Self.json(["upNext": .array(home.upNext.prefix(limit).map { Self.describe($0, depth: 0) })])
+    /// A to-do or section by id.
+    func item(_ call: Call, key: String = "id") async throws -> Item {
+        let text = try call.required(key)
+        guard let id = UUID(uuidString: text), let found = try await database.itemNow(id) else {
+            throw MCPToolError("Nothing has the id \(text). Use get_list or search to find it.")
+        }
+        return found
     }
 
-    // MARK: Helpers
+    func task(_ call: Call) async throws -> Item {
+        let found = try await item(call)
+        guard found.kind == .task else { throw MCPToolError("That's a section heading, not a to-do.") }
+        return found
+    }
 
-    static func describe(_ item: Item, depth: Int) -> JSONValue {
+    /// Where a new or moved line goes: `list`, under `parent`, `after` a line, or `position`
+    /// first or last. A parent or neighbour alone is enough to name the list.
+    func placement(_ call: Call, defaultList: UUID?) async throws -> Placement {
+        var parent: Item?
+        var after: Item?
+        if call.string("parent")?.isEmpty == false {
+            parent = try await item(call, key: "parent")
+        }
+        if call.string("after")?.isEmpty == false {
+            after = try await item(call, key: "after")
+        }
+        var named: UUID?
+        if let name = call.string("list"), !name.isEmpty {
+            named = try await list(name).id
+        }
+        guard let listID = named ?? parent?.listID ?? after?.listID ?? defaultList else {
+            throw MCPToolError("Say which list.")
+        }
+        let position: Placement.Position = if let after {
+            .after(after.id)
+        } else {
+            call.string("position") == "first" ? .first : .last
+        }
+        return Placement(list: listID, parent: parent?.id ?? after?.parentID, position)
+    }
+
+    /// A date in plain words ("fri", "tomorrow 3pm", "dec 24"). "none" takes it away: the outer
+    /// optional is whether to change it, the inner one the date.
+    func due(from text: String) throws -> DueDate?? {
+        if ["", "none", "no date", "clear", "remove"].contains(text.lowercased()) {
+            return .some(nil)
+        }
+        // The parser leaves a line that's only a date as text ("Tomorrow" is a fine to-do), so it
+        // gets a stand-in title, and the date has to be everything after it.
+        let parsed = CaptureParser.parse(
+            "x " + text, now: now(), calendar: .autoupdatingCurrent, locale: .autoupdatingCurrent
+        )
+        guard let due = parsed.due, parsed.title == "x" else {
+            throw MCPToolError("Couldn't read a date from “\(text)”. Try “fri” or “dec 24 3pm”.")
+        }
+        return .some(due)
+    }
+
+    static func priority(_ call: Call) throws -> Priority? {
+        if let urgent = call["urgent"]?.boolValue {
+            return urgent ? .high : Priority.none
+        }
+        guard let text = call.string("priority") else { return nil }
+        switch text.lowercased() {
+        case "none", "": return Priority.none
+        case "low": return .low
+        case "medium", "med": return .medium
+        case "high", "urgent": return .high
+        default: throw MCPToolError("Priority is none, low, medium or high.")
+        }
+    }
+}
+
+// MARK: - Describing things
+
+extension MarginTools {
+    static func describe(_ item: Item, depth: Int, link: ItemLink? = nil) -> JSONValue {
         var line: [String: JSONValue] = [
             "id": .string(item.id.uuidString),
             "kind": .string(item.kind == .section ? "section" : "todo"),
             "text": .string(item.text),
         ]
-        if item.kind == .task {
-            line["state"] = .string(item.state.rawValue)
-            line["due"] = due(item.due)
-            if item.priority == .high {
-                line["urgent"] = true
-            }
+        if let parent = item.parentID {
+            line["parent"] = .string(parent.uuidString)
         }
         if depth > 0 {
             line["depth"] = .number(Double(depth))
+        }
+        if item.kind == .task {
+            line["state"] = .string(item.state.rawValue)
+            line["due"] = due(item.due)
+            if item.priority != .none {
+                line["priority"] = .string(String(describing: item.priority))
+            }
+            if !item.notes.isEmpty {
+                line["details"] = .string(item.notes)
+            }
+            if let link {
+                line["link"] = .string(link.url)
+            }
+        } else if item.isFolded {
+            line["folded"] = true
         }
         if case let .mcp(app) = item.source {
             line["addedBy"] = .string(app)
@@ -243,35 +216,23 @@ public struct MarginTools: MCPToolbox {
         return .string(formatter.string(from: due.date))
     }
 
-    /// A list by id, exact title, or best guess at the title.
-    static func find(_ name: String, in lists: [TaskList]) throws -> TaskList {
-        if let id = UUID(uuidString: name), let list = lists.first(where: { $0.id == id }) {
-            return list
-        }
-        if let list = lists.first(where: { $0.title.caseInsensitiveCompare(name) == .orderedSame }) {
-            return list
-        }
-        if let index = ListMatcher.bestMatch(for: name, in: lists.map(\.title)) {
-            return lists[index]
-        }
-        throw MCPToolError("No list is called “\(name)”. Lists: \(lists.map(\.title).joined(separator: ", ")).")
-    }
-
-    static func required(_ key: String, in arguments: JSONValue) throws -> String {
-        guard let value = arguments[key]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty
-        else { throw MCPToolError("Missing “\(key)”.") }
-        return value
-    }
-
-    static func json(_ value: JSONValue) throws -> String {
-        value.jsonText
-    }
-
     static func string(_ description: String) -> JSONValue {
         ["type": "string", "description": .string(description)]
+    }
+
+    static func boolean(_ description: String) -> JSONValue {
+        ["type": "boolean", "description": .string(description)]
     }
 
     static func schema(_ properties: [String: JSONValue], required: [String] = []) -> JSONValue {
         ["type": "object", "properties": .object(properties), "required": .array(required.map(JSONValue.string))]
     }
+
+    /// The arguments that place a line, shared by adding and moving.
+    static let placementProperties: [String: JSONValue] = [
+        "list": string("A list's title or id."),
+        "parent": string("Nest it under this to-do or section (id)."),
+        "after": string("Put it just after this line (id)."),
+        "position": string("“first” or “last” (default) among its siblings."),
+    ]
 }

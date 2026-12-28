@@ -22,6 +22,11 @@ public extension MarginDatabase {
         }
     }
 
+    /// Pinned notes, folders and the rest, as the Notes page shows them.
+    func notesIndexNow() async throws -> NotesIndex {
+        try await writer.read { try Self.fetchNotesIndex($0) }
+    }
+
     /// One item, or nil when it's deleted or never was.
     func itemNow(_ id: UUID) async throws -> Item? {
         try await writer.read { db in

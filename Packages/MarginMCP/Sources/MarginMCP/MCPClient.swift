@@ -1,6 +1,7 @@
 import Foundation
 
-/// The three switches each AI app gets (Figma H3.2 52:8215).
+/// The three switches each AI app gets (Figma H3.2 52:8215). `addTodos` covers adding and
+/// changing anything; `completeOrDelete` covers checking off, skipping and deleting.
 public enum MCPPermission: String, Codable, CaseIterable, Sendable {
     case addTodos
     case read
@@ -9,9 +10,9 @@ public enum MCPPermission: String, Codable, CaseIterable, Sendable {
     /// "add to-dos", to finish "hasn't let ChatGPT …".
     var phrase: String {
         switch self {
-        case .addTodos: "add to-dos or notes"
+        case .addTodos: "add or change to-dos, notes and lists"
         case .read: "read lists and notes"
-        case .completeOrDelete: "complete or delete to-dos"
+        case .completeOrDelete: "check off, skip or delete things"
         }
     }
 }

@@ -37,7 +37,7 @@ struct ConnectionsSection: View {
     private func detail(_ kind: AIClient) -> String? {
         if let status = model.status(kind), let client = model.clients[kind] {
             let can = [
-                client.permissions.addTodos ? "add" : nil,
+                client.permissions.addTodos ? "add, change" : nil,
                 client.permissions.read ? "read" : nil,
                 client.permissions.completeOrDelete ? "complete" : nil,
             ].compactMap(\.self)
@@ -66,14 +66,18 @@ struct ConnectView: View {
             }
             step1
             SettingsGroup(title: "2 · What it can do") {
-                permission(.addTodos, "Add to-dos and notes", detail: "Shows “from \(kind.sourceName)” on each one")
+                permission(
+                    .addTodos,
+                    "Add and change to-dos, notes and lists",
+                    detail: "What it adds shows “from \(kind.sourceName)”"
+                )
                 RowDivider()
                 permission(.read, "Read lists and notes", detail: nil)
                 RowDivider()
                 permission(
                     .completeOrDelete,
-                    "Complete or delete to-dos",
-                    detail: "Off by default. You can undo either."
+                    "Check off, skip or delete",
+                    detail: "Off by default. ⌘Z undoes anything it does."
                 )
             }
             HStack(spacing: 8) {

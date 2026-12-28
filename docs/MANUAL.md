@@ -211,12 +211,20 @@ Margin runs a small server on your Mac (127.0.0.1, port 7337), only while Margin
 1. In Settings → Connections, choose **Connect** next to the app.
 2. Copy the setup into that app. Claude: Settings → Developer → Edit Config, inside `"mcpServers"`, then restart Claude. ChatGPT and others: add a server with the address and header shown.
 3. Choose what it may do:
-   - **Add to-dos and notes** (on)
+   - **Add and change to-dos, notes and lists** (on)
    - **Read lists and notes** (on)
-   - **Complete or delete to-dos** (off)
+   - **Check off, skip or delete** (off)
 4. Choose **Done**. **Disconnect** forgets the app and its key.
 
-The app can add to-dos the way you type them ("Call Dana fri 3pm !high #Work"), add notes, read your lists, search, see Up next, and, if you allow it, check off or delete to-dos. Everything it does can be undone with ⌘Z, and anything it adds shows "from Claude" (or the app's name) on its row.
+An AI app can do anything you can in Margin:
+
+- **Lists:** make one (with its to-dos and sections in one go), rename it, delete it.
+- **To-dos:** add them the way you type ("Call Dana fri 3pm !high #Work"), change the text, due date, priority, details or ticket link, nest and move them between lists, turn one into a section, check off, skip, reopen or delete.
+- **Notes and folders:** read, add, edit or add to a note, move it between folders; make, rename and delete folders, and turn dated titles on or off.
+- **Reading:** your lists, Up next, notes, and search across all of it.
+- **Undo:** take back its own last change, never yours.
+
+Everything it does can be undone with ⌘Z, and anything it adds shows "from Claude" (or the app's name) on its row.
 
 ## All shortcuts
 

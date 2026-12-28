@@ -237,7 +237,7 @@ struct MarginToolsTests {
         let done = try await call("complete_todo", ["id": id])
         #expect(done["completed"]?["text"] == "Ship it")
         let again = try await call("complete_todo", ["id": id])
-        #expect(again["alreadyDone"] != nil)
+        #expect(again["unchanged"] != nil)
         _ = try await call("delete_todo", ["id": id])
         let uuid = try #require(UUID(uuidString: id.stringValue ?? ""))
         #expect(try await database.itemNow(uuid) == nil)
