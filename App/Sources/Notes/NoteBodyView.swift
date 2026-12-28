@@ -34,6 +34,7 @@ final class NoteBodyView: NSTextView {
         drawTodoRows()
         drawLineSelection()
         drawIndentGuides()
+        drawTables()
         drawCheckboxes()
         drawTodoTags()
         drawCaretHint()

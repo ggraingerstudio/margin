@@ -142,6 +142,9 @@ struct NoteTextView: NSViewRepresentable {
             if parent.editor.slashPicker != nil, handleSlashPicker(selector, in: view) {
                 return true
             }
+            if let body = view as? NoteBodyView, body.handleTableCommand(selector) {
+                return true
+            }
             if parent.editor.listPicker != nil, handleListPicker(selector) {
                 return true
             }
@@ -183,7 +186,8 @@ struct NoteTextView: NSViewRepresentable {
             changeInLength _: Int
         ) {
             guard actions.contains(.editedCharacters) else { return }
-            NoteStyle.apply(to: storage, in: (storage.string as NSString).paragraphRange(for: edited))
+            let lines = (storage.string as NSString).paragraphRange(for: edited)
+            NoteStyle.apply(to: storage, in: NoteStyle.rangeIncludingTables(lines, in: storage.string))
         }
 
         /// Shows headings in capitals and `-` as a bullet, without changing the text.

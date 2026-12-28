@@ -57,6 +57,7 @@ enum NoteStyle {
             .notePlain,
             .noteTodo,
             .noteLevel,
+            .noteTable,
         ]
         for key in removed {
             storage.removeAttribute(key, range: range)
@@ -67,6 +68,7 @@ enum NoteStyle {
             let spanRange = NSRange(location: range.location + span.range.location, length: span.range.length)
             style(span, at: spanRange, in: storage)
         }
+        styleTables(in: storage, range: range)
     }
 
     /// The paragraph as it's drawn: capitals for headings, symbols for list markers. Nil when
