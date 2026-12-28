@@ -295,6 +295,13 @@ final class NoteEditor {
         updatedAt = Date()
     }
 
+    /// A title saved from elsewhere, such as an AI app renaming the note. Typing wins here too.
+    func adopt(title new: String) {
+        guard new != title, title == saved.title else { return }
+        saved.title = new
+        title = new
+    }
+
     /// Keeps the note and its to-dos up to date while it's open.
     private func follow() {
         following.forEach { $0.cancel() }
@@ -307,6 +314,7 @@ final class NoteEditor {
                         guard let self else { return }
                         if let note {
                             adopt(body: note.body)
+                            adopt(title: note.title)
                         }
                     }
                 } catch {

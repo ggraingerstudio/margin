@@ -43,6 +43,7 @@ public struct MarginTools: MCPToolbox {
     }
 
     static let all: [Tool] = readTools + listTools + todoTools + moreTodoTools + noteTools + folderTools
+        + noteTodoTools
 
     public var tools: [MCPTool] {
         Self.all.map(\.spec)

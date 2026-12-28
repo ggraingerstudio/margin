@@ -219,8 +219,8 @@ Margin runs a small server on your Mac (127.0.0.1, port 7337), only while Margin
 An AI app can do anything you can in Margin:
 
 - **Lists:** make one (with its to-dos and sections in one go), rename it, delete it.
-- **To-dos:** add them the way you type ("Call Dana fri 3pm !high #Work"), change the text, due date, priority, details or ticket link, nest and move them between lists, turn one into a section, check off, skip, reopen or delete.
-- **Notes and folders:** read, add, edit or add to a note, move it between folders; make, rename and delete folders, and turn dated titles on or off.
+- **To-dos:** add them the way you type ("Call Dana fri 3pm !high #Work"), change the text, due date, priority, details or ticket link, nest and move them between lists, turn one into a section, fold or unfold sections, check off, skip, reopen or delete.
+- **Notes and folders:** read, add, edit or add to a note, make a linked to-do from one of its lines (as ⌘↵ does), move it between folders; make, rename and delete folders, and turn dated titles on or off.
 - **Reading:** your lists, Up next, notes, and search across all of it.
 - **Undo:** take back its own last change, never yours.
 

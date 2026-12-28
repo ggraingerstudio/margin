@@ -33,7 +33,7 @@ struct ParityTests {
             "list_lists", "get_list", "get_up_next", "search", "create_list", "rename_list", "delete_list",
             "add_todo", "update_todo", "move_todo", "add_section", "make_section", "complete_todo",
             "set_todo_state", "delete_todo", "undo", "list_notes", "get_note", "add_note", "edit_note",
-            "move_note", "create_folder", "update_folder", "delete_folder",
+            "move_note", "create_folder", "update_folder", "delete_folder", "make_todo_from_note", "fold_section",
         ]
         #expect(names == expected)
     }
@@ -116,6 +116,41 @@ struct ParityTests {
         #expect(try await call("get_note", ["note": "Mon"])["folder"] == JSONValue.null)
         _ = try await call("delete_folder", ["folder": "Daily"])
         #expect(try await call("list_notes")["folders"] == [])
+    }
+
+    @Test func noteLinesBecomeLinkedTodos() async throws {
+        _ = try await call("add_note", ["title": "Trip", "body": "Ideas\n- Book flights\n- [ ] Pack bag\n## Later"])
+        let added = try await call("make_todo_from_note", ["note": "Trip", "line": "book flights"])
+        #expect(added["added"]?["text"] == "Book flights")
+        let body = try #require(try await call("get_note", ["note": "Trip"])["body"]?.stringValue)
+        #expect(body.contains("- [ ] Book flights ^"))
+        #expect(try await lines("Today").map { $0["text"] } == ["Book flights"])
+        _ = try await call("make_todo_from_note", ["note": "Trip", "line": "Pack", "list": "Today"])
+        #expect(try await lines("Today").count == 2)
+        await #expect(throws: MCPToolError.self) { try await call(
+            "make_todo_from_note",
+            ["note": "Trip", "line": "Book flights"]
+        ) }
+        await #expect(throws: MCPToolError.self) { try await call(
+            "make_todo_from_note",
+            ["note": "Trip", "line": "Later"]
+        ) }
+        await #expect(throws: MCPToolError.self) { try await call(
+            "make_todo_from_note",
+            ["note": "Trip", "line": "nope"]
+        ) }
+        _ = try await log.undo()
+        #expect(try await lines("Today").count == 1)
+    }
+
+    @Test func sectionsFold() async throws {
+        let section = try #require(try await call("add_section", ["title": "Later", "list": "Today"])["added"]?["id"])
+        _ = try await call("fold_section", ["id": section, "folded": true])
+        #expect(try await lines("Today").first?["folded"] == true)
+        _ = try await call("fold_section", ["id": section, "folded": false])
+        #expect(try await lines("Today").first?["folded"] == nil)
+        let task = try #require(try await call("add_todo", ["text": "x"])["added"]?["id"])
+        await #expect(throws: MCPToolError.self) { try await call("fold_section", ["id": task, "folded": true]) }
     }
 
     @Test func undoTakesBackOnlyTheAppsOwnWork() async throws {
