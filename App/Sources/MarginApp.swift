@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var panelController: PanelController?
     /// A link that launched Margin, held until the panel exists.
     private var pendingRoute: PanelRoute?
+    static let didFirstOpenKey = "didFirstOpen"
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         MarginFonts.register()
@@ -44,6 +45,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         if let pendingRoute {
             panel.open(on: pendingRoute)
+        } else if !UserDefaults.standard.bool(forKey: Self.didFirstOpenKey) {
+            // Once, right after installing: the panel opens by itself so people see where
+            // Margin lives, and settles on the Welcome page (Figma Launch UI, MacBook 1).
+            UserDefaults.standard.set(true, forKey: Self.didFirstOpenKey)
+            Task { @MainActor [weak panel] in
+                try? await Task.sleep(for: .milliseconds(900))
+                // Someone updating from a build before this already knows; only a Margin
+                // with nothing in it opens itself.
+                guard let panel, let contents = panel.home.contents, HomeState(contents) == .firstRun
+                else { return }
+                panel.open(on: .home)
+            }
         }
 
         #if DEBUG

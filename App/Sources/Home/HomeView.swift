@@ -29,45 +29,84 @@ struct HomeView: View {
                     .transition(.opacity)
             }
             if let contents = model.contents {
-                UpNextCard(
-                    dots: model.dots.dots,
-                    links: contents.links,
-                    refusals: model.refusals,
-                    total: contents.upNext.count,
-                    list: contents.lists.first { $0.id == contents.trackedListID }?.list,
-                    onComplete: model.complete,
-                    onOpen: { onOpen(.list(id: $0.listID.uuidString)) },
-                    onOpenList: { onOpen(.list(id: contents.trackedListID.uuidString)) }
-                )
-                if !contents.pinnedNotes.isEmpty {
-                    NotesCard(title: "Pinned", notes: contents.pinnedNotes, onOpen: open)
-                }
-                HStack(alignment: .top, spacing: 12) {
-                    NotesCard(title: "Recent notes", notes: contents.recentNotes, onOpen: open)
-                    ListsCard(lists: Array(contents.lists.filter { $0.id != TaskList.todayID }.prefix(3))) { list in
-                        onOpen(.list(id: list.id.uuidString))
-                    }
-                }
-                .fixedSize(horizontal: false, vertical: true)
+                cards(contents)
             }
         }
         .padding(.horizontal, NotchMetrics.panelPadding)
     }
 
+    @ViewBuilder
+    private func cards(_ contents: HomeContents) -> some View {
+        switch HomeState(contents) {
+        case .firstRun:
+            HomeEmptyCard(
+                icon: "icon-lists",
+                title: "Nothing yet",
+                hint: "Type anything above and press ↵. That’s a to-do."
+            )
+            HomeEmptyCard(
+                icon: "icon-note",
+                title: "No notes",
+                hint: "⇧↵ in the field above saves it as a note instead."
+            )
+        case let .allClear(tomorrow):
+            AllClearCard(tomorrow: tomorrow) {
+                onOpen(tomorrow > 0 ? .list(id: contents.trackedListID.uuidString) : .lists)
+            }
+            usualNotesAndLists(contents)
+        case .usual:
+            UpNextCard(
+                dots: model.dots.dots,
+                links: contents.links,
+                refusals: model.refusals,
+                total: contents.upNext.count,
+                list: contents.lists.first { $0.id == contents.trackedListID }?.list,
+                onComplete: model.complete,
+                onOpen: { onOpen(.list(id: $0.listID.uuidString)) },
+                onOpenList: { onOpen(.list(id: contents.trackedListID.uuidString)) }
+            )
+            usualNotesAndLists(contents)
+        }
+    }
+
+    @ViewBuilder
+    private func usualNotesAndLists(_ contents: HomeContents) -> some View {
+        if !contents.pinnedNotes.isEmpty {
+            NotesCard(title: "Pinned", notes: contents.pinnedNotes, onOpen: open)
+        }
+        HStack(alignment: .top, spacing: 12) {
+            NotesCard(title: "Recent notes", notes: contents.recentNotes, onOpen: open)
+            ListsCard(lists: Array(contents.lists.filter { $0.id != TaskList.todayID }.prefix(3))) { list in
+                onOpen(.list(id: list.id.uuidString))
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
     private var header: some View {
         TimelineView(.everyMinute) { context in
             VStack(alignment: .leading, spacing: 1) {
-                Text(context.date, format: .dateTime.weekday(.wide).month(.abbreviated).day())
-                    .marginText(.heading)
-                    .foregroundStyle(Color.Margin.textPrimary)
-                    .frame(height: 19)
-                Text(progress)
+                Group {
+                    if isFirstRun {
+                        Text("Welcome to Margin")
+                    } else {
+                        Text(context.date, format: .dateTime.weekday(.wide).month(.abbreviated).day())
+                    }
+                }
+                .marginText(.heading)
+                .foregroundStyle(Color.Margin.textPrimary)
+                .frame(height: 19)
+                Text(isFirstRun ? "Your list lives in the notch." : progress)
                     .marginText(.small)
                     .foregroundStyle(Color.Margin.textMuted)
                     .frame(height: 16)
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private var isFirstRun: Bool {
+        model.contents.map { HomeState($0) == .firstRun } ?? false
     }
 
     private var progress: String {

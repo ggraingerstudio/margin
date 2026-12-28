@@ -10,6 +10,8 @@ enum KeyTarget: Hashable {
     case newList
     /// The capture field on Home, and the list's name at the end of it.
     case capture
+    /// "See tomorrow →" on All clear.
+    case allClearNext
     case destination
     /// "Today →" on Up next.
     case trackedList
