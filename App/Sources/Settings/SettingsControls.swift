@@ -48,12 +48,31 @@ struct RowDivider: View {
     }
 }
 
+/// A sentence on what an option does, and a picture of it when one helps.
+struct OptionTip {
+    var detail: String
+    var preview: TipPreview?
+}
+
+extension View {
+    @ViewBuilder
+    func optionTip(title: String, _ tip: OptionTip?) -> some View {
+        if let tip {
+            self.tip(title, detail: tip.detail, preview: tip.preview)
+        } else {
+            self
+        }
+    }
+}
+
 /// One row: what it is on the left, its control on the right.
 struct SettingsRow<Trailing: View>: View {
     let title: String
     var detail: String?
     /// Other words search finds it by.
     var also: [String] = []
+    /// Explains the setting when the pointer rests on its name.
+    var tip: OptionTip?
     @ViewBuilder let trailing: Trailing
     @Environment(\.settingsFilter) private var filter
 
@@ -69,6 +88,7 @@ struct SettingsRow<Trailing: View>: View {
                 Text(title)
                     .marginText(.body)
                     .foregroundStyle(Color.Margin.textPrimary)
+                    .optionTip(title: title, tip)
                 if let detail {
                     Text(detail)
                         .marginText(.small)
@@ -120,6 +140,8 @@ struct SegmentedChoice<Value: Hashable>: View {
     let options: [(Value, String)]
     @Binding var selection: Value
     var name: String
+    /// What each option does, shown when the pointer rests on it.
+    var tip: ((Value) -> OptionTip?)?
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
@@ -139,6 +161,7 @@ struct SegmentedChoice<Value: Hashable>: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .optionTip(title: title, tip?(value))
                 .accessibilityAddTraits(isPicked ? .isSelected : [])
                 .keyTarget(.setting("\(name).\(title)"), radius: 6) { selection = value }
             }

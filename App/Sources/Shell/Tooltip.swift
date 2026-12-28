@@ -9,11 +9,18 @@ extension View {
     func tip(_ name: String, key: String? = nil, edge: VerticalEdge = .bottom) -> some View {
         modifier(TipModifier(tip: Tip(name: name, key: key), edge: edge))
     }
+
+    /// A bigger tip: a sentence on what it does, and a moving picture of it when one helps.
+    func tip(_ name: String, detail: String, preview: TipPreview? = nil, edge: VerticalEdge = .bottom) -> some View {
+        modifier(TipModifier(tip: Tip(name: name, detail: detail, preview: preview), edge: edge))
+    }
 }
 
 struct Tip: Equatable {
     var name: String
     var key: String?
+    var detail: String?
+    var preview: TipPreview?
 }
 
 private struct TipModifier: ViewModifier {
@@ -150,8 +157,16 @@ private struct TipView: View {
     let tip: Tip
 
     var body: some View {
+        if tip.detail != nil || tip.preview != nil {
+            TipCard(tip: tip)
+        } else {
+            line
+        }
+    }
+
+    private var line: some View {
         let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
-        HStack(spacing: 8) {
+        return HStack(spacing: 8) {
             Text(tip.name.count > 60 ? tip.name.prefix(30) + "…" + tip.name.suffix(29) : tip.name)
                 .foregroundStyle(Color.Margin.textPrimary)
                 .lineLimit(1)

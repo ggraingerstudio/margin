@@ -58,7 +58,11 @@ struct SettingsView: View {
             RowDivider()
             SettingsRow(
                 title: "Show quick actions on hover",
-                detail: "Off: \(ShortcutStore.shared.label(for: .quickActions) ?? "the shortcut") only"
+                detail: "Off: \(ShortcutStore.shared.label(for: .quickActions) ?? "the shortcut") only",
+                tip: OptionTip(
+                    detail: "Rest the pointer on the notch and Lists, Home and Notes slide out under it.",
+                    preview: .quickActions
+                )
             ) {
                 MarginSwitch(
                     isOn: $quickActionsOnHover,
@@ -71,7 +75,19 @@ struct SettingsView: View {
                 SegmentedChoice(
                     options: [(.main, "Main display"), (.pointer, "Where the pointer is")],
                     selection: $display,
-                    name: "Show on"
+                    name: "Show on",
+                    tip: { choice in
+                        switch choice {
+                        case .main: OptionTip(
+                                detail: "Margin stays on the display with the menu bar, wherever you're working.",
+                                preview: .display(.main)
+                            )
+                        case .pointer: OptionTip(
+                                detail: "With more than one display, Margin opens on the one your pointer is on.",
+                                preview: .display(.pointer)
+                            )
+                        }
+                    }
                 )
             }
         }
@@ -91,7 +107,11 @@ struct SettingsView: View {
             SettingsRow(
                 title: "Colorless",
                 detail: "Everything in greys; the dots tell apart by line weight",
-                also: ["grey", "gray", "monochrome", "accessibility", "theme"]
+                also: ["grey", "gray", "monochrome", "accessibility", "theme"],
+                tip: OptionTip(
+                    detail: "Drops every color, accent included. The dots switch to line weights.",
+                    preview: .dots(line: true)
+                )
             ) {
                 MarginSwitch(isOn: $isColorless, label: "Colorless", target: .setting("colorless"))
             }
@@ -116,7 +136,8 @@ struct SettingsView: View {
                 SegmentedChoice(
                     options: NotchIdle.allCases.map { ($0, $0.title) },
                     selection: $idle,
-                    name: "When closed, show"
+                    name: "When closed, show",
+                    tip: { OptionTip(detail: Self.idleTip($0), preview: .notch($0)) }
                 )
             }
             RowDivider()
@@ -129,7 +150,15 @@ struct SettingsView: View {
                 SegmentedChoice(
                     options: [(false, "Color"), (true, "Line")],
                     selection: isColorless ? .constant(true) : $lineDots,
-                    name: "Dot color"
+                    name: "Dot color",
+                    tip: { line in
+                        OptionTip(
+                            detail: line
+                                ? "Greys only. Overdue is solid, next has a thick ring, later a thin one."
+                                : "Overdue in red, next in your accent, later in grey.",
+                            preview: .dots(line: line)
+                        )
+                    }
                 )
                 .disabled(idle != .dots || isColorless)
             }
@@ -173,6 +202,14 @@ struct SettingsView: View {
             }
             RowDivider()
             ResetSettingsRow()
+        }
+    }
+
+    static func idleTip(_ idle: NotchIdle) -> String {
+        switch idle {
+        case .dots: "Up to five dots under the notch: your most pressing to-dos, overdue first."
+        case .logo: "Just the small Margin mark under the notch. No to-dos showing."
+        case .nothing: "The notch looks untouched. Rest the pointer on it and Quick actions still come out."
         }
     }
 
