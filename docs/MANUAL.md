@@ -44,6 +44,10 @@ Home is the dashboard:
 - **Recent notes** and pinned notes
 - your **Lists**, with progress bars
 
+The first time Margin opens, with nothing in it yet, Home says **Welcome to Margin** and shows two hints in place of Up next: how to add a to-do, and how ⇧↵ makes a note.
+
+When everything due today is done, Up next becomes **All clear**: a check, how many are due tomorrow, and **See tomorrow →**.
+
 ### Capturing
 
 Press ⌥Space from any app, type a sentence, and press ↵.
@@ -113,10 +117,10 @@ Details open in place, never in a window, one task at a time. Every field is opt
 ### Templates
 
 1. Build a list once.
-2. Choose More → **Save as template** and give it a command such as `/release`.
-3. In any list, type `/release` on an empty line to stamp the whole outline.
+2. Choose ••• → **Save as template**. It's saved as `/` plus the list's name, such as `/release`.
+3. In any list, type `/` in **Add a task**. The templates show under it; keep typing to filter, ↑ ↓ to pick, ↵ or Tab to add the whole outline at the end of the list. Esc closes the list.
 
-Relative dates ("+2d", "Fri before due") resolve against the list's due date. A toast says how many tasks were stamped and offers Undo.
+A new Mac comes with two: `/weekly-review` and `/trip-packing`. A line saved with a due date keeps it as days from the day you saved it ("+2d", "+1w", "tomorrow"), and gets a real date the day you add it. A toast says how many lines were added and offers Undo. Claude can list, add, save and delete templates too.
 
 ## Notes
 
@@ -133,6 +137,11 @@ The Notes page has a search field on top, your folders on the left half, and **P
 | ⌫ just after a bullet | Step it out a level, then back to plain text |
 | `#tag` | A tag (used to filter in Search) |
 | `[[` | Pick a note to link to. Click the link to open it |
+| `/` at the start of a line | Turn it into a heading, bullet, numbered line, checkbox, note link or table. Type to filter, ↵ or Tab picks, Esc keeps the `/` |
+| A web address, or `[words](https://…)` | A link. Click it to open it in your browser |
+| `\| a \| b \|` then ↵ | A table. Tab and ⇧Tab move between cells, Tab in the last cell or ↵ adds a row, ⌥→ adds a column, ⌫ in an empty row removes it |
+
+Pasting from a web page or another app keeps its headings, lists and links as Markdown. ⇧⌘V pastes plain text. Images can't go in notes yet.
 
 ### The sidebar and the toolbar
 

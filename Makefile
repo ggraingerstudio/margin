@@ -6,7 +6,7 @@ DERIVED_DATA   := build/DerivedData
 APP            := $(DERIVED_DATA)/Build/Products/$(CONFIGURATION)/Margin.app
 PACKAGES       := MarginKit MarginStore MarginDesign MarginMCP
 
-.PHONY: help bootstrap project build build-appstore smoke-appstore release-appstore test journeys check test-xcode test-kit test-linux lint format run tokens clean
+.PHONY: tester-zip help bootstrap project build build-appstore smoke-appstore release-appstore test journeys check test-xcode test-kit test-linux lint format run tokens clean
 
 help: ## List the make targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -31,6 +31,9 @@ smoke-appstore: build-appstore ## Check the sandboxed build: sandbox on, server 
 
 release-appstore: ## Archive the App Store flavor and upload it to TestFlight (needs your team and API key)
 	scripts/release-appstore.sh
+
+tester-zip: project ## Build a free, ad-hoc signed zip for a few testers (no Apple account needed)
+	scripts/tester-build.sh
 
 test: ## Run every package's tests with SwiftPM
 	@set -e; for p in $(PACKAGES); do echo "==> $$p"; swift test --package-path Packages/$$p; done

@@ -7,6 +7,15 @@ Margin ships two ways from one target (GGS-234):
 | App Store | `AppStore` | On | App Store | TestFlight, then the Mac App Store |
 | Direct | `Release` | Off | Sparkle (GGS-128) | GitHub Releases and Homebrew (GGS-99) |
 
+## Free test build (no Apple account)
+
+Until the Apple Developer Program is paid for, `make tester-zip` builds the direct flavor for
+Release, signs it ad hoc and zips it to `build/tester/Margin-<version>-<build>-tester.zip`
+with `READ ME FIRST.md` (docs/TESTERS.md) beside it. It isn't notarized, so testers open it
+once with right-click → Open, or System Settings → Privacy & Security → Open Anyway. Share the
+zip directly or as a GitHub pre-release; there's no auto-update, so send a new zip per build.
+TestFlight itself needs the paid membership.
+
 The App Store flavor differs only in its entitlements (`Config/Margin-AppStore.entitlements`,
 `Config/margin-mcp-AppStore.entitlements`) and the `APPSTORE` compile flag. In it:
 
