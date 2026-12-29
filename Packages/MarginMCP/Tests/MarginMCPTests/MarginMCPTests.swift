@@ -243,7 +243,7 @@ struct MarginToolsTests {
         #expect(try await database.itemNow(uuid) == nil)
     }
 
-    @Test func unknownThingsSayWhat() async throws {
+    @Test func unknownThingsSayWhat() async {
         await #expect(throws: MCPToolError.self) { try await call("get_list", ["list": "Nope nope"]) }
         await #expect(throws: MCPToolError.self) { try await call("complete_todo", ["id": "not-an-id"]) }
         await #expect(throws: MCPToolError.self) { try await call("add_todo", [:]) }
