@@ -39,7 +39,7 @@ struct ConnectionsSection: View {
             let can = [
                 client.permissions.addTodos ? "add, change" : nil,
                 client.permissions.read ? "read" : nil,
-                client.permissions.completeOrDelete ? "complete" : nil,
+                client.permissions.completeOrDelete ? "check off, delete" : nil,
             ].compactMap(\.self)
             return status + (can.isEmpty ? " · can't do anything" : " · can \(can.joined(separator: ", "))")
         }
@@ -66,18 +66,20 @@ struct ConnectView: View {
             }
             step1
             SettingsGroup(title: "2 · What it can do") {
-                permission(
-                    .addTodos,
-                    "Add and change to-dos, notes and lists",
-                    detail: "What it adds shows “from \(kind.sourceName)”"
+                PermissionRow(
+                    kind: kind,
+                    permission: .addTodos,
+                    title: "Add and change to-dos, notes and lists",
+                    model: model
                 )
                 RowDivider()
-                permission(.read, "Read lists and notes", detail: nil)
+                PermissionRow(kind: kind, permission: .read, title: "Read lists and notes", model: model)
                 RowDivider()
-                permission(
-                    .completeOrDelete,
-                    "Check off, skip or delete",
-                    detail: "Off by default. ⌘Z undoes anything it does."
+                PermissionRow(
+                    kind: kind,
+                    permission: .completeOrDelete,
+                    title: "Check off, skip or delete",
+                    model: model
                 )
             }
             HStack(spacing: 8) {
@@ -159,19 +161,6 @@ struct ConnectView: View {
         case .starting: "Starting the server…"
         case .stopped: "The server isn't running"
         case let .failed(reason): "The server couldn't start: \(reason)"
-        }
-    }
-
-    private func permission(_ permission: MCPPermission, _ title: String, detail: String?) -> some View {
-        SettingsRow(title: title, detail: detail) {
-            MarginSwitch(
-                isOn: Binding(
-                    get: { model.clients[kind]?.permissions.allows(permission) ?? false },
-                    set: { model.setPermission(permission, to: $0, for: kind) }
-                ),
-                label: title,
-                target: .setting("permission.\(permission.rawValue)")
-            )
         }
     }
 

@@ -270,7 +270,7 @@ Overdue is checked by a timer set to the next due time, plus on wake and on time
 
 ## Settings & AI connections
 
-Settings is one scrolling panel screen behind the right-hand nav button (⌘,). Figma: [H3.1 Settings](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=52-7985), [H3.2 Connect an AI app](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=52-8215). Groups, top to bottom: General, Appearance, Notch, Shortcuts, Connections, Help & feedback, About. Every change applies at once; there is no Save.
+Settings is one scrolling panel screen behind the right-hand nav button (⌘,). Figma: [H3.1 Settings](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=52-7985), [H3.2 Connect an AI app](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=52-8215). Groups, top to bottom: General, Appearance, Notch, Shortcuts, Connections, Permissions, Help & feedback, About. Every change applies at once; there is no Save.
 
 | Group | Setting | Default |
 | --- | --- | --- |
@@ -284,6 +284,7 @@ Settings is one scrolling panel screen behind the right-hand nav button (⌘,). 
 | Notch | Dot color: Color / Line (only with Task dots). Line draws urgency in one color: solid = overdue, thick ring = next, thin ring = later (Figma 410:3178). Colorless always uses Line | Color |
 | Shortcuts | Every command, with its keys. Click a shortcut, press the new keys; Esc cancels, ⌫ clears it. A combination already in use says by what and isn't taken. "Reset all" puts back the defaults. Open Margin and Quick actions work from anywhere; the rest work in the panel. | See Keyboard |
 | Connections | Claude, ChatGPT, any MCP client: Connect / Connected | Not connected |
+| Permissions | The three switches of each connected app (see MCP server), also on its Connect screen | On / On / Off |
 | Help & feedback | Send feedback (opens the feedback form, GGS-236; until then a new GitHub issue), User manual, Product site | — |
 | About | Version and build, Check for updates, GitHub, License (MIT), Quit Margin | — |
 

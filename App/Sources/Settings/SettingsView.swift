@@ -31,6 +31,7 @@ struct SettingsView: View {
                 notch
                 ShortcutsSection()
                 ConnectionsSection(model: connections, onConnect: onConnect)
+                PermissionsSection(model: connections)
                 help
                 about
             }

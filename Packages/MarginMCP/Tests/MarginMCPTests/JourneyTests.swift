@@ -101,6 +101,8 @@ struct JourneyTests {
 
         var reply = try await send(call, to: core, from: chatgpt)
         #expect(reply["result"]?["isError"] == true)
+        // The refusal says where the switch is.
+        #expect("\(reply)".contains("Settings → Permissions"))
         #expect(try await database.itemNow(UUID(uuidString: id.stringValue ?? "") ?? UUID())?.state == .open)
 
         chatgpt.permissions.completeOrDelete = true

@@ -18,6 +18,10 @@ enum SettingsSearchIndex {
     static let shortcuts = ["Keyboard shortcuts", "hotkeys", "keys", "keybindings", "Reset all"]
         + ShortcutCommand.allCases.map(\.title)
     static let connections = ["Claude", "ChatGPT", "AI", "MCP", "connect", "Cursor", "Another app"]
+    static let permissions = [
+        "permission", "allow", "AI", "add", "change", "read", "check off", "complete", "skip", "delete", "remove",
+        "destructive",
+    ]
     static let help = [
         "Send feedback", "bug", "idea", "support", "contact", "User manual", "help", "docs", "guide",
         "Margin on the web", "site", "website",
@@ -41,7 +45,7 @@ enum SettingsSearchIndex {
         let filter = SettingsFilter(query: query)
         let groups: [(String, [String])] = [
             ("General", general), ("Appearance", appearance), ("Notch", notch), ("Shortcuts", shortcuts),
-            ("Connections", connections), ("Help & feedback", help), ("About", about),
+            ("Connections", connections), ("Permissions", permissions), ("Help & feedback", help), ("About", about),
         ]
         return groups.contains { filter.matches([$0.0] + $0.1) }
     }

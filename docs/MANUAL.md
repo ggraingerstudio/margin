@@ -210,6 +210,7 @@ Press ⌘, or the right-hand nav button.
 | Notch | Dot color: Color / Line. Line draws urgency in one color: solid = overdue, thick ring = next, thin ring = later | Color |
 | Shortcuts | Every shortcut, including ⌥Space and ⌥↓ | See below |
 | Connections | Claude, ChatGPT, any MCP app | Not connected |
+| Permissions | For each connected app: add and change things / read lists and notes / check off, skip or delete | On / On / Off |
 | Help & feedback | Send feedback, this manual, the Margin site | — |
 | About | Version, check for updates, GitHub, Quit | — |
 
@@ -224,6 +225,8 @@ Margin runs a small server on your Mac (127.0.0.1, port 7337), only while Margin
    - **Read lists and notes** (on)
    - **Check off, skip or delete** (off)
 4. Choose **Done**. **Disconnect** forgets the app and its key.
+
+Change your mind any time in Settings → Permissions. It applies at once; the app doesn't need a restart.
 
 An AI app can do anything you can in Margin:
 

@@ -112,7 +112,7 @@ public struct MCPCore: Sendable {
         guard client.permissions.allows(tool.needs) else {
             return Self.result(id: id, Self.toolResult(
                 "Margin's user hasn't let \(client.name) \(tool.needs.phrase). They can turn it on in "
-                    + "Margin → Settings → Connections → \(client.name).",
+                    + "Margin → Settings → Permissions.",
                 isError: true
             ))
         }
