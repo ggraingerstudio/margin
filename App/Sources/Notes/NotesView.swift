@@ -12,7 +12,7 @@ struct NotesView: View {
     let onNewNote: (UUID?) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: NoteLayout.sectionGap) {
             HStack(spacing: 10) {
                 PageTitle(title: "Notes", detail: model.count == 1 ? "1 note" : "\(model.count) notes")
                 Button { model.addFolder() } label: { Image("icon-folder-plus") }
@@ -44,7 +44,7 @@ struct NotesView: View {
                 }
                 .padding(.trailing, 12)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: NoteLayout.sectionGap) {
                     if let results = model.results {
                         section("Results", notes: results, empty: "Nothing matches “\(model.query)”")
                     } else if let index = model.index {
@@ -83,14 +83,14 @@ struct NotesView: View {
     }
 
     private func folders(_ folders: [FolderContents]) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: NoteLayout.rowGap) {
             ForEach(folders) { contents in
                 NoteFolderHeader(contents: contents, model: model) { onNewNote($0) }
                     .keyTarget(.folder(contents.id)) { model.toggleCollapsed(contents.id) }
                 if !model.collapsedFolders.contains(contents.id) {
                     folderRows(contents.notes)
                         .padding(.leading, 16)
-                        .padding(.bottom, 6)
+                        .padding(.bottom, NoteLayout.folderGap)
                 }
             }
         }
@@ -98,7 +98,7 @@ struct NotesView: View {
 
     /// A folder's notes, one line each, to fit the narrow column.
     private func folderRows(_ notes: [NoteSummary]) -> some View {
-        VStack(spacing: 0) {
+        VStack(spacing: NoteLayout.rowGap) {
             ForEach(notes) { note in
                 Button { onOpen(note.id) } label: {
                     Text(note.displayTitle)
@@ -107,7 +107,7 @@ struct NotesView: View {
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 8)
-                        .frame(height: 26)
+                        .frame(height: NoteLayout.rowHeight)
                         .tip(note.displayTitle)
                 }
                 .buttonStyle(NoteCardStyle(isRow: true))
@@ -221,7 +221,7 @@ private struct PinnedNoteCard: View {
     let note: NoteSummary
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Image("icon-pin")
                     .foregroundStyle(Color.Margin.textMuted)
@@ -240,7 +240,8 @@ private struct PinnedNoteCard: View {
                 .foregroundStyle(Color.Margin.textDim)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
+        .padding(.horizontal, 12)
+        .padding(.vertical, NoteLayout.notePadding)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(note.displayTitle), pinned")
     }
@@ -252,7 +253,7 @@ private struct NoteRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: NoteLayout.titleGap) {
                 Text(note.displayTitle)
                     .marginText(.bodyStrong)
                     .foregroundStyle(Color.Margin.textPrimary)
@@ -285,7 +286,7 @@ private struct NoteRow: View {
             .lineLimit(1)
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 10)
+        .padding(.vertical, NoteLayout.notePadding)
         .overlay(alignment: .bottom) {
             Rectangle().fill(Color.Margin.bgRaised).frame(height: 1)
         }

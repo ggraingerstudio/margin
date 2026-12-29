@@ -62,7 +62,7 @@ struct NoteFolderHeader: View {
         }
         .padding(.leading, 4)
         .padding(.trailing, 2)
-        .frame(height: 26)
+        .frame(height: NoteLayout.rowHeight)
         .background(
             isTargeted ? Color.Margin.stateHover : isHovered ? Color.Margin.bgRaised : .clear,
             in: RoundedRectangle(cornerRadius: Size.radiusMd, style: .continuous)

@@ -31,7 +31,7 @@ struct NoteView: View {
                 onNewNote: onNewNote,
                 width: CGFloat(sidebarWidth)
             )
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: NoteLayout.sectionGap) {
                 header
                 if editor.isLoaded {
                     NoteTextView(
@@ -83,7 +83,7 @@ struct NoteView: View {
                 .tip("Back")
                 .keyTarget(.back, action: onBack)
                 .accessibilityLabel("Back")
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: NoteLayout.titleGap) {
                 TextField(
                     "Title",
                     text: Binding { editor.title } set: { editor.title = $0 },

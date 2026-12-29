@@ -23,7 +23,7 @@ struct NoteSidebar: View {
     static let widthKey = "noteSidebarWidth.v2"
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: NoteLayout.rowGap) {
             HStack {
                 label("Notes")
                 Button { model.addFolder() } label: { Image("icon-folder-plus") }
@@ -38,12 +38,12 @@ struct NoteSidebar: View {
             .padding(.bottom, 4)
             if let index = model.index {
                 if !index.pinned.isEmpty {
-                    label("Pinned").padding(.top, 4)
+                    label("Pinned").padding(.top, NoteLayout.sidebarGap / 2)
                     rows(index.pinned)
                 }
                 // No header: the folder icons say what they are.
                 if !index.folders.isEmpty {
-                    Spacer().frame(height: 8)
+                    Spacer().frame(height: NoteLayout.sidebarGap)
                     ForEach(index.folders) { contents in
                         NoteFolderHeader(contents: contents, model: model) { onNewNote($0) }
                         if !model.collapsedFolders.contains(contents.id) {
@@ -58,7 +58,7 @@ struct NoteSidebar: View {
                             isRecentTargeted ? Color.Margin.stateHover : .clear,
                             in: RoundedRectangle(cornerRadius: Size.radiusMd, style: .continuous)
                         )
-                        .padding(.top, 8)
+                        .padding(.top, NoteLayout.sidebarGap)
                         .dropDestination(for: String.self) { ids, _ in
                             for id in ids.compactMap(UUID.init(uuidString:)) {
                                 model.move(id, to: nil)
@@ -127,7 +127,7 @@ private struct SidebarRow: View {
             }
         }
         .padding(.horizontal, 8)
-        .frame(height: 26)
+        .frame(height: NoteLayout.rowHeight)
         .background(
             isOpen ? Color.Margin.stateHover : isHovered ? Color.Margin.bgRaised : .clear,
             in: RoundedRectangle(cornerRadius: Size.radiusMd, style: .continuous)
