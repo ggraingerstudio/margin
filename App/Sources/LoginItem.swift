@@ -28,9 +28,11 @@ enum LoginItem {
     }
 
     /// Turns launch at login on the first time Margin runs, and never again, so turning it
-    /// off sticks. Debug builds skip this: they would register a copy in the build folder.
+    /// off sticks. Debug builds skip this: they would register a copy in the build folder. So does
+    /// the App Store build: apps there may not start at login until the person asks for it
+    /// (App Review Guideline 2.4.5 iii), so it stays off until they turn it on in Settings.
     static func enableOnFirstRun(defaults: UserDefaults = .standard) {
-        #if !DEBUG
+        #if !DEBUG && !APPSTORE
             guard !defaults.bool(forKey: didSetDefaultKey) else { return }
             do {
                 try setEnabled(true)

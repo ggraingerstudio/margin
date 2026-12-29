@@ -29,16 +29,23 @@ enum SettingsSearchIndex {
     static let about = [
         "About",
         "version",
-        "Check for updates",
-        "update",
         "GitHub",
         "license",
         "Quit",
+        "Privacy policy",
+        "data",
+        "tracking",
         "Reset all settings",
         "defaults",
         "restore",
         "factory",
-    ]
+    ] + updates
+    #if APPSTORE
+        /// The App Store build has no "Check for updates" button to find.
+        private static let updates: [String] = []
+    #else
+        private static let updates = ["Check for updates", "update"]
+    #endif
 
     /// False when no group would show for `query`.
     static func anything(matches query: String) -> Bool {

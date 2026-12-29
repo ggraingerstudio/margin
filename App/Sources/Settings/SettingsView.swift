@@ -192,14 +192,21 @@ struct SettingsView: View {
                 detail: "MIT License · Made by Garrett Grainger"
             ) {
                 HStack(spacing: 8) {
-                    SettingsButton(title: "Check for updates", target: .setting("updates"), leavesApp: true) {
-                        open(AppInfo.releases)
-                    }
+                    // The App Store updates its own build, and doesn't allow another way (2.4.5 vii).
+                    #if !APPSTORE
+                        SettingsButton(title: "Check for updates", target: .setting("updates"), leavesApp: true) {
+                            open(AppInfo.releases)
+                        }
+                    #endif
                     SettingsButton(title: "GitHub", target: .setting("github"), leavesApp: true) {
                         open(AppInfo.repository)
                     }
                     SettingsButton(title: "Quit", target: .setting("quit")) { NSApp.terminate(nil) }
                 }
+            }
+            RowDivider()
+            SettingsRow(title: "Privacy policy", also: ["data", "tracking"]) {
+                SettingsButton(title: "Open", target: .setting("privacy"), leavesApp: true) { open(AppInfo.privacy) }
             }
             RowDivider()
             ResetSettingsRow()
@@ -250,8 +257,9 @@ enum AppInfo {
     static let repository = URL(string: "https://github.com/ggraingerstudio/Margin")!
     static let releases = URL(string: "https://github.com/ggraingerstudio/Margin/releases")!
     static let manual = URL(string: "https://github.com/ggraingerstudio/Margin/blob/main/docs/MANUAL.md")!
-    /// The product site isn't up yet (GGS-172); until then, the project's page.
-    static let site = repository
+    static let site = URL(string: "https://marginapp.studio")!
+    /// The App Store requires this link in the app as well as on the listing (5.1.1 i).
+    static let privacy = URL(string: "https://marginapp.studio/privacy")!
     /// Until the feedback form (GGS-236), a new GitHub issue.
     static let feedback = URL(string: "https://github.com/ggraingerstudio/Margin/issues/new")!
 
