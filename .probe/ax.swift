@@ -4,7 +4,6 @@ setbuf(stdout, nil)
 let args = CommandLine.arguments
 guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: "studio.ggrainger.margin").first else { print("not running"); exit(1) }
 let ax = AXUIElementCreateApplication(app.processIdentifier)
-print("trusted", AXIsProcessTrusted())
 func get(_ e: AXUIElement, _ a: String) -> AnyObject? { var v: AnyObject?; return AXUIElementCopyAttributeValue(e, a as CFString, &v) == .success ? v : nil }
 func str(_ e: AXUIElement, _ a: String) -> String { get(e, a).map { "\($0)" } ?? "" }
 func dump(_ e: AXUIElement, _ depth: Int) {
@@ -24,6 +23,27 @@ case "dump":
     for w in (get(ax, "AXWindows") as? [AXUIElement]) ?? [] { dump(w, 0) }
     print("-- children"); for c in (get(ax, "AXChildren") as? [AXUIElement]) ?? [] { print(str(c, "AXRole"), str(c, "AXSubrole"), str(c, "AXTitle")) }
     if let f = get(ax, "AXFocusedUIElement") { print("focused:"); dump(f as! AXUIElement, 1) }
+case "focused":
+    if let f = get(ax, "AXFocusedUIElement") { print("focused:", str(f as! AXUIElement, "AXRole"), str(f as! AXUIElement, "AXDescription"), "=", str(f as! AXUIElement, "AXValue")) } else { print("focused: nothing") }
+case "focus": // description, value prefix: put the cursor at the end of that field
+    func find(_ e: AXUIElement) -> AXUIElement? {
+        if str(e, "AXRole").hasPrefix("AXText"), str(e, "AXDescription") == args[2], args.count < 4 || str(e, "AXValue").hasPrefix(args[3]) { return e }
+        for c in (get(e, "AXChildren") as? [AXUIElement]) ?? [] { if let f = find(c) { return f } }
+        return nil
+    }
+    let t = ContinuousClock.now
+    var done = false
+    while !done, ContinuousClock.now - t < .seconds(8) {
+        for w in (get(ax, "AXWindows") as? [AXUIElement]) ?? [] {
+            if let f = find(w) {
+                if get(f, "AXFocused") as? Bool == true { done = true } else { AXUIElementSetAttributeValue(f, "AXFocused" as CFString, kCFBooleanTrue) }
+                break
+            }
+        }
+        usleep(200_000)
+    }
+    print("focus", args[2], done, "after", ContinuousClock.now - t)
+    key(124, .maskCommand); usleep(200_000)
 case "key": key(CGKeyCode(Int(args[2])!), args.count > 3 ? CGEventFlags(rawValue: UInt64(args[3], radix: 16)!) : [])
 case "toggle":
     for i in 0 ..< 8 {
