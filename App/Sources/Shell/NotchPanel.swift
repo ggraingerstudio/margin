@@ -39,6 +39,7 @@ final class NotchPanel: NSPanel {
         .standardWindow
     }
 
+    @discardableResult
     override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
         let accepted = super.makeFirstResponder(responder)
         if accepted, firstResponder is NSTextView {
