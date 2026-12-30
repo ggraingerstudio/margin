@@ -18,12 +18,13 @@ final class HomeModel {
     let dots = DotAnimator()
     /// Tasks that can't be checked off yet, here and in lists.
     let refusals = RefusalModel()
-    /// What's in the capture field. Kept when the panel closes. Typing `/n` or `/t` and a space
+    /// What's in the capture field. Kept when the panel closes or Margin quits. Typing `/n` or `/t` and a space
     /// switches what it makes (`lockTypedCommand`).
-    var draft = "" {
+    var draft = Drafts.capture {
         didSet {
             if draft != oldValue {
                 highlightedSuggestion = 0
+                Drafts.capture = draft
             }
         }
     }
@@ -99,7 +100,7 @@ final class HomeModel {
         } else {
             dots.show(state)
         }
-        withAnimation(self.contents == nil ? nil : Motion.move) {
+        withAnimation(self.contents == nil ? nil : Motion.move.unlessReduced) {
             self.contents = contents
             upNext = state.ranked
         }

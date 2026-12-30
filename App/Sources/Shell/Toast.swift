@@ -39,10 +39,11 @@ final class ToastModel {
         withAnimation(ToastMotion.enter) {
             current = Toast(message: message, undoes: entry, icon: icon, opens: route)
         }
-        AccessibilityNotification.Announcement(message).post()
+        VoiceOver.say(entry == nil ? message : "\(message). Undo is available")
         timer?.cancel()
         timer = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(Motion.toastVisible))
+            // Reaching Undo with VoiceOver takes longer than a glance and a click.
+            try? await Task.sleep(for: .seconds(Motion.toastVisible * (VoiceOver.isOn ? 4 : 1)))
             guard !Task.isCancelled else { return }
             self?.dismiss()
         }

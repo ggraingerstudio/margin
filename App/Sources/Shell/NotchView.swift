@@ -171,9 +171,10 @@ struct NotchView: View {
                 }
                 .accessibilityElement()
                 .accessibilityLabel(model.isOpen ? "Close Margin" : "Open Margin")
-                .accessibilityValue(ChinDots.summary(
-                    showsTaskDots ? home.upNext : [],
-                    total: home.contents?.upNext.count ?? 0
+                .accessibilityValue(UpNext.summary(
+                    home.contents?.upNext ?? [],
+                    now: Date(),
+                    calendar: .autoupdatingCurrent
                 ))
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction(.default, onTapNotch)

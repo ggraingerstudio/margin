@@ -11,8 +11,9 @@ extension PanelController {
             return true
         }
         switch event.keyCode {
-        case KeyCode.upArrow: lists.menu.moveHighlight(by: -1, in: content)
-        case KeyCode.downArrow: lists.menu.moveHighlight(by: 1, in: content)
+        case KeyCode.upArrow, KeyCode.downArrow:
+            lists.menu.moveHighlight(by: event.keyCode == KeyCode.upArrow ? -1 : 1, in: content)
+            VoiceOver.say(lists.menu.spokenHighlight(in: content) ?? "")
         case KeyCode.leftArrow, KeyCode.rightArrow: lists.menu.close()
         case KeyCode.returnKey, KeyCode.keypadEnter:
             if !event.isARepeat {
@@ -55,6 +56,7 @@ extension PanelController {
         }
         if model.keys.move(direction) {
             focusSelection()
+            speakSelection()
         } else if direction == .left, field == nil, model.router.canGoBack {
             model.router.back()
         }

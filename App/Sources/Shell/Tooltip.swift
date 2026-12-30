@@ -135,7 +135,10 @@ final class TipWindow {
         guard self.owner == owner else { return }
         self.owner = nil
         pending?.cancel()
+        guard window.isVisible else { return }
         window.orderOut(nil)
+        // Some tips move, and would go on moving out of sight.
+        hosting.rootView = TipView(tip: Tip(name: ""))
     }
 
     private func place(_ tip: Tip, over view: NSView, edge: VerticalEdge) {

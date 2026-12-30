@@ -98,7 +98,7 @@ struct ListDetailView: View {
             // Once the panel has grown to fit them, or as much as it can.
             Task {
                 try? await Task.sleep(for: .milliseconds(300))
-                withAnimation(Motion.hover) { scroller.scrollTo(ListLine.LineID.item(new)) }
+                withAnimation(Motion.hover.unlessReduced) { scroller.scrollTo(ListLine.LineID.item(new)) }
             }
         }
         .onChange(of: model.renaming == nil) { _, hasEnded in

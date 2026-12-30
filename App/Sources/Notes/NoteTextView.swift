@@ -313,6 +313,7 @@ struct NoteTextView: NSViewRepresentable {
                 return false
             }
             parent.editor.linkPicker = picker
+            VoiceOver.say(picker.matches, at: picker.highlighted)
             return true
         }
     }

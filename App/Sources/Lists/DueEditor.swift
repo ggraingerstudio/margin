@@ -122,6 +122,7 @@ extension OutlineEditor {
     func moveDueSelection(by step: Int) {
         guard let draft = dueDraft, draft.suggestions.indices.contains(draft.selection + step) else { return }
         dueDraft?.selection += step
+        VoiceOver.say(draft.suggestions.map { "\($0.label), \($0.detail)" }, at: draft.selection + step)
     }
 
     /// ↵ in the due field: takes the highlighted date.

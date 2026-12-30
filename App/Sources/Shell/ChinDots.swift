@@ -34,13 +34,6 @@ struct ChinDots: View {
         let extra = CGFloat(min(max(count - 3, 0), 2)) / 2
         return Size.chinWidthLogo + (Size.chinWidthMax - Size.chinWidthLogo) * extra
     }
-
-    /// "3 tasks, 1 overdue", for VoiceOver.
-    static func summary(_ tasks: [RankedTask], total: Int) -> String {
-        guard total > 0 else { return "No tasks" }
-        let overdue = tasks.count { $0.dot == .overdue }
-        return (total == 1 ? "1 task" : "\(total) tasks") + (overdue > 0 ? ", \(overdue) overdue" : "")
-    }
 }
 
 /// The dot beside a task's row: the same color as its notch dot, and it pops with it.

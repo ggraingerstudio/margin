@@ -81,6 +81,7 @@ extension NoteEditor {
         guard var picker = listPicker else { return }
         picker.highlighted = min(max(picker.highlighted + step, 0), picker.lists.count - 1)
         listPicker = picker
+        VoiceOver.say(picker.lists.map(\.displayTitle), at: picker.highlighted)
     }
 
     /// Checks or unchecks the checkbox on the line at `location`, as typing would, so ⌘Z in

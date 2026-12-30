@@ -6,6 +6,9 @@ import AppKit
 /// and can take key focus for typing without making Margin the active app, so the app you
 /// were in keeps focus when it closes.
 final class NotchPanel: NSPanel {
+    /// A text field or note just took the cursor.
+    var onTextFocus: (() -> Void)?
+
     init(contentRect: NSRect) {
         super.init(
             contentRect: contentRect,
@@ -34,6 +37,15 @@ final class NotchPanel: NSPanel {
 
     override func accessibilitySubrole() -> NSAccessibility.Subrole? {
         .standardWindow
+    }
+
+    @discardableResult
+    override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        let accepted = super.makeFirstResponder(responder)
+        if accepted, firstResponder is NSTextView {
+            onTextFocus?()
+        }
+        return accepted
     }
 
     override var canBecomeKey: Bool {

@@ -38,6 +38,14 @@ public extension UpNext {
         return Array(ranked.prefix(dotLimit))
     }
 
+    /// "7 tasks, 2 overdue", what VoiceOver says for the notch. Counts every task, not only the
+    /// ones with a dot.
+    static func summary(_ tasks: [Item], now: Date, calendar: Calendar) -> String {
+        guard !tasks.isEmpty else { return "No tasks" }
+        let overdue = tasks.count { $0.due?.isOverdue(now: now, calendar: calendar) == true }
+        return (tasks.count == 1 ? "1 task" : "\(tasks.count) tasks") + (overdue > 0 ? ", \(overdue) overdue" : "")
+    }
+
     /// When the ranking can next change by itself: a task falls due, or the day ends.
     static func nextChange(in tasks: [Item], now: Date, calendar: Calendar) -> Date {
         let due = tasks.compactMap(\.due).filter { $0.hasTime && $0.date > now }.map(\.date)

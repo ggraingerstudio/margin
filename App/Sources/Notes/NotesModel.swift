@@ -31,6 +31,7 @@ final class NotesModel {
     /// The panel's one ••• menu, shared with Lists. A folder's opens with its id.
     @ObservationIgnored let menu: MenuModel
     @ObservationIgnored private var searching: Task<Void, Never>?
+    @ObservationIgnored private var lastSave: Task<Void, Never>?
 
     init(database: MarginDatabase, commands: CommandLog, toasts: ToastModel, menu: MenuModel) {
         self.database = database
@@ -87,6 +88,24 @@ final class NotesModel {
     /// Leaving the note's page, or closing the panel: saves what's left to save.
     func saveOpenNote() {
         editor?.saveNow()
+    }
+
+    /// Saves the open note, and waits for that and any save already on its way.
+    func saveTyping() async {
+        editor?.saveNow()
+        await lastSave?.value
+    }
+
+    /// Runs a save after the ones before it.
+    @discardableResult
+    func enqueue(_ save: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
+        let previous = lastSave
+        let task = Task {
+            await previous?.value
+            await save()
+        }
+        lastSave = task
+        return task
     }
 
     /// The note with this title, or a new one with it. For `[[links]]`.
@@ -154,7 +173,7 @@ final class NotesModel {
     static let log = Logger(subsystem: "studio.ggrainger.margin", category: "notes")
 }
 
-/// One note being read or written. Saves 300 ms after typing stops, and right away on leaving.
+/// One note being read or written. Saves as it's typed (`Autosave`), and right away on leaving.
 @MainActor
 @Observable
 final class NoteEditor {
@@ -204,7 +223,7 @@ final class NoteEditor {
     @ObservationIgnored weak var textView: NSTextView?
 
     @ObservationIgnored unowned let notes: NotesModel
-    @ObservationIgnored private var pending: Task<Void, Never>?
+    @ObservationIgnored private let autosave = Autosave()
     @ObservationIgnored private var following: [Task<Void, Never>] = []
     @ObservationIgnored private var saved = (title: "", body: "")
 
@@ -246,7 +265,7 @@ final class NoteEditor {
         body = note.body
         updatedAt = note.record.updatedAt
         tags = NoteText.tags(in: note.body)
-        pending?.cancel()
+        autosave.cancel()
         return true
     }
 
@@ -280,14 +299,14 @@ final class NoteEditor {
     }
 
     func saveNow() {
-        pending?.cancel()
-        Task { await save() }
+        autosave.cancel()
+        notes.enqueue { await self.save() }
     }
 
     /// Saves what's typed, and waits for it.
     func saveAndWait() async {
-        pending?.cancel()
-        await save()
+        autosave.cancel()
+        await notes.enqueue { await self.save() }.value
     }
 
     /// Shows text saved from elsewhere, such as checking one of its to-dos in a list or
@@ -341,12 +360,7 @@ final class NoteEditor {
     private func scheduleSave() {
         guard isLoaded else { return }
         tags = NoteText.tags(in: body)
-        pending?.cancel()
-        pending = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(300))
-            guard !Task.isCancelled else { return }
-            await self?.save()
-        }
+        autosave.typed { [weak self] in self?.saveNow() }
     }
 
     private func save() async {
