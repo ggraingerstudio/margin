@@ -121,18 +121,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Saving takes a few milliseconds. If it ever hangs, quitting still works.
         let deadline = start + .seconds(3)
         let timer = Timer(timeInterval: 0.02, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                let now = ContinuousClock.now
-                guard let self, now >= deadline || (hasSavedTyping && now >= ready) else { return }
-                quitTimer?.invalidate()
-                NSApp.reply(toApplicationShouldTerminate: true)
-            }
+            MainActor.assumeIsolated { self?.quit(at: ready, orAt: deadline) }
         }
         quitTimer = timer
         // AppKit spins the run loop in the modal mode while it waits for the reply.
         RunLoop.main.add(timer, forMode: .common)
         RunLoop.main.add(timer, forMode: .modalPanel)
         return .terminateLater
+    }
+
+    /// Quits once typing is saved and it's `ready`, or at `deadline` either way.
+    private func quit(at ready: ContinuousClock.Instant, orAt deadline: ContinuousClock.Instant) {
+        let now = ContinuousClock.now
+        guard now >= deadline || (hasSavedTyping && now >= ready) else { return }
+        quitTimer?.invalidate()
+        NSApp.reply(toApplicationShouldTerminate: true)
     }
 
     /// Opens `margin://` links, such as the one "Copy link" puts on the clipboard for a note.
