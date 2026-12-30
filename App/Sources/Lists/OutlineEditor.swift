@@ -7,7 +7,8 @@ import OSLog
 import SwiftUI
 
 /// Editing one list as an outline: where the cursor is, what's typed but not saved, and what
-/// each key does. Lines are saved when the cursor leaves them.
+/// each key does. Lines are saved as they're typed, and when the cursor leaves them
+/// (`OutlineEditor+Typing`).
 @MainActor
 @Observable
 final class OutlineEditor {
@@ -43,13 +44,22 @@ final class OutlineEditor {
         }
     }
 
-    var insertion: Insertion?
+    var insertion: Insertion? {
+        didSet { keepDrafts() }
+    }
+
     /// How far in "Add a task" sits, before it's fitted to the rows above it.
     var newTaskDepth = 0
-    /// What's typed in each list's "Add a task". Kept when you leave.
-    var newTasks: [UUID: String] = [:]
+    /// What's typed in each list's "Add a task". Kept when you leave, and when Margin quits.
+    var newTasks: [UUID: String] = Drafts.newTasks {
+        didSet { keepDrafts() }
+    }
+
     /// Rows with typing that isn't saved yet.
     var edits: [UUID: String] = [:]
+    /// The lines and notes in `edits` and `noteEdits`, and how much of each is saved.
+    @ObservationIgnored var typing: [Focus: Typing] = [:]
+    @ObservationIgnored let autosave = Autosave()
     /// Tasks just checked off, which stay put for a beat.
     var finishing: Set<UUID> = []
     var drag: OutlineDrag?
@@ -73,10 +83,10 @@ final class OutlineEditor {
     let menu: MenuModel
 
     @ObservationIgnored let database: MarginDatabase
-    @ObservationIgnored private let commands: CommandLog
+    @ObservationIgnored let commands: CommandLog
     @ObservationIgnored let toasts: ToastModel
     @ObservationIgnored private let home: HomeModel
-    @ObservationIgnored private var lastStep: Task<Void, Never>?
+    @ObservationIgnored private(set) var lastStep: Task<Void, Never>?
 
     init(database: MarginDatabase, commands: CommandLog, toasts: ToastModel, home: HomeModel, menu: MenuModel) {
         self.database = database
@@ -161,56 +171,6 @@ final class OutlineEditor {
         OutlineText.sectionTitle(text) == nil ? home.preview(text) : CapturePreview()
     }
 
-    func text(of item: Item) -> String {
-        edits[item.id] ?? item.text
-    }
-
-    func setText(_ text: String, of item: Item) {
-        // A field reports its text a last time as it goes away.
-        guard focus == .row(item.id) else { return }
-        edits[item.id] = text == item.text ? nil : text
-    }
-
-    /// The cursor moved off a line: save it.
-    private func left(_ old: Focus?) {
-        switch old {
-        case let .row(id):
-            step { await $0.save(id) }
-        case .insertion:
-            guard let line = insertion else { return }
-            insertion = nil
-            if let text = Self.trimmed(line.text) {
-                step { await $0.add(text, after: $0.index(of: line.after), depth: line.depth) }
-            }
-        case .due:
-            closeDue()
-        case .ticket:
-            closeTicket()
-        case let .notes(id):
-            step { await $0.saveNotes(id) }
-        case .title, .newTask, nil:
-            break
-        }
-    }
-
-    private func save(_ id: UUID) async {
-        guard let typed = edits[id], let item = row(id)?.item else { return }
-        if let text = Self.trimmed(typed), text != item.text {
-            let title = OutlineText.sectionTitle(text)
-            let saved = title ?? text
-            let command: Command = title != nil && item.kind == .task
-                ? .makeSection(item: id, title: saved)
-                : .editText(item: id, text: saved)
-            if await run(command) {
-                await settle { $0.row(id)?.item.text == saved }
-            }
-        }
-        // Unless it's being typed in again.
-        if edits[id] == typed, focus != .row(id) {
-            edits[id] = nil
-        }
-    }
-
     // MARK: - Adding lines
 
     /// ↵ in "Add a task".
@@ -278,7 +238,7 @@ final class OutlineEditor {
     /// Adds typed text after the row at `index`; `## ` makes a section. Returns the new line's
     /// id once it's on screen, or nil if it wasn't saved.
     @discardableResult
-    private func add(_ text: String, after index: Int?, depth: Int) async -> UUID? {
+    func add(_ text: String, after index: Int?, depth: Int) async -> UUID? {
         guard let listID else { return nil }
         let id = UUID()
         let isAdded: Bool
@@ -352,9 +312,14 @@ final class OutlineEditor {
     }
 
     @discardableResult
-    func run(_ command: Command, toast: String? = nil, icon: Toast.Icon = .check) async -> Bool {
+    func run(
+        _ command: Command,
+        toast: String? = nil,
+        icon: Toast.Icon = .check,
+        extending: CommandLog.Entry.ID? = nil
+    ) async -> Bool {
         do {
-            let entry = try await commands.perform(command)
+            let entry = try await commands.perform(command, extending: extending)
             if let toast {
                 toasts.show(toast, undoes: entry?.id, icon: icon)
             }
@@ -388,5 +353,5 @@ final class OutlineEditor {
             .trimmingCharacters(in: .whitespaces)
     }
 
-    private static let log = Logger(subsystem: "studio.ggrainger.margin", category: "outline")
+    static let log = Logger(subsystem: "studio.ggrainger.margin", category: "outline")
 }

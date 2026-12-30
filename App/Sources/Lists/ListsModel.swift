@@ -153,6 +153,18 @@ final class ListsModel {
         perform(.renameList(list.id, title: title))
     }
 
+    /// Before Margin quits: saves the line being typed, and a list's name if one is.
+    func saveTyping() async {
+        await editor.saveTyping()
+        if let id = renamingID, let title = OutlineEditor.trimmed(renaming ?? "") {
+            renaming = nil
+            _ = try? await commands.perform(.renameList(id, title: title))
+        }
+        if draft != nil {
+            _ = await createDraft()
+        }
+    }
+
     func delete(_ list: TaskList) {
         perform(.deleteList(list.id), toast: "Deleted \(list.title)")
     }
@@ -181,7 +193,10 @@ final class ListsModel {
 
 enum ListsMotion {
     /// Rows arriving, leaving and moving up.
-    static let rows = Animation.spring(duration: 0.28, bounce: 0)
+    @MainActor static var rows: Animation? {
+        Animation.spring(duration: 0.28, bounce: 0).unlessReduced
+    }
+
     /// How long a checked-off task stays in its place (spec § Lists, L3).
     static let finishTime = 0.6
 }

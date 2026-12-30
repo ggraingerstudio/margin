@@ -10,6 +10,21 @@ struct MarginDesignTests {
         #expect(ColorToken.statusOverdue.hexString == "#FF6B4A")
     }
 
+    @Test(arguments: [ColorToken.textPrimary, .textSecondary, .textMuted, .textDim, .statusOverdue])
+    func highContrastTextReads(token: ColorToken) throws {
+        let hex = try #require(token.highContrastHex)
+        for background in [ColorToken.bgNotch, .bgPanel, .bgRaised, .stateHover] {
+            #expect(ColorToken.contrast(hex, background.hex) >= 7, "on \(background.rawValue)")
+        }
+    }
+
+    @Test func highContrastLinesShow() throws {
+        let hex = try #require(ColorToken.borderRule.highContrastHex)
+        for background in [ColorToken.bgNotch, .bgPanel, .bgRaised, .stateHover] {
+            #expect(ColorToken.contrast(hex, background.hex) >= 3, "on \(background.rawValue)")
+        }
+    }
+
     @Test func bundledFontsRegister() {
         #expect(MarginFonts.register())
     }

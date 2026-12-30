@@ -46,6 +46,7 @@ extension NoteTextView.Coordinator {
             return false
         }
         parent.editor.slashPicker = picker
+        VoiceOver.say(picker.items.map(\.title), at: picker.highlighted)
         return true
     }
 }

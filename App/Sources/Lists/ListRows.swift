@@ -75,13 +75,8 @@ struct OutlineLine<Content: View>: View {
             .animation(Motion.hover, value: isLit)
             .zIndex(isDragging ? 1 : 0)
             .accessibilityElement(children: .contain)
-            .accessibilityAction(named: "Move up") { editor.shift(row.id, down: false) }
-            .accessibilityAction(named: "Move down") { editor.shift(row.id, down: true) }
-            .accessibilityActions {
-                if row.item.kind == .task {
-                    Button(isOpen ? "Close details" : "Open details") { editor.toggleDetails(row.id) }
-                }
-            }
+            .accessibilityLabel(row.item.text)
+            .modifier(RowActions(item: row.item, editor: editor))
     }
 
     private func select() {
@@ -102,6 +97,26 @@ struct OutlineLine<Content: View>: View {
             )
             .tip("Drag to move")
             .accessibilityHidden(true)
+    }
+}
+
+/// What VoiceOver can do with a row, since its ••• and drag handle only show on hover. On the
+/// row and on its text, which is where VoiceOver lands.
+private struct RowActions: ViewModifier {
+    let item: Item
+    let editor: OutlineEditor
+
+    func body(content: Content) -> some View {
+        content.accessibilityActions {
+            Button("More options") { editor.menu.open(item.id) }
+            if item.kind == .task {
+                Button(editor.detailsID == item.id ? "Close details" : "Open details") {
+                    editor.toggleDetails(item.id)
+                }
+            }
+            Button("Move up") { editor.shift(item.id, down: false) }
+            Button("Move down") { editor.shift(item.id, down: true) }
+        }
     }
 }
 
@@ -152,6 +167,7 @@ struct LineText: View {
                     .onSubmit { editor.openLine(below: item.id) }
                     // The words are its value; the label says what kind of line it is.
                     .accessibilityLabel(rowKind)
+                    .modifier(RowActions(item: item, editor: editor))
                     // Room for the next letter before the text behind it widens.
                     .padding(.trailing, item.kind == .section ? -16 : 0)
             }

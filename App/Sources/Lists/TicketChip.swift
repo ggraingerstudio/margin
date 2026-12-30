@@ -31,8 +31,11 @@ struct TicketLabel: View {
     let id: String
     /// Shows ↗: clicking it opens the ticket outside Margin.
     var leavesApp = false
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
+        // Lines get lighter with Increase Contrast, too light to read text on.
+        let background = contrast == .increased ? Color.Margin.stateHover : Color.Margin.borderRule
         HStack(spacing: 3) {
             Text(id)
             if leavesApp {
@@ -46,7 +49,7 @@ struct TicketLabel: View {
         .fixedSize()
         .padding(.horizontal, 6)
         .frame(height: 18)
-        .background(Color.Margin.borderRule, in: RoundedRectangle(cornerRadius: Size.radiusSm))
+        .background(background, in: RoundedRectangle(cornerRadius: Size.radiusSm))
         .foregroundStyle(Color.Margin.textSecondary)
     }
 }

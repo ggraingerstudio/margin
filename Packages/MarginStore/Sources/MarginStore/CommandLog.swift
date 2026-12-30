@@ -34,15 +34,34 @@ public actor CommandLog {
     ///
     /// With `remembers` false, ⌘Z can't undo it: for typing in a note, which the text undoes
     /// itself.
+    ///
+    /// `extending` is for typing saved as it goes. If that entry is still the newest, this
+    /// becomes part of it, so ⌘Z takes the whole edit back in one step. An edit that ends up
+    /// where it started leaves nothing to undo, and returns nil.
     @discardableResult
-    public func perform(_ command: Command, by source: Item.Source = .user, remembers: Bool = true) throws -> Entry? {
+    public func perform(
+        _ command: Command,
+        by source: Item.Source = .user,
+        remembers: Bool = true,
+        extending: Entry.ID? = nil
+    ) throws -> Entry? {
         let date = now()
         let changes = try database.writer.write { db in
             var runner = CommandRunner(db, source: source, now: date)
             try runner.run(command)
             return runner.changes
         }
-        guard !changes.isEmpty else { return nil }
+        let earlier = done.last.flatMap { $0.id == extending && $0.source == source ? $0 : nil }
+        guard !changes.isEmpty else { return earlier }
+        if let earlier {
+            done.removeLast()
+            undone = []
+            let all = earlier.changes + changes
+            guard !RowChange.cancelOut(all) else { return nil }
+            let entry = Entry(id: earlier.id, command: command, source: source, changes: all)
+            done.append(entry)
+            return entry
+        }
         let entry = Entry(id: UUID(), command: command, source: source, changes: changes)
         guard remembers else { return entry }
         done.append(entry)

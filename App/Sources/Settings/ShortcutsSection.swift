@@ -125,6 +125,7 @@ private struct ShortcutRow: View {
                     .buttonStyle(.plain)
                     .foregroundStyle(Color.Margin.textMuted)
                     .tip("Back to \(command.defaults.first.map(ShortcutStore.label) ?? "none")")
+                    .keyTarget(.setting("shortcut.\(command.rawValue).reset")) { store.reset(command) }
                     .accessibilityLabel("Reset \(command.title)")
             }
             Button(action: toggle) { keys }

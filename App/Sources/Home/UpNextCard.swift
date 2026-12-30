@@ -43,8 +43,10 @@ struct UpNextCard: View {
                 TodoRow(
                     dot: dot,
                     link: links[dot.id],
-                    isBlocking: refusals.blockers.contains(dot.id)
-                ) { onComplete(dot.item) }
+                    isBlocking: refusals.blockers.contains(dot.id),
+                    onComplete: { onComplete(dot.item) },
+                    onOpen: { onOpen(dot.item) }
+                )
                     .keyTarget(.task(dot.id)) { onOpen(dot.item) }
                     .shakes(refusals.counts[dot.id] ?? 0)
                     // Gone before the row below slides over it.
@@ -65,6 +67,8 @@ struct TodoRow: View {
     /// In the way of the task above it, which was just refused.
     let isBlocking: Bool
     let onComplete: () -> Void
+    /// Goes to it in its list.
+    let onOpen: () -> Void
     @Environment(KeySelection.self) private var keys: KeySelection?
 
     private var item: Item {
@@ -87,6 +91,9 @@ struct TodoRow: View {
                     .foregroundStyle(dot.isFinishing ? Color.Margin.textDim : Color.Margin.textPrimary)
                     .lineLimit(1)
                     .tip(item.text)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction(.default, onOpen)
+                    .accessibilityHint("Opens it in its list")
             }
             Spacer(minLength: 0)
             if case let .mcp(app) = item.source {

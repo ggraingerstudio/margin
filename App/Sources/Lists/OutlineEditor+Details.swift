@@ -50,30 +50,6 @@ extension OutlineEditor {
         }
     }
 
-    // MARK: - Notes
-
-    func notes(of item: Item) -> String {
-        noteEdits[item.id] ?? item.notes
-    }
-
-    func setNotes(_ text: String, of item: Item) {
-        // A field reports its text a last time as it goes away.
-        guard focus == .notes(item.id) else { return }
-        noteEdits[item.id] = text == item.notes ? nil : text
-    }
-
-    func saveNotes(_ id: UUID) async {
-        guard let typed = noteEdits[id] else { return }
-        let notes = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-        if await run(.setNotes(item: id, notes)) {
-            await settle { $0.row(id)?.item.notes == notes }
-        }
-        // Unless they're being typed in again.
-        if noteEdits[id] == typed, focus != .notes(id) {
-            noteEdits[id] = nil
-        }
-    }
-
     // MARK: - Priority
 
     /// The open priority menu.

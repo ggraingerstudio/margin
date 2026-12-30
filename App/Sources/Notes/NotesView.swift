@@ -18,6 +18,7 @@ struct NotesView: View {
                 Button { model.addFolder() } label: { Image(decorative: "icon-folder-plus") }
                     .buttonStyle(.margin(.icon))
                     .tip("New folder")
+                    .keyTarget(.newFolder) { model.addFolder() }
                     .accessibilityLabel("New folder")
                 Button { onNewNote(nil) } label: {
                     HStack(spacing: 6) {

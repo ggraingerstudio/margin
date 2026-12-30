@@ -124,8 +124,10 @@ final class NotePopoverWindow {
     }
 
     func hide() {
+        guard window.isVisible else { return }
         window.parent?.removeChildWindow(window)
         window.orderOut(nil)
+        host.rootView = AnyView(EmptyView())
     }
 }
 

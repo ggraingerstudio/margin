@@ -37,7 +37,7 @@ struct NoteFolderHeader: View {
         HStack(spacing: 6) {
             Image(decorative: "icon-chevron")
                 .rotationEffect(.degrees(isCollapsed ? -90 : 0))
-                .animation(Motion.hover, value: isCollapsed)
+                .animation(Motion.hover.unlessReduced, value: isCollapsed)
                 .foregroundStyle(Color.Margin.textDim)
             Image(decorative: "icon-folder")
                 .foregroundStyle(Color.Margin.textMuted)
