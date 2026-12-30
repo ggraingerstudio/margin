@@ -209,6 +209,12 @@ struct SettingsView: View {
                 SettingsButton(title: "Open", target: .setting("privacy"), leavesApp: true) { open(AppInfo.privacy) }
             }
             RowDivider()
+            SettingsRow(title: "Open-source licenses", also: ["credits", "acknowledgements", "notices"]) {
+                SettingsButton(title: "Open", target: .setting("licenses"), leavesApp: true) {
+                    if let licenses = AppInfo.licenses { open(licenses) }
+                }
+            }
+            RowDivider()
             ResetSettingsRow()
         }
     }
@@ -260,6 +266,8 @@ enum AppInfo {
     static let site = URL(string: "https://marginapp.studio")!
     /// The App Store requires this link in the app as well as on the listing (5.1.1 i).
     static let privacy = URL(string: "https://marginapp.studio/privacy")!
+    /// The licenses of the libraries and fonts inside the app, which ask to be shipped with it.
+    static let licenses = Bundle.main.url(forResource: "Acknowledgements", withExtension: "txt")
     /// Until the feedback form (GGS-236), a new GitHub issue.
     static let feedback = URL(string: "https://github.com/ggraingerstudio/Margin/issues/new")!
 

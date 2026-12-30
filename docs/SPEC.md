@@ -286,7 +286,7 @@ Settings is one scrolling panel screen behind the right-hand nav button (⌘,). 
 | Connections | Claude, ChatGPT, any MCP client: Connect / Connected | Not connected |
 | Permissions | The three switches of each connected app (see MCP server), also on its Connect screen | On / On / Off |
 | Help & feedback | Send feedback (opens the feedback form, GGS-236; until then a new GitHub issue), User manual, Product site | — |
-| About | Version and build, Check for updates (not in the App Store build), GitHub, Privacy policy, License (MIT), Quit Margin | — |
+| About | Version and build, Check for updates (not in the App Store build), GitHub, Privacy policy, Open-source licenses, License (MIT), Quit Margin | — |
 
 Fixed keys that can't be rebound: the arrows, ↵, Esc, Tab and ⇧Tab, ⌫, and typing itself.
 

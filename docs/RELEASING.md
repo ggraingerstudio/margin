@@ -74,5 +74,9 @@ connect Claude in Settings → Connections.
   apps the user connects in Settings, each with its own token.
 - **Privacy policy**: Settings → About links to https://marginapp.studio/privacy. That page has
   to be live before you submit.
+- **Version**: `MARKETING_VERSION` in `project.yml` has to match the version in App Store
+  Connect. Raise both for each release.
+- **Open-source licenses**: Settings → About opens `App/Resources/Acknowledgements.txt`. Add to
+  it when you add a library or font.
 - **iPhone and iPad later**: keep `studio.ggrainger.margin` for the iOS app too, and use Add
   Platform on this same record. Two separate records can't be merged.
