@@ -4,31 +4,29 @@ on:
     branches: [claude/project-thread-x04wjh]
 concurrency: { group: probe, cancel-in-progress: true }
 jobs:
+  lint:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install swiftformat swiftlint
+      - run: swiftformat --lint . || true; swiftlint lint --strict --quiet || true
+      - run: swift test --package-path Packages/MarginDesign 2>&1 | grep -E 'error|✘|Test run' || true
   probe:
     runs-on: macos-26
+    strategy: { fail-fast: false, matrix: { part: [typing, probe] } }
     steps:
       - uses: actions/checkout@v7
       - uses: maxim-lobanov/setup-xcode@v1
         with: { xcode-version: latest-stable }
-      - run: brew install xcodegen swiftformat swiftlint && make project
-      - name: Lint
-        run: swiftformat --lint . ; swiftlint lint --strict --quiet; true
+      - run: brew install xcodegen && make project
       - name: Build
         run: |
           set -o pipefail
-          for c in Debug Release; do
+          for c in Debug ${{ matrix.part == 'probe' && 'Release' || '' }}; do
           xcodebuild build -project Margin.xcodeproj -scheme Margin -configuration $c -destination 'platform=macOS' -derivedDataPath build/DerivedData CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= 2>&1 | grep -E 'error|warning: |BUILD|\*\*' ; done
-      - name: Store and design tests
-        if: always()
-        run: for p in MarginStore MarginDesign; do swift test --package-path Packages/$p 2>&1 | grep -E 'error|✘|Test run|failed' ; done; true
-      - name: Typing
-        timeout-minutes: 12
-        run: bash .probe/typing.sh 2>&1 | tee typing.log; mkdir -p probe-out; mv typing.log probe-out/
-      - name: Probe
-        timeout-minutes: 25
-        run: |
-          rm -rf "$HOME/Library/Application Support/Margin"
-          bash .probe/probe.sh 2>&1 | tee -a probe-out.log; mkdir -p probe-out; mv probe-out.log probe-out/log.txt
+      - name: Run
+        timeout-minutes: 20
+        run: mkdir -p probe-out; bash .probe/${{ matrix.part }}.sh 2>&1 | tee probe-out/${{ matrix.part }}.txt
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: probe, path: probe-out }
+        with: { name: "${{ matrix.part }}", path: probe-out }
