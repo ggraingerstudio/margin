@@ -31,6 +31,8 @@ ents="$(codesign -d --entitlements - --xml "$bridge" 2>/dev/null)"
 [[ "$ents" == *network.client* ]] && pass "margin-mcp may connect (network.client)" || fail "margin-mcp lacks network.client"
 [[ -f "$app/Contents/Resources/PrivacyInfo.xcprivacy" ]] && pass "Privacy manifest is in the app" \
   || fail "No PrivacyInfo.xcprivacy in the app"
+[[ -f "$app/Contents/Resources/Acknowledgements.txt" ]] && pass "Open-source licenses are in the app" \
+  || fail "No Acknowledgements.txt in the app"
 
 echo "Running"
 open "$app"

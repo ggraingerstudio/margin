@@ -19,6 +19,8 @@ TestFlight itself needs the paid membership.
 The App Store flavor differs only in its entitlements (`Config/Margin-AppStore.entitlements`,
 `Config/margin-mcp-AppStore.entitlements`) and the `APPSTORE` compile flag. In it:
 
+- Launch at login starts off, and there's no "Check for updates": App Review Guideline 2.4.5
+  wants consent for the first and doesn't allow the second.
 - The database lives in the app's container,
   `~/Library/Containers/studio.ggrainger.margin/Data/Library/Application Support/Margin/`.
   A Mac that ran the direct build keeps that data where it was; the two don't share it.
@@ -70,3 +72,11 @@ connect Claude in Settings → Connections.
 - **Encryption**: `ITSAppUsesNonExemptEncryption` is false, so no export questions per upload.
 - **Local server**: explain in the review notes that Margin listens on 127.0.0.1 only, for AI
   apps the user connects in Settings, each with its own token.
+- **Privacy policy**: Settings → About links to https://marginapp.studio/privacy. That page has
+  to be live before you submit.
+- **Version**: `MARKETING_VERSION` in `project.yml` has to match the version in App Store
+  Connect. Raise both for each release.
+- **Open-source licenses**: Settings → About opens `App/Resources/Acknowledgements.txt`. Add to
+  it when you add a library or font.
+- **iPhone and iPad later**: keep `studio.ggrainger.margin` for the iOS app too, and use Add
+  Platform on this same record. Two separate records can't be merged.
