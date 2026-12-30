@@ -66,7 +66,12 @@ make release-appstore
 
 Archives with the `AppStore` configuration, signs with your Apple Distribution certificate
 (Xcode makes one if needed), and uploads. The build number is the commit count, so each upload
-is higher than the last. `scripts/release-appstore.sh --no-upload` stops after exporting.
+is higher than the last. `scripts/release-appstore.sh --no-upload` does everything but upload.
+
+Before uploading, `scripts/check-appstore-signing.sh` checks that every bundle and program in
+the package is signed with the certificate in its provisioning profile, and stops the release
+if one isn't. App Store Connect rejects such a build (error 90284) only after the upload. If
+macOS asks whether `codesign` may use your key, choose Always Allow.
 
 Then in App Store Connect → TestFlight: add yourself as an internal tester and install from the
 TestFlight app on another Mac. Smoke test there: ⌥Space opens Home, add a to-do, write a note,
