@@ -23,7 +23,7 @@ public extension ColorToken {
         case .textMuted: 0xD0D0D6
         case .textDim: 0xBEBEC6
         case .borderRule: 0x7C7C88
-        case .statusOverdue: 0xFF9A82
+        case .statusOverdue: 0xFFA38E
         default: nil
         }
     }

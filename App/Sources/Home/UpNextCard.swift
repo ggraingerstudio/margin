@@ -47,13 +47,13 @@ struct UpNextCard: View {
                     onComplete: { onComplete(dot.item) },
                     onOpen: { onOpen(dot.item) }
                 )
-                    .keyTarget(.task(dot.id)) { onOpen(dot.item) }
-                    .shakes(refusals.counts[dot.id] ?? 0)
-                    // Gone before the row below slides over it.
-                    .transition(.asymmetric(
-                        insertion: .opacity,
-                        removal: .opacity.animation(.easeOut(duration: 0.1))
-                    ))
+                .keyTarget(.task(dot.id)) { onOpen(dot.item) }
+                .shakes(refusals.counts[dot.id] ?? 0)
+                // Gone before the row below slides over it.
+                .transition(.asymmetric(
+                    insertion: .opacity,
+                    removal: .opacity.animation(.easeOut(duration: 0.1))
+                ))
             }
         }
     }
