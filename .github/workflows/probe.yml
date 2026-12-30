@@ -12,7 +12,7 @@ jobs:
       - run: swift test --package-path Packages/MarginDesign 2>&1 | grep -E 'error|✘|Test run' || true
   probe:
     runs-on: macos-26
-    strategy: { fail-fast: false, matrix: { part: [typing] } }
+    strategy: { fail-fast: false, matrix: { part: [probe] } }
     steps:
       - uses: actions/checkout@v7
       - uses: maxim-lobanov/setup-xcode@v1
