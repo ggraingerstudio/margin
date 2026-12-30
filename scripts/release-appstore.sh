@@ -21,13 +21,15 @@ if [[ -z "$team" || "$team" == "ABCDE12345" ]]; then
   exit 64
 fi
 
-auth=()
-if $upload; then
-  for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_PATH; do
-    [[ -n "${!v:-}" ]] || { echo "Set $v to upload (or pass --no-upload)." >&2; exit 64; }
-  done
-  auth=(-allowProvisioningUpdates -authenticationKeyID "$ASC_KEY_ID"
-        -authenticationKeyIssuerID "$ASC_ISSUER_ID" -authenticationKeyPath "$ASC_KEY_PATH")
+# The API key lets Xcode make the Apple Distribution certificate and profiles, so it's used
+# whenever it's set, even with --no-upload. Uploading needs it.
+auth=(-allowProvisioningUpdates)
+if [[ -n "${ASC_KEY_ID:-}" && -n "${ASC_ISSUER_ID:-}" && -n "${ASC_KEY_PATH:-}" ]]; then
+  auth+=(-authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+         -authenticationKeyPath "$ASC_KEY_PATH")
+elif $upload; then
+  echo "Set ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_PATH to upload (or pass --no-upload)." >&2
+  exit 64
 fi
 
 out=build/AppStore
@@ -40,7 +42,7 @@ build_number="$(git rev-list --count HEAD)"
 xcodegen generate --quiet
 xcodebuild archive -project Margin.xcodeproj -scheme Margin -configuration AppStore \
   -destination 'generic/platform=macOS' -archivePath "$out/Margin.xcarchive" \
-  DEVELOPMENT_TEAM="$team" CODE_SIGN_IDENTITY="Apple Distribution" \
+  DEVELOPMENT_TEAM="$team" CODE_SIGN_IDENTITY="Apple Development" \
   CURRENT_PROJECT_VERSION="$build_number" "${auth[@]}" | xcbeautify --quiet
 
 destination=export
