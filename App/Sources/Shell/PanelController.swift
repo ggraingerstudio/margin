@@ -28,6 +28,7 @@ final class PanelController {
     var backdrop: Backdrop?
     var backdropTimer: Timer?
     private var isOpening = false
+    private let opening = OpeningSignpost()
     /// How tall the screen in the panel is, and how tall an open menu needs the panel to be.
     private var screenHeight: CGFloat = 0
     private var menuHeight: CGFloat = 0
@@ -69,6 +70,7 @@ final class PanelController {
         wire(hosting)
         hosting.onHoverChange = { [weak self] inside in self?.pointerMoved(inside: inside) }
 
+        panel.onTextFocus = { [opening] in opening.end() }
         observeDisplays()
         followBackdrop()
         registerHotkeys()
@@ -130,6 +132,7 @@ final class PanelController {
             return
         }
         isOpening = true
+        opening.begin()
         model.quickActionsBecomeNavRow = true
         if let route {
             model.router.go(to: route)
@@ -176,6 +179,7 @@ final class PanelController {
 
     func close() {
         guard model.isOpen else { return }
+        opening.end()
         removeMonitors()
         notes.saveOpenNote()
         notes.editor?.linkPicker = nil
