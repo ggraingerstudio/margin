@@ -75,13 +75,8 @@ struct OutlineLine<Content: View>: View {
             .animation(Motion.hover, value: isLit)
             .zIndex(isDragging ? 1 : 0)
             .accessibilityElement(children: .contain)
-            .accessibilityAction(named: "Move up") { editor.shift(row.id, down: false) }
-            .accessibilityAction(named: "Move down") { editor.shift(row.id, down: true) }
-            .accessibilityActions {
-                if row.item.kind == .task {
-                    Button(isOpen ? "Close details" : "Open details") { editor.toggleDetails(row.id) }
-                }
-            }
+            .accessibilityLabel(row.item.text)
+            .modifier(RowActions(item: row.item, editor: editor))
     }
 
     private func select() {
@@ -90,7 +85,7 @@ struct OutlineLine<Content: View>: View {
     }
 
     private var handle: some View {
-        Image("icon-drag")
+        Image(decorative: "icon-drag")
             .foregroundStyle(Color.Margin.textDim)
             .frame(width: ListMetrics.handleSpace + 4, height: ListMetrics.height(of: row.item))
             .contentShape(Rectangle())
@@ -102,6 +97,26 @@ struct OutlineLine<Content: View>: View {
             )
             .tip("Drag to move")
             .accessibilityHidden(true)
+    }
+}
+
+/// What VoiceOver can do with a row, since its ••• and drag handle only show on hover. On the
+/// row and on its text, which is where VoiceOver lands.
+private struct RowActions: ViewModifier {
+    let item: Item
+    let editor: OutlineEditor
+
+    func body(content: Content) -> some View {
+        content.accessibilityActions {
+            Button("More options") { editor.menu.open(item.id) }
+            if item.kind == .task {
+                Button(editor.detailsID == item.id ? "Close details" : "Open details") {
+                    editor.toggleDetails(item.id)
+                }
+            }
+            Button("Move up") { editor.shift(item.id, down: false) }
+            Button("Move down") { editor.shift(item.id, down: true) }
+        }
     }
 }
 
@@ -119,6 +134,17 @@ struct LineText: View {
     var focus: FocusState<OutlineEditor.Focus?>.Binding
     @Environment(KeySelection.self) private var keys: KeySelection?
 
+    private var rowKind: String {
+        if item.kind == .section {
+            return "Section"
+        }
+        return switch item.state {
+        case .open: "Task"
+        case .done: "Done task"
+        case .skipped: "Skipped task"
+        }
+    }
+
     var body: some View {
         let isEditing = focus.wrappedValue == .row(item.id)
         let text = editor.text(of: item)
@@ -129,6 +155,8 @@ struct LineText: View {
             .lineLimit(1)
             .opacity(isEditing ? 0 : 1)
             .frame(maxWidth: item.kind == .section ? nil : .infinity, alignment: .leading)
+            // The field over it says the same words, and is the one you can edit.
+            .accessibilityHidden(true)
             .overlay(alignment: .leading) {
                 TextField("", text: Binding { text } set: { editor.setText($0, of: item) })
                     .textFieldStyle(.plain)
@@ -137,7 +165,9 @@ struct LineText: View {
                     .tint(palette.accentColor)
                     .focused(focus, equals: .row(item.id))
                     .onSubmit { editor.openLine(below: item.id) }
-                    .accessibilityLabel(item.text)
+                    // The words are its value; the label says what kind of line it is.
+                    .accessibilityLabel(rowKind)
+                    .modifier(RowActions(item: item, editor: editor))
                     // Room for the next letter before the text behind it widens.
                     .padding(.trailing, item.kind == .section ? -16 : 0)
             }
@@ -305,7 +335,7 @@ struct RowMenuButton: View {
     let menu: MenuModel
 
     var body: some View {
-        Button { menu.open(item.id) } label: { Image("icon-more") }
+        Button { menu.open(item.id) } label: { Image(decorative: "icon-more") }
             .buttonStyle(.margin(.icon))
             .menuAnchor(isOpen: menu.openID == item.id)
             .keyTarget(.rowMenu(item.id)) { menu.open(item.id) }
@@ -357,7 +387,7 @@ struct SectionLine: View {
     var body: some View {
         HStack(spacing: 10) {
             Button { editor.setFolded(!item.isFolded, item.id) } label: {
-                Image("icon-chevron")
+                Image(decorative: "icon-chevron")
                     .rotationEffect(.degrees(item.isFolded ? -90 : 0))
                     .animation(ListsMotion.rows, value: item.isFolded)
             }

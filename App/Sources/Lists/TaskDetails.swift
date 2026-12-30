@@ -105,7 +105,7 @@ struct TaskDetails: View {
     }
 
     private var ticketLine: some View {
-        DetailLine(icon: "icon-link", title: "Ticket", field: .ticket) {
+        DetailLine(icon: "icon-link", title: "Ticket", field: .ticket, holdsButton: link != nil) {
             editor.editTicket(of: item)
         } value: {
             if let link {
@@ -152,6 +152,8 @@ private struct DetailLine<Value: View>: View {
     let icon: String
     let title: String
     let field: DetailField
+    /// The value is a button of its own, so VoiceOver can't read the line as one.
+    var holdsButton = false
     let action: () -> Void
     @ViewBuilder let value: Value
     @State private var isHovered = false
@@ -178,7 +180,9 @@ private struct DetailLine<Value: View>: View {
         .onHover { isHovered = $0 }
         .animation(Motion.hover, value: isHovered)
         .keyTarget(.detail(field), action: action)
-        .accessibilityElement(children: .contain)
+        .accessibilityElement(children: holdsButton ? .contain : .combine)
+        .accessibilityAddTraits(holdsButton ? [] : .isButton)
+        .accessibilityAction(.default, action)
         .accessibilityAction(named: "Change \(title.lowercased())", action)
     }
 }

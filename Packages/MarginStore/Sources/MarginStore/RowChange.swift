@@ -47,4 +47,22 @@ struct RowChange: Sendable {
             arguments: StatementArguments(arguments)
         )
     }
+
+    /// Whether a run of changes leaves every row as it found it, but for when it was changed.
+    static func cancelOut(_ changes: [RowChange]) -> Bool {
+        struct Row: Hashable {
+            var table: String
+            var id: UUID
+        }
+        var first: [Row: [String: DatabaseValue]] = [:]
+        var last: [Row: [String: DatabaseValue]] = [:]
+        for change in changes {
+            let row = Row(table: change.table, id: change.id)
+            first[row, default: [:]].merge(change.before) { old, _ in old }
+            last[row, default: [:]].merge(change.after) { _, new in new }
+        }
+        return first.allSatisfy { row, values in
+            values.allSatisfy { $0.key == "updatedAt" || last[row]?[$0.key] == $0.value }
+        }
+    }
 }

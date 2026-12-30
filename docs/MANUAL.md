@@ -212,7 +212,7 @@ Press ⌘, or the right-hand nav button.
 | Connections | Claude, ChatGPT, any MCP app | Not connected |
 | Permissions | For each connected app: add and change things / read lists and notes / check off, skip or delete | On / On / Off |
 | Help & feedback | Send feedback, this manual, the Margin site | — |
-| About | Version, check for updates (direct download only), GitHub, privacy policy, Quit | — |
+| About | Version, check for updates (direct download only), GitHub, privacy policy, open-source licenses, Quit | — |
 
 ## Connecting an AI app
 

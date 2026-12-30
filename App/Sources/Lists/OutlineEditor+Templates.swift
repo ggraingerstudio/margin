@@ -30,6 +30,7 @@ extension OutlineEditor {
             guard !matches.isEmpty else { return false }
             let step = key == KeyCode.upArrow ? -1 : 1
             templateHighlight = (templateHighlight + step + matches.count) % matches.count
+            VoiceOver.say(matches.map(\.name), at: templateHighlight)
         case KeyCode.returnKey, KeyCode.keypadEnter, KeyCode.tab:
             guard !matches.isEmpty else { return false }
             stamp(matches[min(templateHighlight, matches.count - 1)])

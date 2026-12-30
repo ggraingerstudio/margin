@@ -15,13 +15,14 @@ struct NotesView: View {
         VStack(alignment: .leading, spacing: NoteLayout.sectionGap) {
             HStack(spacing: 10) {
                 PageTitle(title: "Notes", detail: model.count == 1 ? "1 note" : "\(model.count) notes")
-                Button { model.addFolder() } label: { Image("icon-folder-plus") }
+                Button { model.addFolder() } label: { Image(decorative: "icon-folder-plus") }
                     .buttonStyle(.margin(.icon))
                     .tip("New folder")
+                    .keyTarget(.newFolder) { model.addFolder() }
                     .accessibilityLabel("New folder")
                 Button { onNewNote(nil) } label: {
                     HStack(spacing: 6) {
-                        Image("icon-plus")
+                        Image(decorative: "icon-plus")
                         Text("New note")
                     }
                 }
@@ -185,7 +186,7 @@ private struct NotesSearchField: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image("icon-search")
+            Image(decorative: "icon-search")
                 .foregroundStyle(Color.Margin.textMuted)
             TextField(
                 "Search",
@@ -223,7 +224,7 @@ private struct PinnedNoteCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Image("icon-pin")
+                Image(decorative: "icon-pin")
                     .foregroundStyle(Color.Margin.textMuted)
                     .frame(width: 14, height: 14)
                 Text(note.displayTitle)
@@ -236,6 +237,7 @@ private struct PinnedNoteCard: View {
                 .foregroundStyle(Color.Margin.textMuted)
                 .lineLimit(2, reservesSpace: true)
             Text(note.tags.first.map { "#" + $0 } ?? " ")
+                .accessibilityHidden(note.tags.isEmpty)
                 .marginText(.monoMeta)
                 .foregroundStyle(Color.Margin.textDim)
         }
@@ -261,6 +263,7 @@ private struct NoteRow: View {
                     .marginText(.small)
                     .foregroundStyle(Color.Margin.textMuted)
                     .frame(height: 17)
+                    .accessibilityHidden(note.previewLine.isEmpty)
             }
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)

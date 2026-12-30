@@ -39,7 +39,7 @@ struct SearchView: View {
 
     private var field: some View {
         HStack(spacing: 10) {
-            Image("icon-search")
+            Image(decorative: "icon-search")
                 .foregroundStyle(Color.Margin.textMuted)
             TextField(
                 "Search",
@@ -147,7 +147,7 @@ private struct NoteHitRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Image("icon-note")
+            Image(decorative: "icon-note")
                 .foregroundStyle(Color.Margin.textMuted)
                 .frame(width: 16, height: 16)
                 .padding(.top, 1)

@@ -97,11 +97,14 @@ struct SettingsRow<Trailing: View>: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            // The name and detail read as one; the controls stay their own, so a row with two
+            // buttons or a set of choices keeps each one reachable.
+            .accessibilityElement(children: .combine)
             trailing
         }
         .padding(.horizontal, 12)
         .frame(minHeight: detail == nil ? 44 : 54)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 }
 
@@ -169,8 +172,15 @@ struct SegmentedChoice<Value: Hashable>: View {
         .padding(2)
         .background(Color.Margin.bgRaised, in: RoundedRectangle(cornerRadius: 8))
         .opacity(isEnabled ? 1 : 0.4)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(name)
+        // To VoiceOver, a native set of radio buttons.
+        .accessibilityRepresentation {
+            Picker(name, selection: $selection) {
+                ForEach(options, id: \.0) { value, title in
+                    Text(title).tag(value)
+                }
+            }
+            .pickerStyle(.radioGroup)
+        }
     }
 }
 
@@ -225,5 +235,7 @@ struct AccentSwatches: View {
                 .keyTarget(.setting("accent.\(accent.rawValue)"), radius: 11) { selection = accent }
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Accent")
     }
 }

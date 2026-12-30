@@ -95,6 +95,13 @@ final class PanelController {
         }
     }
 
+    /// Saves whatever is being typed, and waits for it. For quitting.
+    func saveTyping() async {
+        await notes.saveTyping()
+        await lists.saveTyping()
+        Drafts.flush()
+    }
+
     /// The launch animation in reverse, closing the panel first if it is open. Returns how
     /// long it takes, so quitting can wait for it.
     func retractForQuit() -> TimeInterval {
@@ -152,6 +159,12 @@ final class PanelController {
                 self.model.isOpen = true
             }
             installOpenMonitors()
+            // Margin never becomes the active app, so tell VoiceOver its window has the keyboard.
+            NSAccessibility.post(element: panel, notification: .focusedWindowChanged)
+            NSAccessibility.post(element: panel, notification: .announcementRequested, userInfo: [
+                .announcement: "Margin, \(model.router.current.section.title)",
+                .priority: NSAccessibilityPriorityLevel.high.rawValue,
+            ])
         }
     }
 

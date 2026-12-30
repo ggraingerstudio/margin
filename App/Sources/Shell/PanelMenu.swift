@@ -39,6 +39,17 @@ final class MenuModel {
         highlighted = (step > 0 ? rows.first { $0 > current } : rows.last { $0 < current }) ?? current
     }
 
+    /// The highlighted row, for VoiceOver.
+    func spokenHighlight(in content: MenuContent) -> String? {
+        guard let highlighted else { return nil }
+        let entries = content.groups.flatMap(\.self)
+        guard entries.indices.contains(highlighted) else {
+            return content.deletion.map { "Delete \($0.name). Hold Return to delete" }
+        }
+        let entry = entries[highlighted]
+        return entry.mark == nil ? entry.title : "\(entry.title), selected"
+    }
+
     /// The key on the right of a row. False if this menu has no such keys.
     func pick(_ shortcut: RowShortcut, in content: MenuContent) -> Bool {
         let entries = content.groups.flatMap(\.self)

@@ -70,8 +70,8 @@ struct NavRow: View {
     @ViewBuilder
     private func label(_ section: PanelSection) -> some View {
         switch section {
-        case .search: Image("icon-search")
-        case .settings: Image("icon-settings")
+        case .search: Image(decorative: "icon-search")
+        case .settings: Image(decorative: "icon-settings")
         case .home:
             MarginGlyph()
                 .fill(Color.Margin.textPrimary)

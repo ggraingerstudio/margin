@@ -47,6 +47,7 @@ struct NotesCard: View {
                 .marginText(.small)
                 .foregroundStyle(Color.Margin.textMuted)
                 .frame(height: 17)
+                .accessibilityHidden(note.previewLine.isEmpty)
         }
         .lineLimit(1)
         .padding(.horizontal, 8)

@@ -43,7 +43,9 @@ private struct TipModifier: ViewModifier {
             .simultaneousGesture(TapGesture().onEnded { TipWindow.shared.hide(owner: owner) })
             .onDisappear { TipWindow.shared.hide(owner: owner) }
             .onChange(of: tip) { _, new in TipWindow.shared.update(new, owner: owner) }
-            .accessibilityHint(Text([tip.name, tip.key].compactMap(\.self).joined(separator: ", ")))
+            // VoiceOver reads the tip here, as the view's hint; its window stays out of the way.
+            // Not its name, which is what the view already says: VoiceOver would read it twice.
+            .accessibilityHint(Text([tip.key, tip.detail].compactMap(\.self).joined(separator: ", ")))
     }
 }
 
@@ -101,6 +103,10 @@ final class TipWindow {
         window.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         window.contentView = hosting
+        // Not a window to VoiceOver: hovering would announce a "system dialog" each time.
+        window.setAccessibilityElement(false)
+        hosting.setAccessibilityElement(false)
+        hosting.setAccessibilityChildren([])
     }
 
     func show(_ tip: Tip, over view: NSView, edge: VerticalEdge, owner: UUID) {
@@ -129,7 +135,10 @@ final class TipWindow {
         guard self.owner == owner else { return }
         self.owner = nil
         pending?.cancel()
+        guard window.isVisible else { return }
         window.orderOut(nil)
+        // Some tips move, and would go on moving out of sight.
+        hosting.rootView = TipView(tip: Tip(name: ""))
     }
 
     private func place(_ tip: Tip, over view: NSView, edge: VerticalEdge) {

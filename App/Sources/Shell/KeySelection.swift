@@ -28,6 +28,7 @@ enum KeyTarget: Hashable {
     case listMenu(UUID)
     case note(UUID)
     case newNote
+    case newFolder
     /// The Notes page's search field.
     case noteSearch
     /// A folder's name on the Notes page: ↵ opens or shuts it.

@@ -24,7 +24,7 @@ extension OutlineEditor {
             }
             Task {
                 try? await Task.sleep(for: .seconds(ListsMotion.finishTime))
-                _ = withAnimation(Motion.move) { editor.finishing.remove(item.id) }
+                _ = withAnimation(Motion.move.unlessReduced) { editor.finishing.remove(item.id) }
             }
         }
     }
@@ -59,8 +59,15 @@ extension OutlineEditor {
               Outline.subtree(at: index, in: rows).count == 1, !rows[index].item.isFolded
         else { return NSSound.beep() }
         edits[id] = nil
+        let typed = typing.removeValue(forKey: .row(id))
         focus = index > 0 ? .row(rows[index - 1].id) : .newTask
-        step { await $0.run(.delete(item: id)) }
+        step { editor in
+            // Back to what it said, so undoing the delete doesn't bring back half a word.
+            if let typed, typed.saved != typed.original {
+                await editor.run(.editText(item: id, text: typed.original), extending: typed.undo)
+            }
+            await editor.run(.delete(item: id))
+        }
     }
 
     func nest(_ id: UUID) {

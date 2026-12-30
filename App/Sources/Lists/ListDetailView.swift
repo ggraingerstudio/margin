@@ -98,7 +98,7 @@ struct ListDetailView: View {
             // Once the panel has grown to fit them, or as much as it can.
             Task {
                 try? await Task.sleep(for: .milliseconds(300))
-                withAnimation(Motion.hover) { scroller.scrollTo(ListLine.LineID.item(new)) }
+                withAnimation(Motion.hover.unlessReduced) { scroller.scrollTo(ListLine.LineID.item(new)) }
             }
         }
         .onChange(of: model.renaming == nil) { _, hasEnded in
@@ -147,7 +147,7 @@ struct ListDetailView: View {
             } else {
                 PageTitle(title: list.displayTitle, detail: detail(list, progress, skipped: skipped))
             }
-            Button { model.menu.open(id) } label: { Image("icon-more") }
+            Button { model.menu.open(id) } label: { Image(decorative: "icon-more") }
                 .buttonStyle(.margin(.icon))
                 .menuAnchor(isOpen: model.menu.openID == id)
                 .keyTarget(.listMenu(id)) { model.menu.open(id) }
@@ -157,7 +157,7 @@ struct ListDetailView: View {
     }
 
     private var backButton: some View {
-        Button(action: onBack) { Image("icon-back") }
+        Button(action: onBack) { Image(decorative: "icon-back") }
             .buttonStyle(.margin(.icon))
             .tip("Back")
             .keyTarget(.back, action: onBack)
@@ -434,7 +434,7 @@ private struct TitleField: View {
 private struct EmptyList: View {
     var body: some View {
         VStack(spacing: 6) {
-            Image("icon-lists")
+            Image(decorative: "icon-lists")
                 .accessibilityHidden(true)
             Text("Empty list")
                 .marginText(.bodyStrong)

@@ -31,6 +31,23 @@ jobs:
       - name: Test MarginKit
         run: swift test --package-path Packages/MarginKit
 
+  feedback:
+    name: Feedback Worker
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/feedback
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: services/feedback/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+
   lint:
     name: SwiftFormat & SwiftLint
     runs-on: macos-26

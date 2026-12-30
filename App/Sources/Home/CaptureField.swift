@@ -28,7 +28,7 @@ struct CaptureField: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: NotchMetrics.cardRadius)
         HStack(spacing: 10) {
-            Image("icon-plus")
+            Image(decorative: "icon-plus")
                 .foregroundStyle(isFocused ? palette.accentColor : Color.Margin.textPrimary)
                 .accessibilityHidden(true)
             if model.isModeLocked {
@@ -46,6 +46,8 @@ struct CaptureField: View {
             .foregroundStyle(Color.Margin.textPrimary)
             .tint(palette.accentColor)
             .focused($focus, equals: .text)
+            .accessibilityLabel(model.mode == .note ? "Write a note" : "Add a to-do")
+            .accessibilityHint("Return adds it. Shift-Return saves it as a note.")
             .highlightsCapture(preview, in: model.draft, isFocused: isFocused)
             .onSubmit {
                 model.addDraft()

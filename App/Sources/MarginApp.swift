@@ -25,6 +25,9 @@ enum MarginMain {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var menuBarItem: MenuBarItem?
     private var panelController: PanelController?
+    /// Checks whether Margin is ready to quit.
+    private var quitTimer: Timer?
+    private var hasSavedTyping = false
     /// A link that launched Margin, held until the panel exists.
     private var pendingRoute: PanelRoute?
     static let didFirstOpenKey = "didFirstOpen"
@@ -105,12 +108,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Lets the chin slide back into the notch before Margin quits.
+    /// Saves what's being typed and lets the chin slide back into the notch before Margin quits.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard let wait = panelController?.retractForQuit(), wait > 0 else { return .terminateNow }
-        let timer = Timer(timeInterval: wait, repeats: false) { _ in
-            MainActor.assumeIsolated { NSApp.reply(toApplicationShouldTerminate: true) }
+        guard let panelController else { return .terminateNow }
+        guard quitTimer == nil else { return .terminateLater }
+        Task {
+            await panelController.saveTyping()
+            hasSavedTyping = true
         }
+        let start = ContinuousClock.now
+        let ready = start + .seconds(panelController.retractForQuit())
+        // Saving takes a few milliseconds. If it ever hangs, quitting still works.
+        let deadline = start + .seconds(3)
+        let timer = Timer(timeInterval: 0.02, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                let now = ContinuousClock.now
+                guard let self, now >= deadline || (hasSavedTyping && now >= ready) else { return }
+                quitTimer?.invalidate()
+                NSApp.reply(toApplicationShouldTerminate: true)
+            }
+        }
+        quitTimer = timer
         // AppKit spins the run loop in the modal mode while it waits for the reply.
         RunLoop.main.add(timer, forMode: .common)
         RunLoop.main.add(timer, forMode: .modalPanel)

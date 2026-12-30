@@ -28,6 +28,13 @@ struct RankingTests {
         #expect(UpNext.ranked([], now: now, calendar: calendar).isEmpty)
     }
 
+    @Test func theSummaryCountsPastTheFiveDots() {
+        let late = (0 ..< 7).map { task("\($0)", hours: -1) }
+        #expect(UpNext.summary(late + [task("a")], now: now, calendar: calendar) == "8 tasks, 7 overdue")
+        #expect(UpNext.summary([task("a")], now: now, calendar: calendar) == "1 task")
+        #expect(UpNext.summary([], now: now, calendar: calendar) == "No tasks")
+    }
+
     @Test func aWholeDayIsOverdueOnlyAfterItEnds() {
         let today = DueDate(date: calendar.startOfDay(for: now), hasTime: false)
         #expect(!today.isOverdue(now: now, calendar: calendar))

@@ -6,6 +6,8 @@
 #   scripts/smoke-appstore.sh path/to/Margin.app
 set -uo pipefail
 app="${1:?usage: smoke-appstore.sh path/to/Margin.app}"
+# open needs a full path; a relative one is looked up as an app name.
+app="$(cd "$(dirname "$app")" && pwd)/$(basename "$app")"
 bridge="$app/Contents/MacOS/margin-mcp"
 container="$HOME/Library/Containers/studio.ggrainger.margin/Data"
 failures=0
@@ -29,9 +31,11 @@ ents="$(codesign -d --entitlements - --xml "$bridge" 2>/dev/null)"
 [[ "$ents" == *network.client* ]] && pass "margin-mcp may connect (network.client)" || fail "margin-mcp lacks network.client"
 [[ -f "$app/Contents/Resources/PrivacyInfo.xcprivacy" ]] && pass "Privacy manifest is in the app" \
   || fail "No PrivacyInfo.xcprivacy in the app"
+[[ -f "$app/Contents/Resources/Acknowledgements.txt" ]] && pass "Open-source licenses are in the app" \
+  || fail "No Acknowledgements.txt in the app"
 
 echo "Running"
-open -a "$app"
+open "$app"
 port=""
 for _ in $(seq 1 20); do
   sleep 0.5

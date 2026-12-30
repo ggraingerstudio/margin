@@ -26,11 +26,11 @@ struct NoteSidebar: View {
         VStack(alignment: .leading, spacing: NoteLayout.rowGap) {
             HStack {
                 label("Notes")
-                Button { model.addFolder() } label: { Image("icon-folder-plus") }
+                Button { model.addFolder() } label: { Image(decorative: "icon-folder-plus") }
                     .buttonStyle(.margin(.icon))
                     .tip("New folder")
                     .accessibilityLabel("New folder")
-                Button { onNewNote(nil) } label: { Image("icon-plus") }
+                Button { onNewNote(nil) } label: { Image(decorative: "icon-plus") }
                     .buttonStyle(.margin(.icon))
                     .tip("New note", key: "⌘N")
                     .accessibilityLabel("New note")

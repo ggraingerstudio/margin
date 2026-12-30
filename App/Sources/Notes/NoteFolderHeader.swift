@@ -35,15 +35,15 @@ struct NoteFolderHeader: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image("icon-chevron")
+            Image(decorative: "icon-chevron")
                 .rotationEffect(.degrees(isCollapsed ? -90 : 0))
-                .animation(Motion.hover, value: isCollapsed)
+                .animation(Motion.hover.unlessReduced, value: isCollapsed)
                 .foregroundStyle(Color.Margin.textDim)
-            Image("icon-folder")
+            Image(decorative: "icon-folder")
                 .foregroundStyle(Color.Margin.textMuted)
             title
             if folder.datesNotes {
-                Image("icon-calendar")
+                Image(decorative: "icon-calendar")
                     .resizable()
                     .frame(width: 12, height: 12)
                     .foregroundStyle(Color.Margin.textDim)
@@ -52,7 +52,7 @@ struct NoteFolderHeader: View {
             Spacer(minLength: 4)
             if !isRenaming {
                 if isHovered {
-                    Button { onNewNote(folder.id) } label: { Image("icon-plus") }
+                    Button { onNewNote(folder.id) } label: { Image(decorative: "icon-plus") }
                         .buttonStyle(.margin(.icon))
                         .tip("New note in \(folder.title)")
                         .accessibilityLabel("New note in \(folder.title)")
@@ -83,9 +83,12 @@ struct NoteFolderHeader: View {
             return true
         } isTargeted: { isTargeted = $0 }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(folder.title), \(contents.notes.count) notes")
+        .accessibilityLabel(
+            "\(folder.title), \(contents.notes.count) \(contents.notes.count == 1 ? "note" : "notes")"
+        )
         .accessibilityValue(isCollapsed ? "Closed" : "Open")
-        .accessibilityAddTraits(.isHeader)
+        .accessibilityAddTraits([.isHeader, .isButton])
+        .accessibilityAction { model.toggleCollapsed(folder.id) }
     }
 
     @ViewBuilder
@@ -121,7 +124,7 @@ struct NoteFolderHeader: View {
         let showsMore = isHovered || isMenuOpen || keys?.selected == .folderMenu(folder.id)
         return Button { model.menu.open(folder.id) } label: {
             if showsMore {
-                Image("icon-more")
+                Image(decorative: "icon-more")
             } else {
                 Text("\(contents.notes.count)")
                     .marginText(.monoLabel)

@@ -1,0 +1,10 @@
+# Copy to .dev.vars for local runs. Never commit the copy.
+LINEAR_API_KEY=lin_api_example
+LINEAR_TEAM_ID=
+LINEAR_PROJECT_ID=
+# Optional label IDs
+LINEAR_FEEDBACK_LABEL_ID=
+LINEAR_BUG_LABEL_ID=
+LINEAR_IDEA_LABEL_ID=
+# Optional: point at a stand-in for Linear
+# LINEAR_API_URL=http://127.0.0.1:9999/graphql

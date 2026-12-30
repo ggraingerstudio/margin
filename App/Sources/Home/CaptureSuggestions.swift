@@ -13,6 +13,7 @@ extension HomeModel {
     func moveSuggestion(by step: Int) {
         guard let count = suggestions?.items.count, count > 0 else { return }
         highlightedSuggestion = (highlightedSuggestion + step + count) % count
+        VoiceOver.say(suggestions?.items.map { "\($0.label), \($0.detail)" } ?? [], at: highlightedSuggestion)
     }
 
     /// Picks the highlighted one, or the one at `index`.
@@ -50,7 +51,7 @@ extension HomeModel {
 
     /// `/n` or `/t`: the field makes that, with a tag saying so.
     func lockMode(_ mode: CaptureMode) {
-        withAnimation(Motion.pop) {
+        withAnimation(Motion.pop.unlessReduced) {
             self.mode = mode
             isModeLocked = true
         }

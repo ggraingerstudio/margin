@@ -18,6 +18,7 @@ extension PanelController {
             center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated {
                     self?.layoutForDisplays()
+                    self?.displayChoiceChanged()
                     self?.checkBackdrop()
                 }
             }
@@ -56,9 +57,10 @@ extension PanelController {
         panel.orderFrontRegardless()
     }
 
-    /// Follows the pointer between displays only while that setting is on.
+    /// Follows the pointer between displays only while that setting is on and there's more than
+    /// one, because hearing about every move of the pointer keeps the CPU awake.
     private func displayChoiceChanged() {
-        let followsPointer = ShellPreferences.displayChoice == .pointer
+        let followsPointer = ShellPreferences.displayChoice == .pointer && NSScreen.screens.count > 1
         if followsPointer, pointerMonitor == nil {
             pointerMonitor = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in
                 MainActor.assumeIsolated { self?.followPointer() }
