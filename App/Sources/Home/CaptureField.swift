@@ -7,6 +7,7 @@ import SwiftUI
 /// Words that set a date, list or priority light up as you type. ⇧↵, or `/n` first, makes a note
 /// instead; `/`, `!` and `#` suggest what can follow.
 struct CaptureField: View {
+    @Environment(\.marginPalette) private var palette
     @Bindable var model: HomeModel
     let menu: MenuModel
     let preview: CapturePreview
@@ -27,8 +28,8 @@ struct CaptureField: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: NotchMetrics.cardRadius)
         HStack(spacing: 10) {
-            Image("icon-plus")
-                .foregroundStyle(isFocused ? Color.Margin.accentHighlighter : Color.Margin.textPrimary)
+            Image(decorative: "icon-plus")
+                .foregroundStyle(isFocused ? palette.accentColor : Color.Margin.textPrimary)
                 .accessibilityHidden(true)
             if model.isModeLocked {
                 CaptureModeTag(mode: model.mode)
@@ -43,8 +44,10 @@ struct CaptureField: View {
             .textFieldStyle(.plain)
             .marginText(.body)
             .foregroundStyle(Color.Margin.textPrimary)
-            .tint(Color.Margin.accentHighlighter)
+            .tint(palette.accentColor)
             .focused($focus, equals: .text)
+            .accessibilityLabel(model.mode == .note ? "Write a note" : "Add a to-do")
+            .accessibilityHint("Return adds it. Shift-Return saves it as a note.")
             .highlightsCapture(preview, in: model.draft, isFocused: isFocused)
             .onSubmit {
                 model.addDraft()
@@ -71,7 +74,7 @@ struct CaptureField: View {
         .padding(.trailing, 8)
         .frame(height: 42)
         .background(Color.Margin.bgPanel, in: shape)
-        .overlay(shape.strokeBorder(focus != nil ? Color.Margin.accentHighlighter : Color.Margin.borderRule))
+        .overlay(shape.strokeBorder(focus != nil ? palette.accentColor : Color.Margin.borderRule))
         .keyTarget(.capture, radius: NotchMetrics.cardRadius, showsRing: focus == nil) { focus = .text }
         .contentShape(shape)
         .onTapGesture { focus = .text }
@@ -129,7 +132,7 @@ struct CaptureField: View {
             .textFieldStyle(.plain)
             .marginText(.body)
             .foregroundStyle(Color.Margin.textPrimary)
-            .tint(Color.Margin.accentHighlighter)
+            .tint(palette.accentColor)
             .focused($focus, equals: .newList)
             .onSubmit {
                 focus = .newList

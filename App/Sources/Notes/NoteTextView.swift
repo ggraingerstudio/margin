@@ -7,6 +7,7 @@ import SwiftUI
 /// A note's body: a TextKit 2 text view that styles its Markdown as you type (spec § Notes).
 /// The text stays plain Markdown; only how it looks changes.
 struct NoteTextView: NSViewRepresentable {
+    @Environment(\.marginPalette) private var palette
     let editor: NoteEditor
     /// Titles of the other notes, for `[[`.
     let titles: () -> [String]
@@ -28,21 +29,39 @@ struct NoteTextView: NSViewRepresentable {
         view.isAutomaticQuoteSubstitutionEnabled = false
         view.isAutomaticDashSubstitutionEnabled = false
         view.isAutomaticTextReplacementEnabled = false
-        view.textContainerInset = .zero
+        // A margin on the left, where a click picks a whole line.
+        view.textContainerInset = NSSize(width: NoteStyle.gutter, height: 0)
         view.textContainer?.lineFragmentPadding = 0
         view.textContainer?.widthTracksTextView = true
         view.isVerticallyResizable = false
-        view.insertionPointColor = NSColor(Color.Margin.accentHighlighter)
+        view.accent = NSColor(palette.accentColor)
+        view.insertionPointColor = view.accent
         view.selectedTextAttributes = [.backgroundColor: NSColor(Color.Margin.stateHover)]
         view.linkTextAttributes = [.cursor: NSCursor.pointingHand]
         view.typingAttributes = NoteStyle.body
         view.string = editor.body
         editor.textView = view
+        view.lineMenu = { [weak editor] in editor?.lineMenu() }
+        view.onShortcut = { [weak editor] shortcut in
+            switch shortcut {
+            case .checkbox: editor?.toggle(.checkbox)
+            case .link: editor?.startLink()
+            }
+        }
+        view.onTodoTagClick = { [weak editor] lineID, rect in editor?.chooseList(forTodo: lineID, at: rect) }
+        view.onImagePaste = { [weak editor] in
+            editor?.notes.toasts.show("Images can’t go in notes yet.", icon: .none)
+        }
         return view
     }
 
     func updateNSView(_ view: NoteBodyView, context: Context) {
         context.coordinator.parent = self
+        let accent = NSColor(palette.accentColor)
+        if view.accent != accent {
+            view.accent = accent
+            view.insertionPointColor = accent
+        }
         // Text set from outside, such as the note loading or a to-do checked in a list.
         if view.string != editor.body, !view.hasMarkedText() {
             view.show(editor.body)
@@ -69,12 +88,18 @@ struct NoteTextView: NSViewRepresentable {
             parent.editor.listPicker = nil
             view.invalidateIntrinsicContentSize()
             updateLinkPicker(in: view)
+            updateSlashPicker(in: view)
+            parent.editor.updateCaretLine()
         }
 
         func textViewDidChangeSelection(_ notification: Notification) {
             guard let view = notification.object as? NoteBodyView else { return }
             view.highlightCaretLine()
+            view.wrapCaretTodo()
+            view.updateSelectionLook()
             updateLinkPicker(in: view)
+            updateSlashPicker(in: view)
+            parent.editor.updateCaretLine()
             if let picker = parent.editor.listPicker,
                view.selectedRange() != NSRange(location: picker.line, length: 0)
             {
@@ -90,24 +115,63 @@ struct NoteTextView: NSViewRepresentable {
             NoteBodyView.caretOutsideTodoIDs(from: old, to: new, in: view.string)
         }
 
-        func textView(_ view: NSTextView, shouldChangeTextIn range: NSRange, replacementString _: String?) -> Bool {
-            NoteBodyView.editKeepsTodoIDs(range, in: view.string)
+        func textView(_ view: NSTextView, shouldChangeTextIn range: NSRange, replacementString text: String?) -> Bool {
+            guard NoteBodyView.editKeepsTodoIDs(range, in: view.string) else { return false }
+            // "[] " at the start of a line makes it a checkbox, without typing "- [ ] ".
+            if text == " ", range.length == 0 {
+                let string = view.string as NSString
+                let line = string.lineRange(for: NSRange(location: range.location, length: 0))
+                let typed = string.substring(with: NSRange(
+                    location: line.location,
+                    length: range.location - line.location
+                ))
+                let indent = typed.prefix { $0 == " " }.count
+                if typed.dropFirst(indent) == "[]" {
+                    let marker = NSRange(location: line.location + indent, length: 2)
+                    DispatchQueue.main.async { view.insertText("- [ ] ", replacementRange: marker) }
+                    return false
+                }
+            }
+            return true
         }
 
         func textView(_ view: NSTextView, doCommandBy selector: Selector) -> Bool {
             if parent.editor.linkPicker != nil, handlePicker(selector, in: view) {
                 return true
             }
+            if parent.editor.slashPicker != nil, handleSlashPicker(selector, in: view) {
+                return true
+            }
+            if let body = view as? NoteBodyView, body.handleTableCommand(selector) {
+                return true
+            }
             if parent.editor.listPicker != nil, handleListPicker(selector) {
                 return true
             }
-            if selector == #selector(NSResponder.insertNewline(_:)) {
+            switch selector {
+            case #selector(NSResponder.insertNewline(_:)):
                 return continueList(in: view)
+            case #selector(NSResponder.insertTab(_:)):
+                return indentItem(in: view, by: 1)
+            case #selector(NSResponder.insertBacktab(_:)):
+                // ⇧Tab outside a list does nothing, rather than leave the text.
+                _ = indentItem(in: view, by: -1)
+                return true
+            case #selector(NSResponder.deleteBackward(_:)):
+                return stepOutOfItem(in: view)
+            default:
+                return false
             }
-            return false
         }
 
         func textView(_: NSTextView, clickedOnLink link: Any, at _: Int) -> Bool {
+            // A web address opens in the browser; only these schemes, never a file or an app.
+            if let url = link as? URL {
+                if ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "") {
+                    NSWorkspace.shared.open(url)
+                }
+                return true
+            }
             guard let title = link as? String else { return false }
             parent.onOpenLink(title)
             return true
@@ -122,7 +186,8 @@ struct NoteTextView: NSViewRepresentable {
             changeInLength _: Int
         ) {
             guard actions.contains(.editedCharacters) else { return }
-            NoteStyle.apply(to: storage, in: (storage.string as NSString).paragraphRange(for: edited))
+            let lines = (storage.string as NSString).paragraphRange(for: edited)
+            NoteStyle.apply(to: storage, in: NoteStyle.rangeIncludingTables(lines, in: storage.string))
         }
 
         /// Shows headings in capitals and `-` as a bullet, without changing the text.
@@ -152,11 +217,45 @@ struct NoteTextView: NSViewRepresentable {
             let content = text.substring(with: line).trimmingCharacters(in: .newlines)
             guard let marker = NoteStyle.listMarker(of: content) else { return false }
             if content == marker.trimmingCharacters(in: .whitespaces) || content == marker {
+                // An empty nested item steps out a level; at the top, it ends the list.
+                if indentItem(in: view, by: -1) {
+                    return true
+                }
                 let markerRange = NSRange(location: line.location, length: (content as NSString).length)
                 view.insertText("", replacementRange: markerRange)
                 return true
             }
             view.insertText("\n" + marker, replacementRange: caret)
+            return true
+        }
+
+        /// Tab or ⇧Tab on a list item: it moves a level with the items under it (spec N5).
+        /// False when the caret isn't on a list item.
+        private func indentItem(in view: NSTextView, by step: Int) -> Bool {
+            let caret = view.selectedRange()
+            guard NoteLists.item(at: caret.location, in: view.string) != nil else { return false }
+            guard let edit = NoteLists.indent(at: caret.location, in: view.string, by: step) else {
+                // Already as far as it goes: stay in the list rather than type a tab.
+                return true
+            }
+            view.insertText(edit.replacement, replacementRange: edit.range)
+            let location = max(edit.range.location, caret.location + edit.caretShift)
+            view.setSelectedRange(NSRange(location: location, length: caret.length))
+            return true
+        }
+
+        /// ⌫ just after an item's bullet steps it out a level, and at the top level turns it
+        /// back into a plain line.
+        private func stepOutOfItem(in view: NSTextView) -> Bool {
+            let caret = view.selectedRange()
+            guard caret.length == 0,
+                  let item = NoteLists.item(at: caret.location, in: view.string),
+                  caret.location == item.contentStart
+            else { return false }
+            if item.level > 0 {
+                return indentItem(in: view, by: -1)
+            }
+            view.insertText("", replacementRange: item.marker)
             return true
         }
 
@@ -223,96 +322,5 @@ struct NoteTextView: NSViewRepresentable {
         let caret = view.selectedRange().location
         let range = NSRange(location: picker.start, length: max(0, caret - picker.start))
         view.insertText("[[\(title)]]", replacementRange: range)
-    }
-}
-
-/// The note body's text view. Sized to its text, so the panel scrolls rather than the view.
-final class NoteBodyView: NSTextView {
-    /// The to-dos made from its lines, by line id, for their list tags.
-    var todos: [String: NoteTodo] = [:] {
-        didSet { needsDisplay = true }
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        super.draw(dirtyRect)
-        drawTodoTags()
-        drawCaretHint()
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        if toggleCheckbox(at: convert(event.locationInWindow, from: nil)) {
-            return
-        }
-        super.mouseDown(with: event)
-    }
-
-    override var intrinsicContentSize: NSSize {
-        guard let layout = textLayoutManager else { return super.intrinsicContentSize }
-        layout.ensureLayout(for: layout.documentRange)
-        let height = max(layout.usageBoundsForTextContainer.height, NoteStyle.lineHeight)
-        return NSSize(width: NSView.noIntrinsicMetric, height: ceil(height))
-    }
-
-    override func setFrameSize(_ size: NSSize) {
-        let widthChanged = size.width != frame.width
-        super.setFrameSize(size)
-        if widthChanged {
-            invalidateIntrinsicContentSize()
-        }
-    }
-
-    override func becomeFirstResponder() -> Bool {
-        let became = super.becomeFirstResponder()
-        highlightCaretLine()
-        return became
-    }
-
-    override func resignFirstResponder() -> Bool {
-        let resigned = super.resignFirstResponder()
-        if resigned, let layout = textLayoutManager {
-            layout.removeRenderingAttribute(.foregroundColor, for: layout.documentRange)
-        }
-        return resigned
-    }
-
-    /// The line being written is brighter than the rest (Figma N1.3).
-    func highlightCaretLine() {
-        guard let layout = textLayoutManager, let content = textContentStorage,
-              let storage = textStorage else { return }
-        layout.removeRenderingAttribute(.foregroundColor, for: layout.documentRange)
-        needsDisplay = true
-        guard window?.firstResponder === self, selectedRange().length == 0 else { return }
-        let paragraph = (string as NSString).paragraphRange(for: selectedRange())
-        storage.enumerateAttribute(.notePlain, in: paragraph) { value, range, _ in
-            guard value != nil, let textRange = content.textRange(for: range) else { return }
-            layout.addRenderingAttribute(.foregroundColor, value: NoteStyle.caretLineColor, for: textRange)
-        }
-    }
-
-    /// Where the caret is drawn, in this view.
-    func caretRect(at location: Int) -> CGRect {
-        guard let content = textContentStorage, let layout = textLayoutManager,
-              let position = content.location(content.documentRange.location, offsetBy: location)
-        else { return .zero }
-        var rect = CGRect.zero
-        layout
-            .enumerateTextSegments(
-                in: NSTextRange(location: position),
-                type: .selection,
-                options: []
-            ) { _, frame, _, _ in
-                rect = frame
-                return false
-            }
-        return rect
-    }
-}
-
-private extension NSTextContentStorage {
-    func textRange(for range: NSRange) -> NSTextRange? {
-        guard let start = location(documentRange.location, offsetBy: range.location),
-              let end = location(start, offsetBy: range.length)
-        else { return nil }
-        return NSTextRange(location: start, end: end)
     }
 }

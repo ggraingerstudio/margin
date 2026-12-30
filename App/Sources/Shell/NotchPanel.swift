@@ -25,6 +25,15 @@ final class NotchPanel: NSPanel {
         animationBehavior = .none
         titleVisibility = .hidden
         titlebarAppearsTransparent = true
+        // VoiceOver reads a borderless panel over the menu bar as "system dialog". A title and
+        // a plain window role make it "Margin, window" instead.
+        title = "Margin"
+        setAccessibilityTitle("Margin")
+        setAccessibilityLabel("Margin")
+    }
+
+    override func accessibilitySubrole() -> NSAccessibility.Subrole? {
+        .standardWindow
     }
 
     override var canBecomeKey: Bool {

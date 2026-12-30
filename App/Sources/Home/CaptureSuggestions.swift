@@ -77,21 +77,22 @@ extension HomeModel {
 
 /// "Note" or "To-do" at the start of the field once `/n` or `/t` locked it in.
 struct CaptureModeTag: View {
+    @Environment(\.marginPalette) private var palette
     let mode: CaptureMode
 
     var body: some View {
         HStack(spacing: 5) {
             Text(mode.command)
                 .marginText(.monoMeta)
-                .foregroundStyle(Color.Margin.accentHighlighter.opacity(0.7))
+                .foregroundStyle(palette.accentColor.opacity(0.7))
             Text(mode == .note ? "Note" : "To-do")
                 .marginText(.small)
-                .foregroundStyle(Color.Margin.accentHighlighter)
+                .foregroundStyle(palette.accentColor)
         }
         .padding(.horizontal, 8)
         .frame(height: 22)
-        .background(Color.Margin.accentHighlighter.opacity(0.14), in: Capsule())
-        .overlay(Capsule().strokeBorder(Color.Margin.accentHighlighter.opacity(0.5)))
+        .background(palette.accentColor.opacity(0.14), in: Capsule())
+        .overlay(Capsule().strokeBorder(palette.accentColor.opacity(0.5)))
         .fixedSize()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(mode == .note ? "Writing a note" : "Adding a to-do")
@@ -101,6 +102,7 @@ struct CaptureModeTag: View {
 
 /// The list under the capture field. Rows show what's typed and what it does.
 struct CaptureSuggestionList: View {
+    @Environment(\.marginPalette) private var palette
     let suggestions: CaptureSuggestions
     let highlighted: Int
     let onPick: (Int) -> Void
@@ -129,7 +131,7 @@ struct CaptureSuggestionList: View {
         HStack(spacing: 10) {
             Text(item.label)
                 .marginText(.monoMeta)
-                .foregroundStyle(isHighlighted ? Color.Margin.accentHighlighter : Color.Margin.textPrimary)
+                .foregroundStyle(isHighlighted ? palette.accentColor : Color.Margin.textPrimary)
                 .lineLimit(1)
                 .frame(width: 96, alignment: .leading)
             Text(item.detail)

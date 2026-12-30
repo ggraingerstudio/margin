@@ -127,6 +127,15 @@
             _ = try add("Close milestone", .open, under: nil, key: keys[sections.count])
         }
 
+        /// A folder that dates its notes, for the standups (N12).
+        private static func insertStandupsFolder(_ db: Database, now: Date) throws -> UUID {
+            let id = UUID()
+            var runner = CommandRunner(db, source: .user, now: now.addingTimeInterval(-86400 * 30))
+            try runner.run(.addFolder(id: id, title: "Standups"))
+            try runner.run(.editFolder(id, title: "Standups", datesNotes: true))
+            return id
+        }
+
         /// The notes in Figma's Notes frames (26:2184, 26:2394), saved the way the editor saves them.
         private static func insertNotes(_ db: Database, now: Date) throws {
             let notes: [SampleNote] = [
@@ -169,10 +178,12 @@
                 ),
                 SampleNote("Reading", "Shape Up ch. 4 — appetite vs estimates.\n\n#books", 86400 * 24, false),
             ]
+            let standups = try insertStandupsFolder(db, now: now)
             for note in notes {
                 let id = UUID()
                 var runner = CommandRunner(db, source: .user, now: now.addingTimeInterval(-note.age))
-                try runner.run(.addNote(id: id, title: note.title, body: note.body))
+                let folder = note.title.hasPrefix("Standup") ? standups : nil
+                try runner.run(.addNote(id: id, title: note.title, body: note.body, folder: folder))
                 try db.execute(sql: "UPDATE note SET pinned = ? WHERE id = ?", arguments: [note.isPinned, id])
             }
         }

@@ -30,6 +30,18 @@ enum Schema {
             }
             try createSearchTriggers(db, on: "item", title: "text", body: "notes")
         }
+        migrator.registerMigration("v4-note-folders") { db in
+            try db.create(table: "folder") { table in
+                table.addRecordColumns()
+                table.column("title", .text).notNull()
+                table.column("datesNotes", .boolean).notNull().defaults(to: false)
+                table.column("sortKey", .text).notNull()
+            }
+            try db.alter(table: "note") { table in
+                table.add(column: "folderId", .blob).references("folder", onDelete: .setNull)
+            }
+            try db.create(index: "note_on_folderId", on: "note", columns: ["folderId"])
+        }
         return migrator
     }
 

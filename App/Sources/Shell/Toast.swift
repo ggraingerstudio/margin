@@ -1,5 +1,6 @@
 import AppKit
 import MarginDesign
+import MarginKit
 import MarginStore
 import Observation
 import SwiftUI
@@ -17,6 +18,9 @@ struct Toast: Identifiable, Equatable {
     /// The command its Undo button takes back. Nil hides the button.
     var undoes: CommandLog.Entry.ID?
     var icon = Icon.check
+    /// Where a click on the toast goes: what was just made or added to. Nil when there's
+    /// nothing to go to.
+    var opens: PanelRoute?
 }
 
 /// Shows one toast at a time; a new one replaces the last.
@@ -26,8 +30,15 @@ final class ToastModel {
     private(set) var current: Toast?
     @ObservationIgnored private var timer: Task<Void, Never>?
 
-    func show(_ message: String, undoes entry: CommandLog.Entry.ID? = nil, icon: Toast.Icon = .check) {
-        withAnimation(ToastMotion.enter) { current = Toast(message: message, undoes: entry, icon: icon) }
+    func show(
+        _ message: String,
+        undoes entry: CommandLog.Entry.ID? = nil,
+        icon: Toast.Icon = .check,
+        opens route: PanelRoute? = nil
+    ) {
+        withAnimation(ToastMotion.enter) {
+            current = Toast(message: message, undoes: entry, icon: icon, opens: route)
+        }
         AccessibilityNotification.Announcement(message).post()
         timer?.cancel()
         timer = Task { [weak self] in
@@ -47,17 +58,19 @@ final class ToastModel {
 struct ToastView: View {
     let toast: Toast
     let onUndo: (CommandLog.Entry.ID) -> Void
+    let onOpen: (PanelRoute) -> Void
+    @State private var isHovered = false
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: ToastMetrics.radius, style: .continuous)
         HStack(spacing: 10) {
             switch toast.icon {
             case .check:
-                Image("icon-check")
+                Image(decorative: "icon-check")
                     .foregroundStyle(Color.Margin.statusOnline)
                     .accessibilityHidden(true)
             case .undo:
-                Image("icon-undo")
+                Image(decorative: "icon-undo")
                     .foregroundStyle(Color.Margin.textMuted)
                     .accessibilityHidden(true)
             case .none:
@@ -75,9 +88,28 @@ struct ToastView: View {
         .padding(.horizontal, 15)
         .frame(height: ToastMetrics.height)
         .background(shape.fill(Color.Margin.bgRaised))
+        .background(shape.fill(Color.Margin.stateHover).opacity(isHovered ? 1 : 0))
         .overlay(shape.strokeBorder(Color.Margin.borderRule, lineWidth: 1))
         .shadow(color: .black.opacity(0.5), radius: 20, y: 16)
+        .contentShape(shape)
+        // A click anywhere but Undo goes to what the toast is about.
+        .onTapGesture { toast.opens.map(onOpen) }
+        .onHover { inside in
+            guard toast.opens != nil else { return }
+            withAnimation(Motion.hover) { isHovered = inside }
+            if inside {
+                NSCursor.pointingHand.push()
+            } else {
+                NSCursor.pop()
+            }
+        }
+        .onDisappear {
+            if isHovered {
+                NSCursor.pop()
+            }
+        }
         .accessibilityElement(children: .contain)
+        .accessibilityAction(named: "Show") { toast.opens.map(onOpen) }
     }
 }
 
@@ -87,14 +119,15 @@ private struct ToastButtonStyle: ButtonStyle {
     }
 
     private struct Label: View {
+        @Environment(\.marginPalette) private var palette
         let configuration: ButtonStyleConfiguration
         @State private var isHovered = false
 
         private var color: Color {
             if configuration.isPressed {
-                return Color.Margin.accentPressed
+                return palette.accentPressed
             }
-            return isHovered ? Color.Margin.accentHover : Color.Margin.accentHighlighter
+            return isHovered ? palette.accentHover : palette.accentColor
         }
 
         var body: some View {

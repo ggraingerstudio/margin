@@ -9,6 +9,7 @@ public struct SearchResults: Hashable, Sendable {
         public var title: String
         /// The part of the note around the match.
         public var snippet: String
+        public var updatedAt: Date
     }
 
     public struct ItemMatch: Identifiable, Hashable, Sendable {
@@ -37,7 +38,7 @@ extension MarginDatabase {
         guard let pattern = FTS5Pattern(matchingAllPrefixesIn: text) else { return SearchResults() }
         // A match in the title counts four times one in the body.
         let notes = try Row.fetchAll(db, sql: """
-        SELECT note.id, note.title, snippet(search, 1, '', '', '…', 16) AS snippet
+        SELECT note.id, note.title, note.updatedAt, snippet(search, 1, '', '', '…', 16) AS snippet
         FROM search
             JOIN searchDocument ON searchDocument.number = search.rowid
             JOIN note ON note.id = searchDocument.recordId
@@ -58,7 +59,8 @@ extension MarginDatabase {
                 try .init(
                     id: row.decode(forColumn: "id"),
                     title: row.decode(forColumn: "title"),
-                    snippet: row.decode(forColumn: "snippet")
+                    snippet: row.decode(forColumn: "snippet"),
+                    updatedAt: row.decode(forColumn: "updatedAt")
                 )
             },
             items: items.map { try .init(item: Item(row: $0), listTitle: $0.decode(forColumn: "listTitle")) }

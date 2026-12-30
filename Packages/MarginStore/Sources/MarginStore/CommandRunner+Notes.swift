@@ -4,14 +4,15 @@ import MarginKit
 
 /// Notes and their tags.
 extension CommandRunner {
-    mutating func addNote(_ id: UUID, title: String, body: String) throws {
+    mutating func addNote(_ id: UUID, title: String, body: String, folder: UUID? = nil) throws {
         // Pinned notes keep the user's order; a new one goes last if it's ever pinned.
         let last = try Note.order(Column("sortKey").desc).fetchOne(db)
-        let note = Note(
+        let note = try Note(
             id: id,
             title: title,
             body: body,
             sortKey: SortKey.between(last?.sortKey, nil),
+            folderID: folder.map { try self.folder($0).id },
             record: RecordInfo(createdAt: now)
         )
         try note.insert(db)
@@ -35,6 +36,37 @@ extension CommandRunner {
         try insert([item], at: placement, noteLine: line)
     }
 
+    /// Note lines made into to-dos: one, or several at once.
+    mutating func runPromote(_ command: Command) throws {
+        switch command {
+        case let .promote(line, item, placement, body):
+            try promote(line, as: item, at: placement, body: body)
+        case let .promoteLines(note, lines, placement, body, newList):
+            try promote(lines, of: note, at: placement, body: body, newList: newList)
+        default:
+            break
+        }
+    }
+
+    mutating func promote(
+        _ lines: [NotePromotion],
+        of noteID: UUID,
+        at placement: Placement,
+        body: String,
+        newList: String?
+    ) throws {
+        guard let note = try Note.fetchOne(db, id: noteID), note.record.deletedAt == nil else {
+            throw CommandError.notFound(noteID)
+        }
+        if let newList {
+            try addList(placement.listID, title: newList)
+        }
+        try editNote(note.id, title: note.title, body: body)
+        for line in lines {
+            try insert([line.item], at: placement, noteLine: Item.NoteLine(noteID: noteID, lineID: line.lineID))
+        }
+    }
+
     mutating func editNote(_ id: UUID, title: String, body: String) throws {
         guard let old = try Note.fetchOne(db, id: id), old.record.deletedAt == nil else {
             throw CommandError.notFound(id)
@@ -50,9 +82,21 @@ extension CommandRunner {
     }
 
     /// A to-do line checked or unchecked in the note does the same to its to-do. One that
-    /// can't be checked yet, with open subtasks, is left as it is.
+    /// can't be checked yet, with open subtasks, is left as it is. A line taken out of the
+    /// note deletes its to-do, and putting the line back (undo in the text) restores it.
     private mutating func syncTodos(from oldBody: String, to newBody: String, in noteID: UUID) throws {
         let before = Dictionary(NoteText.todoLines(in: oldBody).map { ($0.id, $0.isChecked) }) { first, _ in first }
+        let after = Set(NoteText.todoLines(in: newBody).map(\.id))
+        for id in before.keys where !after.contains(id) {
+            for item in try Item.fetchAll(db, sql: """
+            SELECT * FROM item WHERE noteId = ? AND noteLineId = ? AND deletedAt IS NULL AND kind = 'task'
+            """, arguments: [noteID, id]) {
+                try delete(item)
+            }
+        }
+        for id in after where before[id] == nil {
+            try restoreTodo(lineID: id, in: noteID)
+        }
         for line in NoteText.todoLines(in: newBody) where before[line.id].map({ $0 != line.isChecked }) ?? false {
             let tied = try Item.fetchAll(db, sql: """
             SELECT * FROM item WHERE noteId = ? AND noteLineId = ? AND deletedAt IS NULL AND kind = 'task'
@@ -64,6 +108,26 @@ extension CommandRunner {
                     continue
                 }
             }
+        }
+    }
+
+    /// Brings back the to-do last deleted with its line, and the subtasks deleted with it.
+    private mutating func restoreTodo(lineID: String, in noteID: UUID) throws {
+        guard let item = try Item.fetchOne(db, sql: """
+        SELECT * FROM item WHERE noteId = ? AND noteLineId = ? AND deletedAt IS NOT NULL AND kind = 'task'
+        ORDER BY deletedAt DESC LIMIT 1
+        """, arguments: [noteID, lineID]), let deletedAt = item.record.deletedAt,
+        try TaskList.fetchOne(db, id: item.listID)?.record.deletedAt == nil
+        else { return }
+        var rows = [item]
+        var index = 0
+        while index < rows.count {
+            rows += try Item.filter(Column("parentId") == rows[index].id && Column("deletedAt") == deletedAt)
+                .fetchAll(db)
+            index += 1
+        }
+        for row in rows {
+            try update(row) { $0.record.deletedAt = nil }
         }
     }
 

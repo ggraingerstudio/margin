@@ -5,6 +5,7 @@ import SwiftUI
 /// A line to type a new task in: always the last one (Figma 49:2059, and 49:2259 while typing),
 /// and the one ↵ opens between two rows.
 struct AddTaskField: View {
+    @Environment(\.marginPalette) private var palette
     @Binding var text: String
     let preview: CapturePreview
     let depth: Int
@@ -20,7 +21,7 @@ struct AddTaskField: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: isInsertion ? Size.radiusMd : NotchMetrics.cardRadius)
         HStack(spacing: isInsertion ? 10 : 8) {
-            Image("icon-plus")
+            Image(decorative: "icon-plus")
                 .foregroundStyle(Color.Margin.textMuted)
                 .accessibilityHidden(true)
             TextField(
@@ -32,14 +33,16 @@ struct AddTaskField: View {
             .textFieldStyle(.plain)
             .marginText(.body)
             .foregroundStyle(Color.Margin.textPrimary)
-            .tint(Color.Margin.accentHighlighter)
+            .tint(palette.accentColor)
             .focused(focus, equals: field)
+            .accessibilityLabel("Add a task")
+            .accessibilityHint("Type slash for templates")
             .highlightsCapture(preview, in: text, isFocused: isFocused)
             .onSubmit(onSubmit)
             if let summary = preview.summary {
                 Text(summary)
                     .marginText(.monoMeta)
-                    .foregroundStyle(Color.Margin.accentHighlighter)
+                    .foregroundStyle(palette.accentColor)
                     .lineLimit(1)
                     .fixedSize()
             }
@@ -53,7 +56,7 @@ struct AddTaskField: View {
         .padding(.horizontal, isInsertion ? 8 : 13)
         .frame(height: isInsertion ? ListMetrics.taskHeight : 40)
         .background(Color.Margin.bgPanel, in: shape)
-        .overlay(shape.strokeBorder(isFocused ? Color.Margin.accentHighlighter : Color.Margin.borderRule))
+        .overlay(shape.strokeBorder(isFocused ? palette.accentColor : Color.Margin.borderRule))
         .contentShape(shape)
         .onTapGesture { focus.wrappedValue = field }
         .padding(.leading, CGFloat(depth) * ListMetrics.indent)

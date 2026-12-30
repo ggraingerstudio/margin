@@ -21,6 +21,8 @@ public enum PanelRoute: Hashable, Sendable {
     case notes
     case note(id: String)
     case settings
+    /// Settings → Connections → one AI app (`claude`, `chatgpt`, `other`).
+    case connect(client: String)
 
     /// The nav item this screen belongs to.
     public var section: PanelSection {
@@ -29,7 +31,7 @@ public enum PanelRoute: Hashable, Sendable {
         case .lists, .list: .lists
         case .home: .home
         case .notes, .note: .notes
-        case .settings: .settings
+        case .settings, .connect: .settings
         }
     }
 

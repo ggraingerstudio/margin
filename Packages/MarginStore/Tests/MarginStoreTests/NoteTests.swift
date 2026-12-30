@@ -69,6 +69,53 @@ struct NoteTests {
         #expect(try await summary(id)?.openTodos == 2)
     }
 
+    @Test func deletingAToDoLineDeletesItsTask() async throws {
+        let id = UUID()
+        let body = "Trip\n- [ ] Book the train ^abc123"
+        try await log.perform(.addNote(id: id, title: "Lisbon", body: "Trip\nBook the train"))
+        let line = Item.NoteLine(noteID: id, lineID: "abc123")
+        let task = NewItem(text: "Book the train")
+        try await log.perform(.promote(line: line, task, to: Placement(), body: body))
+        #expect(try await openTasks(in: id) == 1)
+        let entry = try await log.perform(.editNote(id, title: "Lisbon", body: "Trip\n"))
+        #expect(try await openTasks(in: id) == 0)
+        // Undo puts back both the line and its task.
+        try await log.undo(entry?.id)
+        #expect(try await openTasks(in: id) == 1)
+        // So does typing the line back, as undo in the text does.
+        try await log.perform(.editNote(id, title: "Lisbon", body: "Trip\n"), remembers: false)
+        try await log.perform(.editNote(id, title: "Lisbon", body: body), remembers: false)
+        #expect(try await openTasks(in: id) == 1)
+    }
+
+    @Test func convertsLinesToANewListWithOneUndo() async throws {
+        let id = UUID()
+        let list = UUID()
+        try await log.perform(.addNote(id: id, title: "Trip", body: "Pack\nBook"))
+        let lines = [
+            NotePromotion(lineID: "aaa111", item: NewItem(text: "Pack")),
+            NotePromotion(lineID: "bbb222", item: NewItem(text: "Book")),
+        ]
+        let body = "- [ ] Pack ^aaa111\n- [ ] Book ^bbb222"
+        let entry = try await log.perform(
+            .promoteLines(note: id, lines, to: Placement(list: list), body: body, newList: "Trip")
+        )
+        let texts = try await database.writer.read {
+            try String.fetchAll(
+                $0,
+                sql: "SELECT text FROM item WHERE listId = ? AND deletedAt IS NULL ORDER BY sortKey",
+                arguments: [list]
+            )
+        }
+        #expect(texts == ["Pack", "Book"])
+        try await log.undo(entry?.id)
+        #expect(try await openTasks(in: id) == 0)
+        let lists = try await database.writer.read {
+            try Int.fetchOne($0, sql: "SELECT count(*) FROM list WHERE id = ? AND deletedAt IS NULL", arguments: [list])
+        }
+        #expect(lists == 0)
+    }
+
     @Test func streamsOneNote() async throws {
         let id = UUID()
         var updates = database.note(id).makeAsyncIterator()
@@ -80,6 +127,16 @@ struct NoteTests {
     private func summary(_ id: UUID) async throws -> NoteSummary? {
         let index = try await database.writer.read { try MarginDatabase.fetchNotesIndex($0) }
         return (index.pinned + index.recent).first { $0.id == id }
+    }
+
+    private func openTasks(in note: UUID) async throws -> Int {
+        try await database.writer.read {
+            try Int.fetchOne(
+                $0,
+                sql: "SELECT count(*) FROM item WHERE noteId = ? AND deletedAt IS NULL",
+                arguments: [note]
+            ) ?? 0
+        }
     }
 
     private func tagCount() async throws -> Int {

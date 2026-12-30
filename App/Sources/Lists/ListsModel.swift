@@ -108,7 +108,7 @@ final class ListsModel {
         self.draft?.isSaved = true
         do {
             let entry = try await commands.perform(.addList(id: draft.id, title: title))
-            toasts.show("List created", undoes: entry?.id)
+            toasts.show("List created", undoes: entry?.id, opens: .list(id: draft.id.uuidString))
             return true
         } catch {
             self.draft = draft

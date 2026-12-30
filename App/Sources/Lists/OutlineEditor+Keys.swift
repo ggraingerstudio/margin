@@ -17,6 +17,9 @@ extension OutlineEditor {
 
     /// Keys in a row, or in a line being added.
     private func handleLineKey(_ event: NSEvent, _ modifiers: NSEvent.ModifierFlags, in field: NSTextView) -> Bool {
+        if focus == .newTask, handleTemplateKey(event.keyCode, modifiers) {
+            return true
+        }
         switch (event.keyCode, modifiers) {
         case (KeyCode.tab, []), (KeyCode.tab, .shift):
             nestFocused(out: modifiers == .shift)
@@ -27,6 +30,10 @@ extension OutlineEditor {
             return deleteBackward()
         default:
             break
+        }
+        if ShortcutStore.shared.matches(.fold, event) {
+            foldFocused()
+            return true
         }
         if modifiers == .command, handleCommand(event.charactersIgnoringModifiers) {
             return true
@@ -77,9 +84,6 @@ extension OutlineEditor {
 
     private func handleCommand(_ key: String?) -> Bool {
         switch key {
-        case ".":
-            foldFocused()
-            return true
         case "v":
             if case let .row(id) = focus, pasteTicket(on: id) {
                 return true

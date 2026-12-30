@@ -87,7 +87,7 @@ struct DestinationButton: View {
                         .lineLimit(1)
                         .frame(maxWidth: 160, alignment: .trailing)
                         .fixedSize()
-                    Image("icon-chevron")
+                    Image(decorative: "icon-chevron")
                         .accessibilityHidden(true)
                 }
                 .padding(.leading, 8)
@@ -105,7 +105,7 @@ struct DestinationButton: View {
             .menuAnchor(isOpen: isMenuOpen)
             .onHover { isHovered = $0 }
             .animation(Motion.hover, value: isLit)
-            .help("Pick a list")
+            .tip("Pick a list")
             .accessibilityLabel("Add to \(list.title)")
             .accessibilityHint("Picks another list")
         }

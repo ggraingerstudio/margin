@@ -3,40 +3,73 @@ import MarginKit
 import MarginStore
 import SwiftUI
 
-/// Every note (Figma 26:2184 and N1.1 51:5529): search, pinned notes as cards, then the rest
-/// with the newest change first.
+/// Every note (Figma 26:2184 and N1.1 51:5529): search, then two even columns: folders (N12) on
+/// the left, and pinned notes as cards, then the rest with the newest change first, on the right.
 struct NotesView: View {
     let model: NotesModel
     let onOpen: (UUID) -> Void
-    let onNewNote: () -> Void
+    /// A new note, in a folder or in none.
+    let onNewNote: (UUID?) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: NoteLayout.sectionGap) {
             HStack(spacing: 10) {
                 PageTitle(title: "Notes", detail: model.count == 1 ? "1 note" : "\(model.count) notes")
-                Button(action: onNewNote) {
+                Button { model.addFolder() } label: { Image(decorative: "icon-folder-plus") }
+                    .buttonStyle(.margin(.icon))
+                    .tip("New folder")
+                    .accessibilityLabel("New folder")
+                Button { onNewNote(nil) } label: {
                     HStack(spacing: 6) {
-                        Image("icon-plus")
+                        Image(decorative: "icon-plus")
                         Text("New note")
                     }
                 }
                 .buttonStyle(.margin(.primary))
-                .help("New note (⌘N)")
-                .keyTarget(.newNote, action: onNewNote)
+                .tip("New note", key: "⌘N")
+                .keyTarget(.newNote) { onNewNote(nil) }
             }
             NotesSearchField(model: model)
-            if let results = model.results {
-                section("Results", notes: results, empty: "Nothing matches “\(model.query)”")
-            } else if let index = model.index {
-                if !index.pinned.isEmpty {
-                    label("Pinned")
-                    pinned(index.pinned)
+            HStack(alignment: .top, spacing: 0) {
+                // No header: the folder icons say what they are.
+                VStack(alignment: .leading, spacing: 8) {
+                    if let folders = model.index?.folders, !folders.isEmpty {
+                        self.folders(folders)
+                    } else {
+                        Text("No folders yet")
+                            .marginText(.small)
+                            .foregroundStyle(Color.Margin.textMuted)
+                            .padding(.horizontal, 8)
+                    }
                 }
-                section("Recent", notes: index.recent, empty: index.pinned.isEmpty ? "No notes yet" : nil)
+                .padding(.trailing, 12)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                VStack(alignment: .leading, spacing: NoteLayout.sectionGap) {
+                    if let results = model.results {
+                        section("Results", notes: results, empty: "Nothing matches “\(model.query)”")
+                    } else if let index = model.index {
+                        if !index.pinned.isEmpty {
+                            label("Pinned")
+                            pinned(index.pinned)
+                        }
+                        section(
+                            "Loose notes",
+                            notes: index.recent,
+                            empty: index.pinned.isEmpty && index.folders.isEmpty ? "No notes yet" : nil
+                        )
+                    }
+                }
+                .padding(.leading, 12)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+            // Half and half, with a line down the middle.
+            .overlay {
+                Rectangle()
+                    .fill(Color.Margin.borderRule)
+                    .frame(width: 1)
             }
         }
         .padding(.horizontal, NotchMetrics.panelPadding)
-        .padding(.bottom, NotchMetrics.panelPadding)
     }
 
     private func pinned(_ notes: [NoteSummary]) -> some View {
@@ -49,11 +82,74 @@ struct NotesView: View {
         }
     }
 
+    private func folders(_ folders: [FolderContents]) -> some View {
+        VStack(alignment: .leading, spacing: NoteLayout.rowGap) {
+            ForEach(folders) { contents in
+                NoteFolderHeader(contents: contents, model: model) { onNewNote($0) }
+                    .keyTarget(.folder(contents.id)) { model.toggleCollapsed(contents.id) }
+                if !model.collapsedFolders.contains(contents.id) {
+                    folderRows(contents.notes)
+                        .padding(.leading, 16)
+                        .padding(.bottom, NoteLayout.folderGap)
+                }
+            }
+        }
+    }
+
+    /// A folder's notes, one line each, to fit the narrow column.
+    private func folderRows(_ notes: [NoteSummary]) -> some View {
+        VStack(spacing: NoteLayout.rowGap) {
+            ForEach(notes) { note in
+                Button { onOpen(note.id) } label: {
+                    Text(note.displayTitle)
+                        .marginText(.small)
+                        .foregroundStyle(Color.Margin.textPrimary)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 8)
+                        .frame(height: NoteLayout.rowHeight)
+                        .tip(note.displayTitle)
+                }
+                .buttonStyle(NoteCardStyle(isRow: true))
+                .keyTarget(.note(note.id), radius: NotchMetrics.cardRadius) { onOpen(note.id) }
+                .draggable(note.id.uuidString) {
+                    Text(note.displayTitle)
+                        .marginText(.small)
+                        .padding(6)
+                }
+                .contextMenu { MoveToFolderMenu(note: note, model: model) }
+            }
+        }
+    }
+
+    private func rows(_ notes: [NoteSummary]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(notes) { note in
+                Button { onOpen(note.id) } label: { NoteRow(note: note) }
+                    .buttonStyle(NoteCardStyle(isRow: true))
+                    .keyTarget(.note(note.id), radius: NotchMetrics.cardRadius) { onOpen(note.id) }
+                    .draggable(note.id.uuidString) {
+                        Text(note.displayTitle)
+                            .marginText(.small)
+                            .padding(6)
+                    }
+                    .contextMenu { MoveToFolderMenu(note: note, model: model) }
+            }
+        }
+    }
+
     @ViewBuilder
     private func section(_ title: String, notes: [NoteSummary], empty: String?) -> some View {
         HStack {
             label(title)
-            if title == "Recent" {
+                .dropDestination(for: String.self) { ids, _ in
+                    guard title == "Loose notes" else { return false }
+                    for id in ids.compactMap(UUID.init(uuidString:)) {
+                        model.move(id, to: nil)
+                    }
+                    return true
+                }
+            if title == "Loose notes" {
                 Text("Sort: edited")
                     .marginText(.small)
                     .foregroundStyle(Color.Margin.textMuted)
@@ -66,13 +162,7 @@ struct NotesView: View {
                 .foregroundStyle(Color.Margin.textMuted)
                 .padding(.horizontal, 8)
         }
-        VStack(spacing: 0) {
-            ForEach(notes) { note in
-                Button { onOpen(note.id) } label: { NoteRow(note: note) }
-                    .buttonStyle(NoteCardStyle(isRow: true))
-                    .keyTarget(.note(note.id), radius: NotchMetrics.cardRadius) { onOpen(note.id) }
-            }
-        }
+        rows(notes)
     }
 
     private func label(_ text: String) -> some View {
@@ -89,12 +179,13 @@ struct NotesView: View {
 
 /// "Search notes, or #tag" (Figma 51:5549). ⌘F puts the cursor here on the Notes page.
 private struct NotesSearchField: View {
+    @Environment(\.marginPalette) private var palette
     @Bindable var model: NotesModel
     @FocusState private var isFocused: Bool
 
     var body: some View {
         HStack(spacing: 10) {
-            Image("icon-search")
+            Image(decorative: "icon-search")
                 .foregroundStyle(Color.Margin.textMuted)
             TextField(
                 "Search",
@@ -104,7 +195,7 @@ private struct NotesSearchField: View {
             .textFieldStyle(.plain)
             .marginText(.body)
             .foregroundStyle(Color.Margin.textPrimary)
-            .tint(Color.Margin.accentHighlighter)
+            .tint(palette.accentColor)
             .focused($isFocused)
             .accessibilityLabel("Search notes")
             Text("⌘F")
@@ -130,9 +221,9 @@ private struct PinnedNoteCard: View {
     let note: NoteSummary
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Image("icon-pin")
+                Image(decorative: "icon-pin")
                     .foregroundStyle(Color.Margin.textMuted)
                     .frame(width: 14, height: 14)
                 Text(note.displayTitle)
@@ -145,11 +236,13 @@ private struct PinnedNoteCard: View {
                 .foregroundStyle(Color.Margin.textMuted)
                 .lineLimit(2, reservesSpace: true)
             Text(note.tags.first.map { "#" + $0 } ?? " ")
+                .accessibilityHidden(note.tags.isEmpty)
                 .marginText(.monoMeta)
                 .foregroundStyle(Color.Margin.textDim)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
+        .padding(.horizontal, 12)
+        .padding(.vertical, NoteLayout.notePadding)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(note.displayTitle), pinned")
     }
@@ -161,7 +254,7 @@ private struct NoteRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: NoteLayout.titleGap) {
                 Text(note.displayTitle)
                     .marginText(.bodyStrong)
                     .foregroundStyle(Color.Margin.textPrimary)
@@ -169,6 +262,7 @@ private struct NoteRow: View {
                     .marginText(.small)
                     .foregroundStyle(Color.Margin.textMuted)
                     .frame(height: 17)
+                    .accessibilityHidden(note.previewLine.isEmpty)
             }
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -194,7 +288,7 @@ private struct NoteRow: View {
             .lineLimit(1)
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 10)
+        .padding(.vertical, NoteLayout.notePadding)
         .overlay(alignment: .bottom) {
             Rectangle().fill(Color.Margin.bgRaised).frame(height: 1)
         }
@@ -202,7 +296,7 @@ private struct NoteRow: View {
     }
 }
 
-private struct NoteCardStyle: ButtonStyle {
+struct NoteCardStyle: ButtonStyle {
     /// A recent note: no fill until hovered.
     var isRow = false
 

@@ -134,6 +134,7 @@ extension Note: @retroactive FetchableRecord, @retroactive MutablePersistableRec
             body: row.decode(forColumn: "body"),
             isPinned: row.decode(forColumn: "pinned"),
             sortKey: row.decode(forColumn: "sortKey"),
+            folderID: row.decode(forColumn: "folderId"),
             record: RecordInfo(row: row)
         )
     }
@@ -143,6 +144,32 @@ extension Note: @retroactive FetchableRecord, @retroactive MutablePersistableRec
         container["title"] = title
         container["body"] = body
         container["pinned"] = isPinned
+        container["sortKey"] = sortKey
+        container["folderId"] = folderID
+        record.encode(to: &container)
+    }
+}
+
+extension NoteFolder: @retroactive TableRecord {}
+extension NoteFolder: @retroactive FetchableRecord, @retroactive MutablePersistableRecord,
+    @retroactive PersistableRecord
+{
+    public static let databaseTableName = "folder"
+
+    public init(row: Row) throws {
+        try self.init(
+            id: row.decode(forColumn: "id"),
+            title: row.decode(forColumn: "title"),
+            datesNotes: row.decode(forColumn: "datesNotes"),
+            sortKey: row.decode(forColumn: "sortKey"),
+            record: RecordInfo(row: row)
+        )
+    }
+
+    public func encode(to container: inout PersistenceContainer) throws {
+        container["id"] = id
+        container["title"] = title
+        container["datesNotes"] = datesNotes
         container["sortKey"] = sortKey
         record.encode(to: &container)
     }

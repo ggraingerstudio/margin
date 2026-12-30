@@ -10,6 +10,8 @@ enum KeyTarget: Hashable {
     case newList
     /// The capture field on Home, and the list's name at the end of it.
     case capture
+    /// "See tomorrow →" on All clear.
+    case allClearNext
     case destination
     /// "Today →" on Up next.
     case trackedList
@@ -28,6 +30,15 @@ enum KeyTarget: Hashable {
     case newNote
     /// The Notes page's search field.
     case noteSearch
+    /// A folder's name on the Notes page: ↵ opens or shuts it.
+    case folder(UUID)
+    /// A folder's •••.
+    case folderMenu(UUID)
+    /// A control on Settings, by name.
+    case setting(String)
+    /// The Search screen's field, and a result under it.
+    case searchField
+    case result(UUID)
 
     var isSection: Bool {
         if case .section = self {
@@ -47,7 +58,7 @@ enum KeyTarget: Hashable {
     /// Where the first arrow press lands on a page with nothing selected.
     fileprivate var isStart: Bool {
         switch self {
-        case .capture, .list, .row, .newTask, .note: true
+        case .capture, .list, .row, .newTask, .note, .searchField: true
         default: false
         }
     }

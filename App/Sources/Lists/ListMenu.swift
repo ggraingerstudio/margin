@@ -31,7 +31,11 @@ extension ListsModel {
         }
         return MenuContent(
             name: list.title,
-            groups: [[track, .init(title: "Rename") { self.startRenaming(list) }]],
+            groups: [[
+                track,
+                .init(title: "Rename") { self.startRenaming(list) },
+                .init(title: "Save as template") { self.saveAsTemplate(list) },
+            ]],
             deletion: .init(name: list.title) { self.delete(list) }
         )
     }
@@ -82,9 +86,10 @@ extension OutlineEditor {
 
 /// Marks the tracked list, in the color of the next task's dot.
 struct TrackedDot: View {
+    @Environment(\.marginPalette) private var palette
     var body: some View {
         Circle()
-            .fill(Color.Margin.accentHighlighter)
+            .fill(palette.accentColor)
             .frame(width: ChinDotMetrics.size, height: ChinDotMetrics.size)
             .accessibilityHidden(true)
     }

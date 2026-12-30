@@ -51,6 +51,12 @@ public actor CommandLog {
         return entry
     }
 
+    /// The newest change `source` made that can still be undone, so a connected app can take
+    /// back its own work without touching the user's.
+    public func latest(by source: Item.Source) -> Entry.ID? {
+        done.last { $0.source == source }?.id
+    }
+
     /// Undoes the latest command, or the one with `id`. Nil if there is nothing to undo.
     @discardableResult
     public func undo(_ id: Entry.ID? = nil) throws -> Entry? {

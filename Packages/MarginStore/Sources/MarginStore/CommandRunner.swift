@@ -21,8 +21,8 @@ struct CommandRunner {
             try insert([item], at: placement)
         case let .stamp(items, placement):
             try insert(items, at: placement)
-        case let .promote(line, item, placement, body):
-            try promote(line, as: item, at: placement, body: body)
+        case .promote, .promoteLines:
+            try runPromote(command)
         case let .editText(id, text):
             try update(item(id)) { $0.text = text }
         case let .setState(id, state):
@@ -36,7 +36,7 @@ struct CommandRunner {
         case let .outdent(id):
             try outdent(item(id))
         case .setDue, .setPriority, .setNotes, .setLink, .makeSection, .addSection, .addList, .renameList, .deleteList,
-             .addNote, .editNote:
+             .addNote, .editNote, .addFolder, .editFolder, .deleteFolder, .moveNote, .addTemplate, .deleteTemplate:
             try runOther(command)
         }
     }
@@ -72,10 +72,14 @@ struct CommandRunner {
         case let .deleteList(id):
             let now = now
             try update(ownList(id)) { $0.record.deletedAt = now }
-        case let .addNote(id, title, body):
-            try addNote(id, title: title, body: body)
+        case let .addNote(id, title, body, folder):
+            try addNote(id, title: title, body: body, folder: folder)
         case let .editNote(id, title, body):
             try editNote(id, title: title, body: body)
+        case .addFolder, .editFolder, .deleteFolder, .moveNote:
+            try runFolder(command)
+        case .addTemplate, .deleteTemplate:
+            try runTemplate(command)
         default:
             try setDetail(command)
         }
@@ -138,7 +142,7 @@ struct CommandRunner {
         }
     }
 
-    private mutating func delete(_ item: Item) throws {
+    mutating func delete(_ item: Item) throws {
         let now = now
         for row in try subtree(of: item) {
             try update(row) { $0.record.deletedAt = now }
@@ -214,7 +218,7 @@ struct CommandRunner {
         try move(item, to: Placement(list: item.listID, parent: parent.parentID, .after(parentID)))
     }
 
-    private mutating func update(_ item: Item, _ change: (inout Item) -> Void) throws {
+    mutating func update(_ item: Item, _ change: (inout Item) -> Void) throws {
         var new = item
         change(&new)
         guard new != item else { return }
@@ -233,7 +237,7 @@ struct CommandRunner {
 
     // MARK: - Lists
 
-    private mutating func addList(_ id: UUID, title: String) throws {
+    mutating func addList(_ id: UUID, title: String) throws {
         // Deleted lists count too: they keep their place for undo.
         let last = try TaskList.order(Column("sortKey").desc).fetchOne(db)
         let list = TaskList(

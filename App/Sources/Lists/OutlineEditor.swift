@@ -63,6 +63,11 @@ final class OutlineEditor {
     var noteEdits: [UUID: String] = [:]
     /// Open in the details while a ticket is being linked.
     var ticketDraft: TicketDraft?
+    /// Every template, for `/` in "Add a task".
+    var templates: [Template] = []
+    var templateHighlight = 0
+    /// What was typed when Esc closed the templates; they stay closed until it changes.
+    var templateDismissedFor: String?
 
     /// The open ••• menu.
     let menu: MenuModel
@@ -79,6 +84,7 @@ final class OutlineEditor {
         self.toasts = toasts
         self.home = home
         self.menu = menu
+        Task { [weak self] in await self?.followTemplates() }
     }
 
     // MARK: - What's on screen
@@ -376,7 +382,10 @@ final class OutlineEditor {
     }
 
     static func short(_ text: String) -> String {
-        text.count > 32 ? text.prefix(30).trimmingCharacters(in: .whitespaces) + "…" : text
+        // Both ends kept, like truncated text everywhere: "Call the…dentist".
+        guard text.count > 32 else { return text }
+        return text.prefix(15).trimmingCharacters(in: .whitespaces) + "…" + text.suffix(15)
+            .trimmingCharacters(in: .whitespaces)
     }
 
     private static let log = Logger(subsystem: "studio.ggrainger.margin", category: "outline")

@@ -99,7 +99,7 @@ flowchart TD
     end
 
     subgraph SettingsPage [Settings]
-        settings["Settings<br/>General · Notch · Connections · About"]
+        settings["Settings<br/>General · Notch · Connections · Permissions · About"]
         connect["Connect an AI app<br/>config · status · permissions"]
         settings --> connect
     end

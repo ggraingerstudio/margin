@@ -34,15 +34,31 @@ public enum Command: Hashable, Sendable {
     /// Makes a to-do from a line in a note, linked to that line. `body` is the note's text
     /// with the line marked as a to-do, saved with it so one undo takes back both.
     case promote(line: Item.NoteLine, NewItem, to: Placement, body: String? = nil)
+    /// Makes to-dos from several lines of a note at once, in order, with one undo for all.
+    /// With `newList`, first adds a list of that title with `placement`'s list id.
+    case promoteLines(note: UUID, [NotePromotion], to: Placement, body: String, newList: String? = nil)
     /// Adds an empty list after the others. The caller picks the id, to open it right away.
     case addList(id: UUID, title: String)
     case renameList(UUID, title: String)
     /// Deletes a list. Its lines go with it, and come back with it on undo.
     case deleteList(UUID)
     /// Adds a note. The caller picks the id, so the editor can keep going while it saves.
-    case addNote(id: UUID, title: String, body: String)
+    case addNote(id: UUID, title: String, body: String, folder: UUID? = nil)
     /// Saves a note's title and text. Its tags follow the `#tags` in the text.
     case editNote(UUID, title: String, body: String)
+    /// Adds a folder for notes after the others (N12). The caller picks the id.
+    case addFolder(id: UUID, title: String)
+    /// Renames a folder, and turns dated titles for its new notes on or off.
+    case editFolder(UUID, title: String, datesNotes: Bool)
+    /// Deletes a folder. Its notes stay, out of any folder, and go back in on undo.
+    case deleteFolder(UUID)
+    /// Puts a note in a folder, or takes it out of its folder with nil.
+    case moveNote(UUID, toFolder: UUID?)
+    /// Saves an outline as a template (GGS-124). The caller picks the id. If another template
+    /// has `command`, a number goes on the end.
+    case addTemplate(id: UUID, name: String, command: String, body: [Template.Line])
+    /// Deletes a template. Lists stamped from it keep their lines.
+    case deleteTemplate(UUID)
 }
 
 public extension NewItem {
@@ -90,6 +106,17 @@ public struct NewItem: Hashable, Sendable {
         self.due = due
         self.priority = priority
         self.children = children
+    }
+}
+
+/// A line of a note made into a to-do by `Command.promoteLines`.
+public struct NotePromotion: Hashable, Sendable {
+    public var lineID: String
+    public var item: NewItem
+
+    public init(lineID: String, item: NewItem) {
+        self.lineID = lineID
+        self.item = item
     }
 }
 

@@ -6,6 +6,7 @@ import SwiftUI
 /// One list: its title, progress and lines, with a field at the end to add more (Figma 25:2059).
 /// Also the page for naming a new list (L1.2). `OutlineEditor` has what the keys do.
 struct ListDetailView: View {
+    @Environment(\.marginPalette) private var palette
     let id: UUID
     @Bindable var model: ListsModel
     /// The dots, for the rows that have one.
@@ -39,12 +40,12 @@ struct ListDetailView: View {
             // One field for both, so it keeps focus when a new list is saved.
             if contents != nil || isDraft {
                 addField
+                templatePicker
             }
         }
         // Full width while empty too, or the list slides in from the middle as it loads.
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, contents == nil && !isDraft ? 0 : NotchMetrics.panelPadding)
-        .padding(.bottom, contents == nil && !isDraft ? 0 : NotchMetrics.panelPadding)
         .task(id: id) {
             await model.follow(id)
             if !Task.isCancelled {
@@ -146,19 +147,19 @@ struct ListDetailView: View {
             } else {
                 PageTitle(title: list.displayTitle, detail: detail(list, progress, skipped: skipped))
             }
-            Button { model.menu.open(id) } label: { Image("icon-more") }
+            Button { model.menu.open(id) } label: { Image(decorative: "icon-more") }
                 .buttonStyle(.margin(.icon))
                 .menuAnchor(isOpen: model.menu.openID == id)
                 .keyTarget(.listMenu(id)) { model.menu.open(id) }
-                .help("More")
+                .tip("More")
                 .accessibilityLabel("More")
         }
     }
 
     private var backButton: some View {
-        Button(action: onBack) { Image("icon-back") }
+        Button(action: onBack) { Image(decorative: "icon-back") }
             .buttonStyle(.margin(.icon))
-            .help("Back")
+            .tip("Back")
             .keyTarget(.back, action: onBack)
             .accessibilityLabel("Back")
     }
@@ -196,7 +197,7 @@ struct ListDetailView: View {
         .overlay(alignment: .topLeading) {
             if let target = editor.drag?.target {
                 Capsule()
-                    .fill(Color.Margin.accentHighlighter)
+                    .fill(palette.accentColor)
                     .frame(height: 2)
                     .padding(.leading, CGFloat(target.depth) * ListMetrics.indent)
                     .offset(y: target.lineY - 1)
@@ -341,6 +342,17 @@ struct ListDetailView: View {
 }
 
 private extension ListDetailView {
+    /// `/` in "Add a task": the templates it could stamp.
+    @ViewBuilder var templatePicker: some View {
+        if let templates = editor.templateMatches {
+            TemplatePicker(
+                templates: templates,
+                highlighted: min(editor.templateHighlight, max(0, templates.count - 1))
+            ) { editor.stamp($0) }
+                .transition(.opacity)
+        }
+    }
+
     func details(_ row: OutlineRow) -> some View {
         TaskDetails(
             item: row.item,
@@ -395,6 +407,7 @@ private enum ListLine: Identifiable {
 
 /// The title while it's being typed (Figma 49:2049).
 private struct TitleField: View {
+    @Environment(\.marginPalette) private var palette
     @Binding var text: String
     let detail: String
     let onSubmit: () -> Void
@@ -405,7 +418,7 @@ private struct TitleField: View {
                 .textFieldStyle(.plain)
                 .marginText(.heading)
                 .foregroundStyle(Color.Margin.textPrimary)
-                .tint(Color.Margin.accentHighlighter)
+                .tint(palette.accentColor)
                 .onSubmit(onSubmit)
                 .frame(height: 19)
             Text(detail)
@@ -421,7 +434,7 @@ private struct TitleField: View {
 private struct EmptyList: View {
     var body: some View {
         VStack(spacing: 6) {
-            Image("icon-lists")
+            Image(decorative: "icon-lists")
                 .accessibilityHidden(true)
             Text("Empty list")
                 .marginText(.bodyStrong)

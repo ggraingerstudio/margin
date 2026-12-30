@@ -115,6 +115,7 @@ Closed, Margin is exactly the notch plus a small chin under it; open, the panel 
 **Open state**
 
 - The panel grows down and out from the notch (about 520 pt wide in the frames; take exact sizes from the "Margin / Size" variables).
+- It grows to fit its page, but stops about two thirds of the way down the display, or at Home's full height if that's more, so Home always shows whole; past that the page scrolls.
 - The dots stay in the chin under the notch, scaled to 1.4×. Hovering the chin swaps them for a small up arrow that closes the panel. With no tasks, the arrow always shows in place of the Margin mark, which moves to the Logo button.
 - Global nav row, 68 px tall in both states: Search (left) · Lists pill · Logo button (Home) · Notes pill · Settings (right). Buttons are 28 px tall with an 8 px radius.
 
@@ -148,6 +149,8 @@ Home is the dashboard: today's date and progress, the capture field, Up next (th
 - A word starting with `/`, `!` or `#` at the end of the field shows what can follow, under the field: commands (`/n`, `/t`, and templates once L4 lands), priorities, or lists matched like `#list`. ↑ ↓ move, ↵ or Tab picks, Esc hides them until the text changes. A picked list is typed as one word (`#Releasev03`). Notes take no priorities or lists, so only `/` suggests there.
 - While text is typed in the field (or it's writing a note), the nav pill it's adding to turns yellow: **Lists** for a to-do, **Notes** for a note.
 - A toast confirms ("Added to Personal · Tomorrow 9:00 · Undo") for 4 s. The field clears and stays focused for the next thought.
+- Clicking a toast, anywhere but Undo, goes to what it's about: the list a task went to, a new list, or a new note. Back returns to the page you were on. Toasts with nothing to go to don't react to the pointer.
+- Tooltips are Margin's own (Figma N10.2): a raised card with the name, then its key in a quieter color. They show after the pointer rests for 0.6 s; moving to the next button shows its tip right away.
 - Parsing runs in `MarginKit` and is locale-aware for dates. Ambiguous text stays text: no field is ever required.
 
 **H2 · Empty and all-done** ([H2.1](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=52-7643), [H2.2](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=52-7817))
@@ -186,6 +189,8 @@ A list is a title and lines; Tab makes a hierarchy and ` ## ` makes a section. F
 - One list is tracked at a time, and its tasks are the notch dots. It is Today until you pick another. A yellow dot marks it on the Lists page.
 - Hovering a list's count ("10/12") shows •••, with Track in notch, Rename and, apart from them, Hold to delete. The list's own page has the same menu.
 - Every ••• opens the same kind of menu, drawn by Margin. A task's has its details, due date, Skip, Nest, Un-nest, Move up, Move down and, apart from them, Hold to delete. A section's has Move up, Move down and Hold to delete section. A short panel grows to fit an open menu.
+- **Long text is cut in the middle**, keeping both ends: "longw…rd", not "longwo…". This holds everywhere text is shortened: rows, titles, tags, pickers, tooltips, toasts and a note's to-do rows.
+- **Popups open toward the middle.** A menu, picker or other popup from something on the left half of the panel opens rightward, lined up with its left edge; from the right half it opens leftward, lined up with its right edge. It never goes past the panel's sides (8 pt clear). This holds for every ••• menu and for the note's `[[` and list pickers.
 - Deleting takes a press of about a second, and the toast can undo it. Today can only be tracked.
 
 **Row rules**
@@ -206,15 +211,17 @@ A note is a title and Markdown text; any line can become a to-do without leaving
 
 | Flow | Behavior | Figma |
 | --- | --- | --- |
-| N1 · Create | "New note" (or ⌘N on the Notes page) → title focused; ↵ or ↓ goes on to the text. Nothing is saved until something is typed. A one-time hint shows ⌘↵ / #tag / [[ until the first time anything is written in a note. Autosaves 300 ms after typing stops, and at once on leaving the note or closing the panel. An existing note opens with the cursor at the end of its text; Esc stops typing (Back is selected), a second Esc closes the panel. On the Notes page, ⌘F searches notes; starting with `#` filters by tag. | [N1.1–N1.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=51-5529) |
-| N2 · Line → to-do | ⌘↵ on a line promotes it to Today: a dot enters the chin (motion E), the line gets a linked checkbox with its list on the right ("→ Today"), and a toast offers Undo. ⌘⇧↵ opens a list picker first. ⌘↵ on a to-do line, or a click on its box, checks it. Checking either copy checks both; editing the task's text leaves the note alone. The line ends with a hidden ` ^id` (Obsidian's block-id form), stored as the item's `noteLineId`, so the Markdown stays portable. The to-do's state wins: undo or redo re-checks the line to match it. | [N2.1–N2.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=51-6117) |
+| N1 · Create | "New note" (or ⌘N on the Notes page) → title focused; ↵ or ↓ goes on to the text. Nothing is saved until something is typed. The toolbar (N10) shows what a note can do, so there's no hint card. Autosaves 300 ms after typing stops, and at once on leaving the note or closing the panel. An existing note opens with the cursor at the end of its text; Esc stops typing (Back is selected), a second Esc closes the panel. On the Notes page, ⌘F searches notes; starting with `#` filters by tag. The Notes page is as wide as an open note (720 pt): under the search field it splits in half, with a line down the middle: folders on the left (no header; each folder's notes one line each), and Pinned cards then **Loose notes** (or search results) on the right. | [N1.1–N1.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=51-5529) |
+| N2 · Line → to-do | ⌘↵ on a line promotes it to Today: a dot enters the chin (motion E), the line gets a linked checkbox with its list on the right ("→ Today"), and a toast offers Undo. ⌘⇧↵ opens a list picker first. ⌘↵ on a to-do line, or a click on its box, checks it. Checking either copy checks both; editing the task's text leaves the note alone. Whole lines are picked in the note's left margin: a six-dot handle shows by the line under the pointer; a click picks that line, dragging or shift-click picks the lines between, and picked lines are tinted whole. A right-click (on picked lines, or any line, which it picks) opens a menu: **Convert to list** (**Convert group to list** for more than one line; only when a line can become a to-do) offers a new list named for the nearest heading above (or the note) and then the existing lists, and makes every line a linked to-do there in one undoable step; **Turn into** Heading / Bullet / Checkbox / Plain text; **Check** / **Uncheck**; **Indent** / **Outdent**; **Copy** (Markdown without to-do ids); **Delete**. In the note, a linked to-do is drawn as a row like a task in a list, on one line ending in "…" when it's long; the one with the caret in it wraps so it can be read and edited. Taking its line out of the note deletes the task too, with a toast to Undo; putting the line back (⌘Z in the text) restores it. Delete at the edge of a linked to-do that still has words does nothing, so its words are deleted first. Once it's empty, Delete or forward delete that would take it out has to be pressed again and held (0.9 s, the same as the menus' Delete): a red bar fills the row and its tag reads "Keep holding…"; letting go early keeps it. The `[[` and list pickers float in their own window under the caret or tag (over it when there's no room under it on the screen), so the panel never cuts them off. The list picker is headed **Lists** (small muted capitals, like Home's section labels). Opened from a to-do's tag, it lists the to-do's own list first, marked "Active list" on the right of its row, then the rest under **Other lists**. A click anywhere in the panel outside the note's text closes an open picker, so a half-typed `[[` doesn't keep its list open. Clicking the line's list tag ("→ Today") opens the list picker on its current list; picking another moves the to-do there (undoable), and the line stays as it is. In its list, the to-do shows a badge with the note's title; clicking it opens the note, and Back comes back. The line ends with a hidden ` ^id` (Obsidian's block-id form), stored as the item's `noteLineId`, so the Markdown stays portable. The to-do's state wins: undo or redo re-checks the line to match it. | [N2.1–N2.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=51-6117) |
 | N3 · Search & tags | Search (nav, or ⌘F in the panel) covers notes and to-dos together with highlighted matches, grouped by type. Starting the query with `#` switches to tag chips. | [N3.1–N3.2](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=51-6592) |
 | N4 · Pin & organize | More menu: Pin, Add tag, Move into a list, Make every line a to-do, Copy link (`margin://note/<id>`), Delete (with Undo). Pinned notes also show on Home. | [N4.1–N4.2](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=51-7005) |
-| N5 · Nested lists | Tab / ⇧Tab indent and outdent bullets, boxes and numbered items, up to 4 levels, with indent guides. ↵ keeps the level; ↵ on an empty item steps out a level, then ends the list. Saved as 2 spaces per level. | To design |
+| N5 · Nested lists | Tab / ⇧Tab indent and outdent bullets and boxes (numbered items with N6), up to 4 levels, taking the items under them along. An item goes at most one level deeper than the one above. Each level steps in 18 pt with its own bullet (• ◦ ▪) and a guide under its parent's bullet. ↵ keeps the level; ↵ on an empty item steps out a level, then ends the list. ⌫ just after the bullet steps out a level, then turns the item back into plain text. A new item shows its bullet at once. Saved as 2 spaces per level. | [N5.1](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=373-1293) |
 | N6 · Formatting | Numbered lists, **bold**, *italic*, ~~strike~~, `code`, quotes, dividers and code blocks, styled live with markers hidden except on the line being edited. ⌘B ⌘I ⌘⇧X ⌘E wrap the selection. Still plain Markdown. | To design |
 | N7 · `/` in a note | `/` at the start of a line lists what it can become (heading, bullet, numbered, box, quote, code, divider, table), filtered as you type; ↵ or Tab picks. | To design |
 | N8 · Tables | `/table` or a `\| a \| b \|` row makes a grid; Tab moves between cells and adds rows. Saved as a GitHub Markdown table. | To design |
 | N9 · Paste & links | Rich text pasted in becomes Markdown (headings, lists, links, bold, italic); ⌘⇧V pastes plain. URLs are clickable. | — |
+| N10 · Toolbar & sidebar | While a note is open the panel widens to 720 pt, and it keeps at least the height the Notes page had (never under 440 pt of screen), so opening a note doesn't shrink it; the toolbar sits at the bottom, and a click in the space above it types at the end of the note. A sidebar on the left lists Pinned, then folders, then **Loose notes**; the open one is highlighted, a click switches notes (saving first) and + starts a new one. Dragging the line beside it sets the sidebar's width (140–320 pt, starting at 216, about 30% of the panel), with the resize cursor on hover; a double-click puts it back, and the width is remembered. A toolbar along the bottom holds Heading, Bullet, Checkbox, Indent, Outdent, Link and Tag on the left and a Make to-do split button (⌘↵, its arrow ⌘⇧↵) on the right. Each button does what its key or marker does, on the line with the caret, and undoes with ⌘Z. The button for the line's kind is highlighted; Indent and Outdent are off when the item can't move. Hovering a button shows its name and key. Replaces N1's one-time hint card; the ••• menu stays in the header. Keys: ⇧⌘L makes the line a checkbox (or back), as in Apple Notes, and `[] ` at the start of a line does too; ⌘K starts a link, or links the picked words to the note with that title. | [N10.1–N10.3](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=375-10178) |
+| N12 · Folders | Notes can go in folders, one folder per note and no folders in folders. Folders show in the sidebar (between Pinned and **Loose notes**, the notes outside any folder) and on the Notes page; a click opens or shuts one, and that's remembered. The folder button, or New Folder on a note's right-click menu, makes one and starts typing its name. A folder's count turns into ••• on hover (or when the arrow keys reach it); it opens the panel's menu with **Rename**, **Date new notes** and **Hold to delete**. Right-click a folder for the same: to rename it, turn **Date New Notes** on or off, or delete it; its notes stay, out of any folder, and the toast's Undo puts them back. + on a hovered folder makes a note in it; in a dated folder the note starts titled with the day ("Mon, Dec 21") and the cursor in its text, and isn't saved until something's typed. Drag a note onto a folder to move it in, or onto **Loose notes** to take it out; a note's right-click menu does the same. Pinned notes show under Pinned only, and go back to their folder when unpinned. | — |
 
 - Open question (GGS-186, decide before N6): keep the title field, or make the first line of the text the title as in Apple Notes and Bear.
 - Editor: a TextKit 2 `NSTextView` wrapped for SwiftUI, with live Markdown styling for headings, bullets, checkboxes, `#tags` and `[[links]]`. The text stays plain Markdown: `## ` markers are hidden, headings are drawn in capitals, `- ` is drawn as a bullet and `- [ ] ` as a box. ↵ continues a list; ↵ on an empty item ends it. `[[` opens a note picker (↑ ↓, ↵ or Tab picks, Esc closes); clicking a link opens that note, or makes one with that title.
@@ -263,20 +270,25 @@ Overdue is checked by a timer set to the next due time, plus on wake and on time
 
 ## Settings & AI connections
 
-Settings is one scrolling panel screen behind the right-hand nav button, grouped into General, Notch and Connections. Figma: [H3.1 Settings](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=52-7985), [H3.2 Connect an AI app](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=52-8215).
+Settings is one scrolling panel screen behind the right-hand nav button (⌘,). Figma: [H3.1 Settings](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=52-7985), [H3.2 Connect an AI app](https://www.figma.com/design/K6eCEtowjaUis7yOXpXHqu/Margin?node-id=52-8215). Groups, top to bottom: General, Appearance, Notch, Shortcuts, Connections, Permissions, Help & feedback, About. Every change applies at once; there is no Save.
 
 | Group | Setting | Default |
 | --- | --- | --- |
-| General | Open Margin shortcut | ⌥Space |
-| General | Quick actions shortcut | ⌥↓ |
-| General | Launch at login | On |
-| General | Show quick actions on hover | On |
-| Notch | Show task dots | On |
-| Notch | Dot style: Focus / Urgency / Fill | Focus (only Focus is required for 1.0) |
-| Notch | Animate changes | On (also off when Reduce Motion is on) |
-| Notch | Show on: main display / display with pointer | Main display |
-| Connections | Claude, ChatGPT, any MCP client | Not connected |
-| About | Version, check for updates, GitHub link, Quit | — |
+| General | Launch at login | On (Off in the App Store build, where Apple requires asking first) |
+| General | Show quick actions on hover (off: ⌥↓ only) | On |
+| General | Show on: main display / display with pointer | Main display |
+| Appearance | Accent: Yellow, Orange, Pink, Purple, Blue, Green (buttons, focus rings, progress, the Today dot) | Yellow |
+| Appearance | Colorless: everything in greys, dots included | Off |
+| Appearance | Animate changes (also off when Reduce Motion is on) | On |
+| Notch | When closed, show: Task dots / Margin logo / Nothing (the notch alone). Hover and ⌥↓ still bring out Quick actions with any choice. | Task dots |
+| Notch | Dot color: Color / Line (only with Task dots). Line draws urgency in one color: solid = overdue, thick ring = next, thin ring = later (Figma 410:3178). Colorless always uses Line | Color |
+| Shortcuts | Every command, with its keys. Click a shortcut, press the new keys; Esc cancels, ⌫ clears it. A combination already in use says by what and isn't taken. "Reset all" puts back the defaults. Open Margin and Quick actions work from anywhere; the rest work in the panel. | See Keyboard |
+| Connections | Claude, ChatGPT, any MCP client: Connect / Connected | Not connected |
+| Permissions | The three switches of each connected app (see MCP server), also on its Connect screen | On / On / Off |
+| Help & feedback | Send feedback (opens the feedback form, GGS-236; until then a new GitHub issue), User manual, Product site | — |
+| About | Version and build, Check for updates (not in the App Store build), GitHub, Privacy policy, Open-source licenses, License (MIT), Quit Margin | — |
+
+Fixed keys that can't be rebound: the arrows, ↵, Esc, Tab and ⇧Tab, ⌫, and typing itself.
 
 **MCP server**
 
@@ -418,7 +430,10 @@ The work is 55 issues across nine milestones in the [Margin project](https://lin
 | M4 · Lists & Notes | L1, L2, L3, L5, N1–N9 | GGS-111, 112, 113, 114, 115, 116, 117, 118, 161, 164, 181–186 |
 | M5 · Notch dots & motion | Ranking engine, chin and row dots, motion A–M, overdue scheduler, panel spring | GGS-119, 120, 121, 122, 123, 162 |
 | M6 · Templates, Settings & MCP | L4, H3.1, MCP server, H3.2 | GGS-124, 125, 126, 127, 163 |
-| M7 · 1.0 release | Release pipeline, Sparkle, accessibility and performance, public name | GGS-99, 128, 129, 130 |
-| Later · post-1.0 | Sharing (L6), ticket lookups, iCloud sync, Windows and Linux | GGS-131, 132, 133, 134, 165 |
+| M7 · 1.0 release (Mac) | Release pipeline, Sparkle, TestFlight and Mac App Store build, desktop Macs without a notch, first-launch tour, accessibility and performance, public name | GGS-99, 128, 129, 130, 232, 234, 235 |
+| M8 · 1.1 iPhone, iPad & widgets | iCloud sync, iOS groundwork, iPhone, iPhone Duo, iPad, widgets | GGS-133, 237, 174, 238, 239, 240 |
+| Later · post-1.0 | Sharing (L6), ticket lookups, Windows and Linux | GGS-131, 132, 134, 165 |
+
+1.0 is the Mac app (MacBook and desktop Macs). It ships two ways: TestFlight then the Mac App Store (sandboxed, no Sparkle), and a signed, notarized download with Sparkle and Homebrew. iPhone, iPad and widgets follow in 1.1.
 
 Cloud-friendly issues (pure `MarginKit`, run on Linux): GGS-106 parser, GGS-119 ranking engine, and the stamping half of GGS-124.

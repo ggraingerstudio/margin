@@ -5,6 +5,7 @@ import SwiftUI
 /// What sits around a row's text: the yellow outline while typing, the hover color, the lines
 /// that show nesting, and the drag handle in the margin.
 struct OutlineLine<Content: View>: View {
+    @Environment(\.marginPalette) private var palette
     let row: OutlineRow
     let editor: OutlineEditor
     let isEditing: Bool
@@ -54,7 +55,7 @@ struct OutlineLine<Content: View>: View {
             }
             .overlay {
                 if isEditing {
-                    shape.strokeBorder(Color.Margin.accentHighlighter)
+                    shape.strokeBorder(palette.accentColor)
                 }
             }
             .overlay(alignment: .leading) {
@@ -89,7 +90,7 @@ struct OutlineLine<Content: View>: View {
     }
 
     private var handle: some View {
-        Image("icon-drag")
+        Image(decorative: "icon-drag")
             .foregroundStyle(Color.Margin.textDim)
             .frame(width: ListMetrics.handleSpace + 4, height: ListMetrics.height(of: row.item))
             .contentShape(Rectangle())
@@ -99,7 +100,7 @@ struct OutlineLine<Content: View>: View {
                     .onChanged { editor.drag(row.id, by: $0.translation, pointerY: $0.location.y) }
                     .onEnded { _ in editor.endDrag() }
             )
-            .help("Drag to move")
+            .tip("Drag to move")
             .accessibilityHidden(true)
     }
 }
@@ -107,8 +108,9 @@ struct OutlineLine<Content: View>: View {
 /// A row's text, which you can click and type in.
 ///
 /// The field is always there but only shows its text while it has the cursor: a plain `Text`
-/// can be crossed out and shortened with "…", which a field can't.
+/// can be crossed out and shortened in the middle with "…", which a field can't.
 struct LineText: View {
+    @Environment(\.marginPalette) private var palette
     let item: Item
     let editor: OutlineEditor
     let style: MarginTextStyle
@@ -116,6 +118,17 @@ struct LineText: View {
     var isCrossedOut = false
     var focus: FocusState<OutlineEditor.Focus?>.Binding
     @Environment(KeySelection.self) private var keys: KeySelection?
+
+    private var rowKind: String {
+        if item.kind == .section {
+            return "Section"
+        }
+        return switch item.state {
+        case .open: "Task"
+        case .done: "Done task"
+        case .skipped: "Skipped task"
+        }
+    }
 
     var body: some View {
         let isEditing = focus.wrappedValue == .row(item.id)
@@ -127,15 +140,18 @@ struct LineText: View {
             .lineLimit(1)
             .opacity(isEditing ? 0 : 1)
             .frame(maxWidth: item.kind == .section ? nil : .infinity, alignment: .leading)
+            // The field over it says the same words, and is the one you can edit.
+            .accessibilityHidden(true)
             .overlay(alignment: .leading) {
                 TextField("", text: Binding { text } set: { editor.setText($0, of: item) })
                     .textFieldStyle(.plain)
                     .marginText(style)
                     .foregroundStyle(isEditing ? color : .clear)
-                    .tint(Color.Margin.accentHighlighter)
+                    .tint(palette.accentColor)
                     .focused(focus, equals: .row(item.id))
                     .onSubmit { editor.openLine(below: item.id) }
-                    .accessibilityLabel(item.text)
+                    // The words are its value; the label says what kind of line it is.
+                    .accessibilityLabel(rowKind)
                     // Room for the next letter before the text behind it widens.
                     .padding(.trailing, item.kind == .section ? -16 : 0)
             }
@@ -162,6 +178,7 @@ struct LineText: View {
 
 /// A task: checkbox, its notch dot if it has one, text, and what there is to know about it.
 struct TaskLine: View {
+    @Environment(\.marginPalette) private var palette
     let item: Item
     let link: ItemLink?
     let editor: OutlineEditor
@@ -195,7 +212,7 @@ struct TaskLine: View {
                 if canNest {
                     Text("tab → nest")
                         .marginText(.monoMeta)
-                        .foregroundStyle(Color.Margin.accentHighlighter)
+                        .foregroundStyle(palette.accentColor)
                         .accessibilityHidden(true)
                 }
             } else {
@@ -254,6 +271,9 @@ struct TaskMeta: View {
         if item.state == .open, case let .mcp(app) = item.source {
             SourceBadge(app: app)
         }
+        if let noteID = item.noteLine?.noteID {
+            NoteBadge(noteID: noteID)
+        }
         if let link {
             TicketChip(link: link)
         }
@@ -263,7 +283,7 @@ struct TaskMeta: View {
             if let due = item.due {
                 Button(action: onEditDue) { dueLabel(due) }
                     .buttonStyle(.plain)
-                    .help("Change due date")
+                    .tip("Change due date")
                     .accessibilityHint("Changes the due date")
             }
         }
@@ -299,11 +319,11 @@ struct RowMenuButton: View {
     let menu: MenuModel
 
     var body: some View {
-        Button { menu.open(item.id) } label: { Image("icon-more") }
+        Button { menu.open(item.id) } label: { Image(decorative: "icon-more") }
             .buttonStyle(.margin(.icon))
             .menuAnchor(isOpen: menu.openID == item.id)
             .keyTarget(.rowMenu(item.id)) { menu.open(item.id) }
-            .help("More")
+            .tip("More")
             .accessibilityLabel("More for \(item.text)")
     }
 }
@@ -320,7 +340,7 @@ struct DoneLine: View {
                 .marginText(.body)
                 .foregroundStyle(Color.Margin.textDim)
                 .lineLimit(1)
-                .help(item.text)
+                .tip(item.text)
             Spacer(minLength: 0)
             if let completedAt = item.completedAt {
                 TimelineView(.explicit([completedAt, completedAt.addingTimeInterval(Self.justNow)])) { context in
@@ -351,12 +371,12 @@ struct SectionLine: View {
     var body: some View {
         HStack(spacing: 10) {
             Button { editor.setFolded(!item.isFolded, item.id) } label: {
-                Image("icon-chevron")
+                Image(decorative: "icon-chevron")
                     .rotationEffect(.degrees(item.isFolded ? -90 : 0))
                     .animation(ListsMotion.rows, value: item.isFolded)
             }
             .buttonStyle(CheckboxStyle())
-            .help(item.isFolded ? "Unfold (⌘.)" : "Fold (⌘.)")
+            .tip(item.isFolded ? "Unfold" : "Fold", key: "⌘.")
             .accessibilityLabel(item.isFolded ? "Unfold \(item.text)" : "Fold \(item.text)")
             LineText(
                 item: item,

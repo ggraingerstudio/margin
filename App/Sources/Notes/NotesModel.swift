@@ -28,18 +28,34 @@ final class NotesModel {
     @ObservationIgnored let database: MarginDatabase
     @ObservationIgnored private let commands: CommandLog
     @ObservationIgnored let toasts: ToastModel
+    /// The panel's one ••• menu, shared with Lists. A folder's opens with its id.
+    @ObservationIgnored let menu: MenuModel
     @ObservationIgnored private var searching: Task<Void, Never>?
 
-    init(database: MarginDatabase, commands: CommandLog, toasts: ToastModel) {
+    init(database: MarginDatabase, commands: CommandLog, toasts: ToastModel, menu: MenuModel) {
         self.database = database
         self.commands = commands
         self.toasts = toasts
+        self.menu = menu
         Task { await follow() }
     }
 
+    /// Every note, in the order the sidebar shows them.
     var all: [NoteSummary] {
-        (index?.pinned ?? []) + (index?.recent ?? [])
+        (index?.pinned ?? []) + (index?.folders ?? []).flatMap(\.notes) + (index?.recent ?? [])
     }
+
+    /// Folders shut in the sidebar and on the Notes page. How they look, so not a command.
+    var collapsedFolders: Set<UUID> = NotesModel.savedCollapsedFolders() {
+        didSet {
+            UserDefaults.standard.set(collapsedFolders.map(\.uuidString), forKey: Self.collapsedFoldersKey)
+        }
+    }
+
+    /// The folder whose name is being typed.
+    var renamingFolder: UUID?
+    /// The folder each new, unsaved note goes in when it's saved.
+    @ObservationIgnored var newNoteFolders: [UUID: UUID] = [:]
 
     var count: Int {
         all.count
@@ -59,11 +75,13 @@ final class NotesModel {
     }
 
     /// A new note's id, for its page. Nothing is saved until something is typed.
-    func newNoteID() -> UUID {
-        if let editor, !editor.isSaved, editor.isEmpty {
+    func newNoteID(in folder: UUID? = nil) -> UUID {
+        if let editor, !editor.isSaved, editor.isEmpty, newNoteFolders[editor.id] == folder {
             return editor.id
         }
-        return UUID()
+        let id = UUID()
+        newNoteFolders[id] = folder
+        return id
     }
 
     /// Leaving the note's page, or closing the panel: saves what's left to save.
@@ -169,8 +187,19 @@ final class NoteEditor {
     var linkPicker: LinkPicker?
     /// ⌘⇧↵: the lists the line could go to.
     var listPicker: ListPicker?
+    /// The `/word` at the start of a line, and what the line could become (N7).
+    var slashPicker: SlashPicker?
+    /// Esc closed the `/` menu that starts here; it stays closed until that `/` goes.
+    var slashDismissedAt: Int?
+    /// The caret's line, for the toolbar (N10).
+    var caretLine = CaretLine()
     /// The to-dos made from its lines, by line id.
     private(set) var todos: [String: NoteTodo] = [:]
+    /// The folder a new note is saved in (N12).
+    private(set) var folderID: UUID?
+    /// The day's date, given as a new note's title by a dated folder. A note with only that
+    /// isn't saved.
+    private(set) var autoTitle: String?
     /// The body's text view, to type into from outside (a picked link).
     @ObservationIgnored weak var textView: NSTextView?
 
@@ -185,7 +214,8 @@ final class NoteEditor {
     }
 
     var isEmpty: Bool {
-        title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (title.isEmpty || title == autoTitle)
             && body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
@@ -201,12 +231,15 @@ final class NoteEditor {
         } catch {
             NotesModel.log.error("Couldn't open the note: \(error.localizedDescription)")
         }
-        isLoaded = true
-        follow()
         guard let note else {
-            // Not saved yet: a new note.
+            // Not saved yet: a new note, maybe in a folder that dates its notes.
+            startNew()
+            isLoaded = true
+            follow()
             return true
         }
+        isLoaded = true
+        follow()
         isSaved = true
         saved = (note.title, note.body)
         title = note.title
@@ -233,6 +266,19 @@ final class NoteEditor {
         }
     }
 
+    /// Files a new note in the folder it was made in, titled with the day if that folder dates
+    /// its notes. Set before the note counts as loaded, so it isn't saved yet.
+    private func startNew() {
+        guard let folder = notes.newNoteFolders[id] else { return }
+        folderID = folder
+        let contents = notes.index?.folders.first { $0.id == folder }
+        if contents?.folder.datesNotes == true {
+            let date = NoteFolder.datedTitle(for: Date(), calendar: .autoupdatingCurrent, locale: .autoupdatingCurrent)
+            autoTitle = date
+            title = date
+        }
+    }
+
     func saveNow() {
         pending?.cancel()
         Task { await save() }
@@ -253,6 +299,13 @@ final class NoteEditor {
         updatedAt = Date()
     }
 
+    /// A title saved from elsewhere, such as an AI app renaming the note. Typing wins here too.
+    func adopt(title new: String) {
+        guard new != title, title == saved.title else { return }
+        saved.title = new
+        title = new
+    }
+
     /// Keeps the note and its to-dos up to date while it's open.
     private func follow() {
         following.forEach { $0.cancel() }
@@ -265,6 +318,7 @@ final class NoteEditor {
                         guard let self else { return }
                         if let note {
                             adopt(body: note.body)
+                            adopt(title: note.title)
                         }
                     }
                 } catch {
@@ -298,13 +352,38 @@ final class NoteEditor {
     private func save() async {
         let current = (title: title, body: body)
         guard current != saved, isSaved || !isEmpty else { return }
+        let kept = Set(NoteText.todoLines(in: current.body).map(\.id))
+        let removed = NoteText.todoLines(in: saved.body).compactMap { kept.contains($0.id) ? nil : todos[$0.id] }
         saved = current
+        if isSaved, !removed.isEmpty {
+            // Its tasks go too: one step ⌘Z and the toast's Undo can take back.
+            await deleteTodos(removed, title: current.title, body: current.body)
+            return
+        }
         let command: Command = isSaved
             ? .editNote(id, title: current.title, body: current.body)
-            : .addNote(id: id, title: current.title, body: current.body)
+            : .addNote(id: id, title: current.title, body: current.body, folder: folderID)
         isSaved = true
         updatedAt = Date()
         await notes.perform(command)
+    }
+}
+
+private extension NoteEditor {
+    /// Saves text with linked to-do lines taken out, which deletes their tasks.
+    func deleteTodos(_ removed: [NoteTodo], title: String, body: String) async {
+        updatedAt = Date()
+        do {
+            let entry = try await notes.performUndoable(.editNote(id, title: title, body: body))
+            let message = removed.count == 1
+                ? "Deleted the to-do from \(removed[0].listTitle)"
+                : "Deleted \(removed.count) to-dos"
+            notes.toasts.show(message, undoes: entry?.id)
+        } catch {
+            NotesModel.log.error("Couldn't save the note: \(error.localizedDescription)")
+            NSSound.beep()
+            notes.toasts.show("Couldn't save the note. Try again.", icon: .none)
+        }
     }
 }
 
@@ -315,6 +394,34 @@ struct ListPicker: Equatable {
     var lists: [TaskList]
     var highlighted = 0
     var caret: CGRect
+    /// The to-do being moved to another list, when its list tag was clicked. Nil when the
+    /// picker makes a new to-do.
+    var moving: UUID?
+
+    /// The headers above rows, by row: "Lists", or the to-do's list first and then "Other lists".
+    var headers: [Int: String] {
+        guard moving != nil else { return [0: "Lists"] }
+        return lists.count > 1 ? [1: "Other lists"] : [:]
+    }
+
+    /// The to-do's own list, first when moving, is marked "Active list".
+    var notes: [Int: String] {
+        moving == nil ? [:] : [0: "Active list"]
+    }
+}
+
+/// What the line a `/` starts could become.
+struct SlashPicker: Equatable {
+    /// Where the `/` is in the body.
+    var start: Int
+    var query: String
+    var items: [NoteSlash.Item]
+    var highlighted = 0
+    var caret: CGRect
+
+    var highlightedItem: NoteSlash.Item? {
+        items.indices.contains(highlighted) ? items[highlighted] : nil
+    }
 }
 
 /// The notes a `[[` being typed could link to.

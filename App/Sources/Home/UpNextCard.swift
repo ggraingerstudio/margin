@@ -86,11 +86,14 @@ struct TodoRow: View {
                     .strikethrough(dot.isFinishing)
                     .foregroundStyle(dot.isFinishing ? Color.Margin.textDim : Color.Margin.textPrimary)
                     .lineLimit(1)
-                    .help(item.text)
+                    .tip(item.text)
             }
             Spacer(minLength: 0)
             if case let .mcp(app) = item.source {
                 SourceBadge(app: app)
+            }
+            if let noteID = item.noteLine?.noteID {
+                NoteBadge(noteID: noteID)
             }
             if let link {
                 TicketChip(link: link)
@@ -115,7 +118,7 @@ struct SourceBadge: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image("icon-spark")
+            Image(decorative: "icon-spark")
                 .accessibilityHidden(true)
             Text("from \(app)")
                 .marginText(.badge)

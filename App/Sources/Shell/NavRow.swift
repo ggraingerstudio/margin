@@ -13,14 +13,14 @@ extension PanelSection {
         }
     }
 
-    /// The key pressed with ⌘ to go here (spec § Keyboard).
-    var shortcutKey: String {
+    /// Its command in Settings → Shortcuts.
+    var command: ShortcutCommand {
         switch self {
-        case .search: "f"
-        case .lists: "1"
-        case .home: "2"
-        case .notes: "3"
-        case .settings: ","
+        case .search: .search
+        case .lists: .goLists
+        case .home: .goHome
+        case .notes: .goNotes
+        case .settings: .settings
         }
     }
 }
@@ -28,6 +28,7 @@ extension PanelSection {
 /// Global nav at the top of the open panel: Search · Lists · Home · Notes · Settings.
 /// Figma 29:2468 ("Top bar") with 28:928 ("Panel / Top Nav") in the middle.
 struct NavRow: View {
+    @Environment(\.marginPalette) private var palette
     let selected: PanelSection
     /// Where Home's field is adding to while it's typed in, shown in yellow.
     var lit: PanelSection?
@@ -52,7 +53,7 @@ struct NavRow: View {
     private func button(_ section: PanelSection) -> some View {
         Button { onSelect(section) } label: { label(section) }
             .buttonStyle(.margin(kind(section)))
-            .help("\(section.title) (⌘\(section.shortcutKey.uppercased()))")
+            .tip(section.title, key: ShortcutStore.shared.label(for: section.command))
             .accessibilityLabel(section.title)
             .keyTarget(.section(section), radius: section == .home ? 12 : Size.radiusMd) { onSelect(section) }
             .accessibilityAddTraits(selected == section ? .isSelected : [])
@@ -69,15 +70,15 @@ struct NavRow: View {
     @ViewBuilder
     private func label(_ section: PanelSection) -> some View {
         switch section {
-        case .search: Image("icon-search")
-        case .settings: Image("icon-settings")
+        case .search: Image(decorative: "icon-search")
+        case .settings: Image(decorative: "icon-settings")
         case .home:
             MarginGlyph()
                 .fill(Color.Margin.textPrimary)
                 .matchedGeometryEffect(id: GlyphID.mark, in: glyphSpace)
         case .lists, .notes:
             if section == lit {
-                Text(section.title).foregroundStyle(Color.Margin.accentHighlighter)
+                Text(section.title).foregroundStyle(palette.accentColor)
             } else {
                 Text(section.title)
             }

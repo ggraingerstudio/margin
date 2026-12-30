@@ -19,12 +19,12 @@ struct ListsView: View {
                 PageTitle(title: "Lists", detail: lists.count == 1 ? "1 list" : "\(lists.count) lists")
                 Button(action: onNewList) {
                     HStack(spacing: 6) {
-                        Image("icon-plus")
+                        Image(decorative: "icon-plus")
                         Text("New list")
                     }
                 }
                 .buttonStyle(.margin(.primary))
-                .help("New list (⌘N)")
+                .tip("New list", key: "⌘N")
                 .keyTarget(.newList, action: onNewList)
             }
             VStack(alignment: .leading, spacing: 14) {
@@ -44,7 +44,6 @@ struct ListsView: View {
             }
         }
         .padding(.horizontal, NotchMetrics.panelPadding)
-        .padding(.bottom, NotchMetrics.panelPadding)
     }
 }
 
@@ -177,7 +176,7 @@ private struct ListCount: View {
             Label(list: list)
                 .opacity(showsMore ? 0 : 1)
                 .overlay(alignment: .trailing) {
-                    Image("icon-more")
+                    Image(decorative: "icon-more")
                         .foregroundStyle(Color.Margin.textPrimary)
                         .frame(width: Size.buttonHeight, height: Size.buttonHeight)
                         .background(
@@ -201,13 +200,14 @@ private struct ListCount: View {
         .buttonStyle(.plain)
         .animation(Motion.hover, value: showsMore)
         .onHover { isHovered = $0 }
-        .help("Track, rename or delete")
+        .tip("Track, rename or delete")
         .accessibilityLabel("\(list.list.title) options, \(list.done) of \(list.total) done")
     }
 }
 
 /// The title of a card while it's being renamed. Clicking away saves it.
 private struct RenameField: View {
+    @Environment(\.marginPalette) private var palette
     let list: TaskList
     let model: ListsModel
     @FocusState private var isFocused: Bool
@@ -221,7 +221,7 @@ private struct RenameField: View {
         .textFieldStyle(.plain)
         .marginText(.bodyStrong)
         .foregroundStyle(Color.Margin.textPrimary)
-        .tint(Color.Margin.accentHighlighter)
+        .tint(palette.accentColor)
         .focused($isFocused)
         .onSubmit { model.finishRenaming(list) }
         .onAppear { isFocused = true }
@@ -236,6 +236,7 @@ private struct RenameField: View {
 
 /// How much of a list is done (Figma "Progress ring" 26:2176).
 struct ProgressRing: View {
+    @Environment(\.marginPalette) private var palette
     let value: Double
 
     var body: some View {
@@ -246,7 +247,7 @@ struct ProgressRing: View {
             Circle()
                 .inset(by: 1.75)
                 .trim(from: 0, to: value)
-                .stroke(Color.Margin.accentHighlighter, lineWidth: 3.5)
+                .stroke(palette.accentColor, lineWidth: 3.5)
                 .rotationEffect(.degrees(-90))
         }
         .frame(width: 28, height: 28)

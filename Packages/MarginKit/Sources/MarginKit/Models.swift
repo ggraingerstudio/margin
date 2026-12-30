@@ -226,6 +226,8 @@ public struct Note: Identifiable, Hashable, Codable, Sendable {
     public var body: String
     public var isPinned: Bool
     public var sortKey: String
+    /// The folder it's in (N12). Nil when it's in none.
+    public var folderID: UUID?
     public var record: RecordInfo
 
     public init(
@@ -234,6 +236,7 @@ public struct Note: Identifiable, Hashable, Codable, Sendable {
         body: String = "",
         isPinned: Bool = false,
         sortKey: String,
+        folderID: UUID? = nil,
         record: RecordInfo
     ) {
         self.id = id
@@ -241,7 +244,40 @@ public struct Note: Identifiable, Hashable, Codable, Sendable {
         self.body = body
         self.isPinned = isPinned
         self.sortKey = sortKey
+        self.folderID = folderID
         self.record = record
+    }
+}
+
+/// A group of notes (spec N12), such as "Standups". Folders hold notes, not other folders.
+public struct NoteFolder: Identifiable, Hashable, Codable, Sendable {
+    public var id: UUID
+    public var title: String
+    /// New notes in it are titled with the day they're made, e.g. "Mon, Dec 21".
+    public var datesNotes: Bool
+    public var sortKey: String
+    public var record: RecordInfo
+
+    public init(
+        id: UUID = UUID(),
+        title: String,
+        datesNotes: Bool = false,
+        sortKey: String,
+        record: RecordInfo
+    ) {
+        self.id = id
+        self.title = title
+        self.datesNotes = datesNotes
+        self.sortKey = sortKey
+        self.record = record
+    }
+
+    /// A dated note's title: the day, short, in the user's language. "Mon, Dec 21".
+    public static func datedTitle(for date: Date, calendar: Calendar, locale: Locale) -> String {
+        var style = Date.FormatStyle(date: .omitted, time: .omitted, locale: locale, calendar: calendar)
+            .weekday(.abbreviated).month(.abbreviated).day()
+        style.timeZone = calendar.timeZone
+        return date.formatted(style)
     }
 }
 

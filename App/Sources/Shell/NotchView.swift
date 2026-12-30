@@ -35,6 +35,11 @@ final class NotchModel {
     let toasts = ToastModel()
     /// Height of the open panel. Follows the showing screen's content.
     var openHeight: CGFloat = 320
+    /// Width of the open panel: wider while a note shows, for its sidebar (N10).
+    var openWidth: CGFloat = Size.panelWidth
+    /// The least height of an open note's screen: as tall as the Notes page was, so opening
+    /// a note doesn't shrink the panel.
+    var noteScreenHeight: CGFloat = NotchMetrics.noteMinScreenHeight
 
     init(geometry: NotchGeometry) {
         self.geometry = geometry
@@ -50,6 +55,8 @@ struct NotchView: View {
     let home: HomeModel
     let lists: ListsModel
     let notes: NotesModel
+    let connections: ConnectionsModel
+    let search: SearchModel
     /// Clicking the notch or chin: opens the closed panel, closes the open one.
     let onTapNotch: () -> Void
     let onPick: (PanelSection) -> Void
@@ -61,7 +68,19 @@ struct NotchView: View {
     /// Links the chin's mark and the logo button's, so the mark travels between them.
     @Namespace private var glyphSpace
     @State private var isChinHovered = false
-    @AppStorage(ShellPreferences.showTaskDotsKey) private var showsTaskDots = true
+    @AppStorage(ShellPreferences.notchIdleKey) private var idle = NotchIdle.dots
+    @AppStorage(ShellPreferences.accentKey) private var accent = MarginAccent.yellow
+    @AppStorage(ShellPreferences.colorlessKey) private var isColorless = false
+    @AppStorage(ShellPreferences.lineDotsKey) private var prefersLineDots = false
+
+    private var showsTaskDots: Bool {
+        idle == .dots
+    }
+
+    /// With "Nothing", the closed notch is only the notch: no chin until something comes out.
+    private var showsClosedChin: Bool {
+        model.showsChin && (idle != .nothing || model.isOpen || model.showsQuickActions)
+    }
 
     /// Empty when there are no tasks or the setting is off; the chin then shows the Margin mark.
     private var dots: [ShownDot] {
@@ -101,7 +120,7 @@ struct NotchView: View {
                         .animation(Motion.hover, value: model.isBackdropBlack)
                 }
                 .frame(width: chinWidth, height: metrics.chinHeight)
-                .scaleEffect(x: model.showsChin ? 1 : 0.7, y: model.showsChin ? 1 : 0, anchor: .top)
+                .scaleEffect(x: showsClosedChin ? 1 : 0.7, y: showsClosedChin ? 1 : 0, anchor: .top)
                 .offset(y: notch.height)
 
             if !dots.isEmpty {
@@ -119,7 +138,7 @@ struct NotchView: View {
 
             // With no tasks the chin shows the Margin mark.
             // While Quick actions or the panel are out, the mark lives on the logo button instead.
-            if dots.isEmpty, !model.showsQuickActions, !model.isOpen {
+            if dots.isEmpty, idle != .nothing, !model.showsQuickActions, !model.isOpen {
                 MarginGlyph()
                     .fill(Color.Margin.textPrimary)
                     .matchedGeometryEffect(id: GlyphID.mark, in: glyphSpace)
@@ -188,6 +207,10 @@ struct NotchView: View {
                         ScrollViewReader { scroller in
                             ScrollView(.vertical) {
                                 screen(scroller)
+                                    .environment(\.noteLinks, NoteLinks(
+                                        title: { id in notes.all.first { $0.id == id }?.title },
+                                        open: { model.router.push(.note(id: $0.uuidString)) }
+                                    ))
                                     .onGeometryChange(for: CGFloat.self, of: \.size.height, action: onScreenHeight)
                                     .id(model.router.current)
                                     .transition(.opacity)
@@ -195,6 +218,8 @@ struct NotchView: View {
                             }
                             .scrollBounceBehavior(.basedOnSize)
                             .scrollIndicators(.never)
+                            // Pages scroll under a margin as wide as the sides, never right up to the edge.
+                            .padding(.bottom, NotchMetrics.scrollBottomInset)
                             .onChange(of: model.keys.selected) { _, new in
                                 guard let new, !new.isSection else { return }
                                 if model.keys.stops[new] != nil {
@@ -212,7 +237,7 @@ struct NotchView: View {
                         }
                         .animation(Motion.hover, value: model.router.current)
                     }
-                    .frame(width: model.geometry.openFrame(height: model.openHeight).width)
+                    .frame(width: model.geometry.openFrame(height: model.openHeight, width: model.openWidth).width)
                     .padding(.top, notch.height + metrics.chinHeight)
                     .frame(height: model.openHeight, alignment: .top)
                     .tracksKeyTargets(model.keys)
@@ -224,9 +249,7 @@ struct NotchView: View {
                     .overlayPreferenceValue(MenuAnchor.self) { anchor in
                         MenuOverlay(
                             anchor: anchor,
-                            content: lists.menu.openID == HomeModel.destinationMenuID
-                                ? home.destinationMenu
-                                : lists.menuContent,
+                            content: MenuContent.open(lists: lists, home: home, notes: notes),
                             menu: lists.menu,
                             top: notch.height + metrics.chinHeight,
                             onClose: { lists.menu.close() },
@@ -243,15 +266,26 @@ struct NotchView: View {
             .mask(alignment: .top) { panelBody }
 
             if model.isOpen, let toast = model.toasts.current {
-                ToastView(toast: toast, onUndo: onUndo)
-                    .offset(y: model.openHeight + ToastMetrics.gap)
-                    .transition(ToastTransition())
-                    .id(toast.id)
+                ToastView(toast: toast, onUndo: onUndo) { route in
+                    model.toasts.dismiss()
+                    // On top of where you are, so Back comes back here.
+                    model.router.push(route)
+                }
+                .offset(y: model.openHeight + ToastMetrics.gap)
+                .transition(ToastTransition())
+                .id(toast.id)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Margin")
+        .environment(\.marginPalette, MarginPalette(
+            accent: accent,
+            isColorless: isColorless,
+            prefersLineDots: prefersLineDots
+        ))
+        // Long text keeps both ends: "longw…rd", not "longwo…" (spec: Text).
+        .truncationMode(.middle)
     }
 
     static let screenID = "screen"
@@ -279,16 +313,30 @@ struct NotchView: View {
             NotesView(
                 model: notes,
                 onOpen: { model.router.push(.note(id: $0.uuidString)) },
-                onNewNote: { model.router.push(.note(id: notes.newNoteID().uuidString)) }
+                onNewNote: { model.router.push(.note(id: notes.newNoteID(in: $0).uuidString)) }
             )
         case let .note(id):
             NoteView(
                 editor: notes.open(UUID(uuidString: id) ?? UUID()),
                 model: notes,
+                minHeight: model.noteScreenHeight,
                 onBack: { model.router.back() },
-                onOpenNote: { model.router.push(.note(id: $0.uuidString)) }
+                onOpenNote: { model.router.push(.note(id: $0.uuidString)) },
+                onSwitchNote: { model.router.go(to: .note(id: $0.uuidString)) },
+                onNewNote: { model.router.go(to: .note(id: notes.newNoteID(in: $0).uuidString)) }
             )
             .id(id)
+        case .search:
+            SearchView(
+                model: search,
+                onOpenNote: { model.router.push(.note(id: $0.uuidString)) },
+                onOpenList: { model.router.push(.list(id: $0.uuidString)) }
+            )
+        case .settings:
+            SettingsView(onConnect: { model.router.push(.connect(client: $0.rawValue)) }, connections: connections)
+        case let .connect(client):
+            ConnectView(kind: AIClient(rawValue: client) ?? .other, model: connections) { model.router.back() }
+                .id(client)
         default:
             PanelPlaceholder(router: model.router) { model.router.back() }
         }
@@ -299,7 +347,8 @@ struct NotchView: View {
         PanelShape(bottomRadius: model.isOpen ? metrics.panelRadius : metrics.notchRadius)
             .fill(Color.Margin.bgNotch)
             .frame(
-                width: model.isOpen ? model.geometry.openFrame(height: model.openHeight).width : closedBodyWidth,
+                width: model.isOpen ? model.geometry.openFrame(height: model.openHeight, width: model.openWidth)
+                    .width : closedBodyWidth,
                 height: model.isOpen ? model.openHeight : notch.height
             )
     }
@@ -368,6 +417,13 @@ enum NotchMetrics {
     /// Cards inside the panel. The panel's corner less the padding, so the two curves share a
     /// center and the gap between them stays even all the way around.
     static let cardRadius = panelRadius - panelPadding
+    /// The open panel while a note shows: room for the notes sidebar (Figma N10.1 375:10178).
+    static let notePanelWidth: CGFloat = 720
+    /// An open note's screen is never shorter than this, so there's room to write.
+    static let noteMinScreenHeight: CGFloat = 440
+    /// Room between where a page scrolls out of sight and the panel's bottom edge: the same
+    /// as at its sides, so pages don't pad their own bottoms.
+    static let scrollBottomInset: CGFloat = panelPadding
     /// Side padding inside the open panel (Figma 24:1816).
     static let panelPadding: CGFloat = 16
     /// Hardware notch bottom corners on current MacBooks.

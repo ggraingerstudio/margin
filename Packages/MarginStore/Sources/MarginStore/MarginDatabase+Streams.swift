@@ -17,6 +17,8 @@ public struct NoteSummary: Identifiable, Hashable, Sendable, FetchableRecord {
     /// The first 400 characters of the body, enough to skip a heading or two.
     public var preview: String
     public var isPinned: Bool
+    /// The folder it's in, if any (N12).
+    public var folderID: UUID?
     public var updatedAt: Date
     /// Its tags, without the `#`: the oldest first, then by name.
     public var tags: [String]
@@ -28,6 +30,7 @@ public struct NoteSummary: Identifiable, Hashable, Sendable, FetchableRecord {
         title = try row.decode(forColumn: "title")
         preview = try row.decode(forColumn: "preview")
         isPinned = try row.decode(forColumn: "pinned")
+        folderID = row["folderId"]
         updatedAt = try row.decode(forColumn: "updatedAt")
         let tags: String? = row["tags"]
         // A tab can't be in a tag, so it separates them.
@@ -55,10 +58,23 @@ public struct NoteTodo: Hashable, Sendable {
 }
 
 public struct NotesIndex: Hashable, Sendable {
-    /// In the user's order.
+    /// In the user's order, whatever folder they're in.
     public var pinned: [NoteSummary]
-    /// Everything else, newest change first.
+    /// Folders in the user's order, each with its notes, newest change first (N12). Pinned
+    /// notes show under `pinned` only, and go back to their folder when unpinned.
+    public var folders: [FolderContents] = []
+    /// The rest, in no folder, newest change first.
     public var recent: [NoteSummary]
+}
+
+/// A folder and the notes in it.
+public struct FolderContents: Identifiable, Hashable, Sendable {
+    public var folder: NoteFolder
+    public var notes: [NoteSummary]
+
+    public var id: UUID {
+        folder.id
+    }
 }
 
 public extension MarginDatabase {
@@ -149,13 +165,44 @@ extension MarginDatabase {
     }
 
     static func fetchNotesIndex(_ db: Database) throws -> NotesIndex {
-        try NotesIndex(pinned: fetchNotes(db, pinned: true), recent: fetchNotes(db, pinned: false))
+        let liveFolders = "(SELECT id FROM folder WHERE deletedAt IS NULL)"
+        let folders = try NoteFolder.filter(Column("deletedAt") == nil).order(Column("sortKey"), Column("id"))
+            .fetchAll(db)
+        let filed = try fetchNoteSummaries(
+            db,
+            where: "pinned = 0 AND folderId IN \(liveFolders)",
+            order: "updatedAt DESC"
+        )
+        let byFolder = Dictionary(grouping: filed) { $0.folderID }
+        return try NotesIndex(
+            pinned: fetchNotes(db, pinned: true),
+            folders: folders.map { FolderContents(folder: $0, notes: byFolder[$0.id] ?? []) },
+            recent: fetchNoteSummaries(
+                db,
+                where: "pinned = 0 AND (folderId IS NULL OR folderId NOT IN \(liveFolders))",
+                order: "updatedAt DESC"
+            )
+        )
     }
 
     /// Pinned notes in the user's order, or the others with the newest change first.
     static func fetchNotes(_ db: Database, pinned: Bool, limit: Int = -1) throws -> [NoteSummary] {
+        try fetchNoteSummaries(
+            db,
+            where: "pinned = \(pinned ? 1 : 0)",
+            order: pinned ? "sortKey" : "updatedAt DESC",
+            limit: limit
+        )
+    }
+
+    private static func fetchNoteSummaries(
+        _ db: Database,
+        where condition: String,
+        order: String,
+        limit: Int = -1
+    ) throws -> [NoteSummary] {
         try NoteSummary.fetchAll(db, sql: """
-        SELECT id, title, substr(body, 1, 400) AS preview, pinned, updatedAt,
+        SELECT id, title, substr(body, 1, 400) AS preview, pinned, folderId, updatedAt,
             (SELECT group_concat(name, char(9)) FROM (
                 SELECT tag.name FROM noteTag JOIN tag ON tag.id = noteTag.tagId
                 WHERE noteTag.noteId = note.id AND noteTag.deletedAt IS NULL
@@ -166,9 +213,9 @@ extension MarginDatabase {
                     AND item.state = 'open' AND item.kind = 'task'
             ) AS openTodos
         FROM note
-        WHERE deletedAt IS NULL AND pinned = ?
-        ORDER BY \(pinned ? "sortKey" : "updatedAt DESC"), id LIMIT ?
-        """, arguments: [pinned, limit])
+        WHERE deletedAt IS NULL AND \(condition)
+        ORDER BY \(order), id LIMIT ?
+        """, arguments: [limit])
     }
 
     static func fetchLinks(_ db: Database, of items: [UUID]) throws -> [UUID: ItemLink] {
