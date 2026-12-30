@@ -23,8 +23,11 @@ final class MenuBarItem: NSObject {
         super.init()
 
         if let button = statusItem.button {
-            let image = NSImage(systemSymbolName: "ellipsis.circle", accessibilityDescription: "Margin")
+            // The Margin logo (Figma: Logo / Menu Bar Template), drawn as a template so macOS
+            // tints it for light, dark and highlighted menu bars.
+            let image = NSImage(named: "menubar-glyph")
             image?.isTemplate = true
+            image?.accessibilityDescription = "Margin"
             button.image = image
             button.toolTip = "Margin"
         }
