@@ -49,6 +49,13 @@ and the sandboxed bridge reaching it. Quit Margin first; they share a bundle ID.
    TestFlight and can change before review.
 5. **API key**: Users and Access → Integrations → App Store Connect API → generate a key with
    App Manager access. Keep the `.p8` outside the repo.
+6. **Certificates**: Xcode → Settings → Accounts → your team → Manage Certificates → + for
+   Apple Development, Apple Distribution and Mac Installer Distribution. If
+   `security find-identity -v -p codesigning` lists none as valid, install Apple's current
+   intermediate (apple.com/certificateauthority → Worldwide Developer Relations G3).
+7. **First export without the key**: an App Manager key can't create provisioning profiles,
+   so run `scripts/release-appstore.sh --no-upload` once with the `ASC_*` variables unset.
+   Xcode then uses your signed-in account to make the profiles. After that the key works.
 
 ## Each TestFlight build
 
