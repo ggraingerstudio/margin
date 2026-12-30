@@ -1,0 +1,24 @@
+name: Probe
+on:
+  push:
+    branches: [claude/project-thread-x04wjh]
+jobs:
+  probe:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }
+      - run: brew install xcodegen && make project
+      - name: Build
+        run: |
+          set -o pipefail
+          for c in Debug Release; do
+          xcodebuild build -project Margin.xcodeproj -scheme Margin -configuration $c -destination 'platform=macOS' -derivedDataPath build/DerivedData CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= 2>&1 | grep -E 'error|warning: |BUILD|\*\*' ; done
+      - name: Probe
+        if: always()
+        timeout-minutes: 25
+        run: bash .probe/probe.sh 2>&1 | tee -a probe-out.log; mkdir -p probe-out; mv probe-out.log probe-out/log.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: probe, path: probe-out }
