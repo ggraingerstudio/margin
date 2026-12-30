@@ -211,7 +211,9 @@ struct SettingsView: View {
             RowDivider()
             SettingsRow(title: "Open-source licenses", also: ["credits", "acknowledgements", "notices"]) {
                 SettingsButton(title: "Open", target: .setting("licenses"), leavesApp: true) {
-                    if let licenses = AppInfo.licenses { open(licenses) }
+                    if let licenses = AppInfo.licenses {
+                        open(licenses)
+                    }
                 }
             }
             RowDivider()
