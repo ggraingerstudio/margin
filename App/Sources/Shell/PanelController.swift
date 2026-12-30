@@ -149,6 +149,12 @@ final class PanelController {
                 self.model.isOpen = true
             }
             installOpenMonitors()
+            // Margin never becomes the active app, so tell VoiceOver its window has the keyboard.
+            NSAccessibility.post(element: panel, notification: .focusedWindowChanged)
+            NSAccessibility.post(element: panel, notification: .announcementRequested, userInfo: [
+                .announcement: "Margin, \(model.router.current.section.title)",
+                .priority: NSAccessibilityPriorityLevel.high.rawValue,
+            ])
         }
     }
 

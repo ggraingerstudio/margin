@@ -89,6 +89,8 @@ final class NotePopoverWindow {
         window.isReleasedWhenClosed = false
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         window.contentView = host
+        window.title = "Suggestions"
+        window.setAccessibilityTitle("Suggestions")
     }
 
     func update(_ placement: NotePopover.Placement?, editor: NoteEditor) {
@@ -183,6 +185,11 @@ private final class PopoverHostingView: NSHostingView<AnyView> {
 
 /// Clicks go to its rows without it becoming the key window.
 private final class PopoverPanel: NSPanel {
+    /// Not "system dialog", which VoiceOver calls a borderless panel by default.
+    override func accessibilitySubrole() -> NSAccessibility.Subrole? {
+        .floatingWindow
+    }
+
     override var canBecomeKey: Bool {
         false
     }

@@ -21,7 +21,7 @@ struct AddTaskField: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: isInsertion ? Size.radiusMd : NotchMetrics.cardRadius)
         HStack(spacing: isInsertion ? 10 : 8) {
-            Image("icon-plus")
+            Image(decorative: "icon-plus")
                 .foregroundStyle(Color.Margin.textMuted)
                 .accessibilityHidden(true)
             TextField(
@@ -35,6 +35,8 @@ struct AddTaskField: View {
             .foregroundStyle(Color.Margin.textPrimary)
             .tint(palette.accentColor)
             .focused(focus, equals: field)
+            .accessibilityLabel("Add a task")
+            .accessibilityHint("Type slash for templates")
             .highlightsCapture(preview, in: text, isFocused: isFocused)
             .onSubmit(onSubmit)
             if let summary = preview.summary {

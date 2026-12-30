@@ -60,7 +60,7 @@ struct NoteToolbar: View {
         isEnabled: Bool = true,
         action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) { Image("icon-note-" + icon) }
+        Button(action: action) { Image(decorative: "icon-note-" + icon) }
             .buttonStyle(.margin(.icon))
             .overlay {
                 if isOn {
@@ -73,6 +73,8 @@ struct NoteToolbar: View {
             .opacity(isEnabled ? 1 : 0.3)
             .focusable(false)
             .tip(name, key: key, edge: .top)
+            .accessibilityLabel(name)
+            .accessibilityAddTraits(isOn ? .isSelected : [])
             .accessibilityLabel(name)
             .accessibilityAddTraits(isOn ? .isSelected : [])
     }
@@ -90,7 +92,7 @@ private struct MakeTodoButton: View {
         HStack(spacing: 0) {
             Button { action(false) } label: {
                 HStack(spacing: 6) {
-                    Image("icon-note-todo")
+                    Image(decorative: "icon-note-todo")
                     Text(isTodo ? "Check it off" : "Make to-do")
                         .foregroundStyle(Color.Margin.textPrimary)
                     Text("⌘↵")
@@ -107,7 +109,7 @@ private struct MakeTodoButton: View {
             .tip(isTodo ? "Check it off" : "Make it a to-do in Today", key: "⌘↵", edge: .top)
             Rectangle().fill(Color.Margin.borderRule).frame(width: 1, height: 28)
             Button { action(true) } label: {
-                Image("icon-note-chevron")
+                Image(decorative: "icon-note-chevron")
                     .frame(width: 24, height: 28)
                     .background(hovered == .arrow ? Color.Margin.stateHover : .clear)
                     .contentShape(Rectangle())

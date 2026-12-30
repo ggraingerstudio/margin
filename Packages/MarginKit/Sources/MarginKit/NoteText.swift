@@ -260,6 +260,13 @@ public enum NoteText {
 
     /// A line without its leading Markdown and link brackets.
     private static func plain(_ line: String) -> String {
+        // A table's `| --- |` says nothing; its rows read as their cells.
+        if NoteTable.isDivider(line) {
+            return ""
+        }
+        if NoteTable.isRow(line) {
+            return NoteTable.cells(line).filter { !$0.isEmpty }.joined(separator: " · ")
+        }
         var text = line
         for pattern in [heading, checkbox, bullet, todoID] {
             text = pattern.stringByReplacingMatches(

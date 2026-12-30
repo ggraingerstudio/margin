@@ -118,7 +118,7 @@ struct SourceBadge: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image("icon-spark")
+            Image(decorative: "icon-spark")
                 .accessibilityHidden(true)
             Text("from \(app)")
                 .marginText(.badge)

@@ -66,11 +66,11 @@ struct ToastView: View {
         HStack(spacing: 10) {
             switch toast.icon {
             case .check:
-                Image("icon-check")
+                Image(decorative: "icon-check")
                     .foregroundStyle(Color.Margin.statusOnline)
                     .accessibilityHidden(true)
             case .undo:
-                Image("icon-undo")
+                Image(decorative: "icon-undo")
                     .foregroundStyle(Color.Margin.textMuted)
                     .accessibilityHidden(true)
             case .none:

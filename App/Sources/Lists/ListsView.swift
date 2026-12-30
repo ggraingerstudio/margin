@@ -19,7 +19,7 @@ struct ListsView: View {
                 PageTitle(title: "Lists", detail: lists.count == 1 ? "1 list" : "\(lists.count) lists")
                 Button(action: onNewList) {
                     HStack(spacing: 6) {
-                        Image("icon-plus")
+                        Image(decorative: "icon-plus")
                         Text("New list")
                     }
                 }
@@ -176,7 +176,7 @@ private struct ListCount: View {
             Label(list: list)
                 .opacity(showsMore ? 0 : 1)
                 .overlay(alignment: .trailing) {
-                    Image("icon-more")
+                    Image(decorative: "icon-more")
                         .foregroundStyle(Color.Margin.textPrimary)
                         .frame(width: Size.buttonHeight, height: Size.buttonHeight)
                         .background(

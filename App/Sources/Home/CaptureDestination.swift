@@ -87,7 +87,7 @@ struct DestinationButton: View {
                         .lineLimit(1)
                         .frame(maxWidth: 160, alignment: .trailing)
                         .fixedSize()
-                    Image("icon-chevron")
+                    Image(decorative: "icon-chevron")
                         .accessibilityHidden(true)
                 }
                 .padding(.leading, 8)

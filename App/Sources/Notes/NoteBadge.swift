@@ -23,7 +23,7 @@ struct NoteBadge: View {
         if let title = links.title(noteID) {
             Button { links.open(noteID) } label: {
                 HStack(spacing: 5) {
-                    Image("icon-note")
+                    Image(decorative: "icon-note")
                         .resizable()
                         .frame(width: 12, height: 12)
                         .accessibilityHidden(true)

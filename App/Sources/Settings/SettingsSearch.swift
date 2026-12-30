@@ -38,7 +38,7 @@ struct SettingsSearchField: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image("icon-search")
+            Image(decorative: "icon-search")
                 .foregroundStyle(Color.Margin.textMuted)
             TextField(
                 "Search settings",

@@ -78,7 +78,7 @@ struct NoteView: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            Button(action: onBack) { Image("icon-back") }
+            Button(action: onBack) { Image(decorative: "icon-back") }
                 .buttonStyle(.margin(.icon))
                 .tip("Back")
                 .keyTarget(.back, action: onBack)
