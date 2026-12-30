@@ -37,5 +37,15 @@ case "toggle":
         print("open \(i):", ok ? "\((ContinuousClock.now - t))" : "timeout")
         usleep(1_200_000); key(49, .maskAlternate); usleep(1_200_000)
     }
+case "type":
+    for ch in args[2] {
+        let u = Array(String(ch).utf16)
+        for down in [true, false] { let e = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down)!; e.flags = []; e.keyboardSetUnicodeString(stringLength: u.count, unicodeString: u); e.post(tap: .cghidEventTap) }
+        usleep(args.count > 3 ? UInt32(args[3])! : 25000)
+    }
+case "quit": print("terminate", app.terminate())
+    let t = ContinuousClock.now
+    while !app.isTerminated, ContinuousClock.now - t < .seconds(8) { RunLoop.current.run(until: Date().addingTimeInterval(0.01)) }
+    print("quit took", ContinuousClock.now - t, app.isTerminated)
 default: break
 }
