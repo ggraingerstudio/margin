@@ -68,7 +68,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // `open Margin.app --args -MarginOpenOnLaunch YES` opens the panel right away;
             // `-MarginQuickActionsOnLaunch YES` shows Quick actions as ⌥↓ would;
             // `-MarginSampleData YES` uses made-up data that is thrown away, not your own;
+            // `-MarginScreenshots <folder>` saves the App Store screenshots and quits (`make screenshots`).
             // `-MarginPlayDots ABC` plays those motion frames in the notch, one after another.
+            if let folder = UserDefaults.standard.string(forKey: PanelController.screenshotsKey) {
+                Task { await panel.takeScreenshots(into: URL(filePath: folder)) }
+            }
             if let letters = UserDefaults.standard.string(forKey: "MarginPlayDots") {
                 panel.home.play(DotFrame.all.filter { letters.contains($0.id) })
             }
