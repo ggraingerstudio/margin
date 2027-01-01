@@ -271,24 +271,6 @@ final class PanelController {
 
     // MARK: - Private
 
-    private func registerHotkeys() {
-        KeyboardShortcuts.onKeyDown(for: .openHome) { [weak self] in
-            MainActor.assumeIsolated { self?.openHomeShortcut() }
-        }
-        KeyboardShortcuts.onKeyDown(for: .quickActions) { [weak self] in
-            MainActor.assumeIsolated { self?.quickActionsShortcut() }
-        }
-    }
-
-    /// ⌥Space: straight to Home, where the capture field takes the keyboard, or close if open.
-    private func openHomeShortcut() {
-        if model.isOpen {
-            close()
-        } else {
-            open(on: .home)
-        }
-    }
-
     private func installOpenMonitors() {
         let outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             MainActor.assumeIsolated { self?.clickedOutside() }
@@ -375,6 +357,28 @@ final class PanelController {
         }
         model.router.go(to: PanelRoute(section))
         return true
+    }
+}
+
+// MARK: - Hotkeys
+
+extension PanelController {
+    private func registerHotkeys() {
+        KeyboardShortcuts.onKeyDown(for: .openHome) { [weak self] in
+            MainActor.assumeIsolated { self?.openHomeShortcut() }
+        }
+        KeyboardShortcuts.onKeyDown(for: .quickActions) { [weak self] in
+            MainActor.assumeIsolated { self?.quickActionsShortcut() }
+        }
+    }
+
+    /// ⌥Space: straight to Home, where the capture field takes the keyboard, or close if open.
+    private func openHomeShortcut() {
+        if model.isOpen {
+            close()
+        } else {
+            open(on: .home)
+        }
     }
 }
 
