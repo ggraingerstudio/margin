@@ -2,7 +2,7 @@ import AppKit
 import MarginKit
 
 /// The fallback menu bar item: Open Margin, Settings…, Quit.
-/// The glyph is a placeholder SF Symbol until the "Menu Bar Template" asset from Figma lands (GGS-88).
+/// The glyph is "Logo / Menu Bar Template" from Figma: the small mark, 16 pt tall on a 22 pt canvas (GGS-88).
 @MainActor
 final class MenuBarItem: NSObject {
     private let statusItem: NSStatusItem
