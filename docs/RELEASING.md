@@ -79,8 +79,10 @@ connect Claude in Settings → Connections.
 
 ## App Store review notes
 
-- **Privacy**: "Data Not Collected". `PrivacyInfo.xcprivacy` declares no tracking and one
-  required-reason API (UserDefaults, CA92.1). Feedback (GGS-233) sends only what the user types.
+- **Privacy**: with the feedback form (GGS-236), "Data Not Collected" is no longer right. Declare
+  Customer Support, Email Address, Photos or Videos, and Other Diagnostic Data: linked to the
+  user, for App Functionality, not used for tracking. `PrivacyInfo.xcprivacy` declares the same, and one
+  required-reason API (UserDefaults, CA92.1). The feedback server has to be live first.
 - **Encryption**: `ITSAppUsesNonExemptEncryption` is false, so no export questions per upload.
 - **Local server**: explain in the review notes that Margin listens on 127.0.0.1 only, for AI
   apps the user connects in Settings, each with its own token.

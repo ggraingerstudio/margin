@@ -23,16 +23,22 @@ final class Autosave {
     }
 }
 
-/// What's typed but not added yet, kept on this Mac for the next launch: Home's field, and
-/// "Add a task" in each list. Once it's added it's in the database and goes from here.
+/// What's typed but not added yet, kept on this Mac for the next launch: Home's field,
+/// "Add a task" in each list, and feedback. Once it's added or sent it goes from here.
 @MainActor
 enum Drafts {
     private static let captureKey = "draft.capture"
     private static let newTasksKey = "draft.newTasks"
+    private static let feedbackKey = "draft.feedback"
 
     static var capture: String {
         get { isKept ? UserDefaults.standard.string(forKey: captureKey) ?? "" : "" }
         set { keep(newValue.isEmpty ? nil : newValue, captureKey) }
+    }
+
+    static var feedback: String {
+        get { isKept ? UserDefaults.standard.string(forKey: feedbackKey) ?? "" : "" }
+        set { keep(newValue.isEmpty ? nil : newValue, feedbackKey) }
     }
 
     static var newTasks: [UUID: String] {
@@ -72,7 +78,7 @@ enum Drafts {
     }
 
     /// Sample data is thrown away, and so are its drafts.
-    private static var isKept: Bool {
+    static var isKept: Bool {
         #if DEBUG
             !UserDefaults.standard.bool(forKey: "MarginSampleData")
         #else

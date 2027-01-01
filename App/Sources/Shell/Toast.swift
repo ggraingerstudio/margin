@@ -13,6 +13,12 @@ struct Toast: Identifiable, Equatable {
         case none
     }
 
+    /// A button for something other than undoing a command.
+    struct Action {
+        let title: String
+        let perform: @MainActor () -> Void
+    }
+
     let id = UUID()
     var message: String
     /// The command its Undo button takes back. Nil hides the button.
@@ -21,6 +27,11 @@ struct Toast: Identifiable, Equatable {
     /// Where a click on the toast goes: what was just made or added to. Nil when there's
     /// nothing to go to.
     var opens: PanelRoute?
+    var action: Action?
+
+    static func == (one: Toast, other: Toast) -> Bool {
+        one.id == other.id
+    }
 }
 
 /// Shows one toast at a time; a new one replaces the last.
@@ -34,12 +45,14 @@ final class ToastModel {
         _ message: String,
         undoes entry: CommandLog.Entry.ID? = nil,
         icon: Toast.Icon = .check,
-        opens route: PanelRoute? = nil
+        opens route: PanelRoute? = nil,
+        action: Toast.Action? = nil
     ) {
         withAnimation(ToastMotion.enter) {
-            current = Toast(message: message, undoes: entry, icon: icon, opens: route)
+            current = Toast(message: message, undoes: entry, icon: icon, opens: route, action: action)
         }
-        VoiceOver.say(entry == nil ? message : "\(message). Undo is available")
+        let button = entry == nil ? action?.title : "Undo"
+        VoiceOver.say(button.map { "\(message). \($0) is available" } ?? message)
         timer?.cancel()
         timer = Task { [weak self] in
             // Reaching Undo with VoiceOver takes longer than a glance and a click.
@@ -83,6 +96,9 @@ struct ToastView: View {
                 .lineLimit(1)
             if let entry = toast.undoes {
                 Button("Undo") { onUndo(entry) }
+                    .buttonStyle(ToastButtonStyle())
+            } else if let action = toast.action {
+                Button(action.title, action: action.perform)
                     .buttonStyle(ToastButtonStyle())
             }
         }

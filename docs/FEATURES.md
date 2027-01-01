@@ -26,7 +26,7 @@ Last checked against spec revision 20, Figma Concept UI and Linear on 2026-12-20
 | Screen transitions | — | 11 → 12, 21 | The panel height animates to fit the new screen over 0.4–0.45 s, and the content crossfades. | SwiftUI `animation`, measured content height | GGS-123 |
 | No-notch pill and displays | ❌ not designed yet (GGS-86) | — | External displays and Macs without a notch get a black pill at top center. Margin follows the main display (or the pointer's), and re-lays itself out on display changes, Space changes and wake. | `didChangeScreenParametersNotification`, `NSWorkspace` wake and Space notifications | GGS-86 (design), GGS-94 |
 | Launch at login | H3.1 | — | On by default. | `SMAppService.mainApp` | GGS-95 |
-| Menu bar item | Menu Bar Template glyph | — | Open Margin, Settings…, Quit. A fallback way in. | `NSStatusItem` | GGS-90 ✅ PR #1 |
+| Menu bar item | Menu Bar Template glyph | — | Open Margin, Settings…, Send Feedback…, Quit. A fallback way in. | `NSStatusItem` | GGS-90 ✅ PR #1 |
 
 ## Data and shared behavior
 

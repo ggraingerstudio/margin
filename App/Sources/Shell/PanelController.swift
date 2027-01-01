@@ -18,6 +18,7 @@ final class PanelController {
     let notes: NotesModel
     let connections: ConnectionsModel
     let search: SearchModel
+    let feedback: FeedbackModel
     /// Event monitors for the current state; replaced on every state change.
     var eventMonitors: [Any] = []
     var hoverTask: Task<Void, Never>?
@@ -49,6 +50,7 @@ final class PanelController {
         notes.lists = { [home] in home.lists }
         connections = ConnectionsModel(database: database, commands: commands)
         search = SearchModel(database: database, notes: notes)
+        feedback = FeedbackModel(shell: model)
         panel = NotchPanel(contentRect: geometry.closedFrame)
 
         let hosting = NotchHostingView(rootView: NotchView(
@@ -58,6 +60,7 @@ final class PanelController {
             notes: notes,
             connections: connections,
             search: search,
+            feedback: feedback,
             onTapNotch: {},
             onPick: { _ in },
             onUndo: { _ in },
@@ -74,6 +77,8 @@ final class PanelController {
         observeDisplays()
         followBackdrop()
         registerHotkeys()
+        feedback.onDialogClosed = { [weak self] in self?.panel.makeKey() }
+        feedback.start()
     }
 
     /// Puts the panel on the notch; the chin then pops out of it, followed by the mark.
@@ -266,27 +271,9 @@ final class PanelController {
 
     // MARK: - Private
 
-    private func registerHotkeys() {
-        KeyboardShortcuts.onKeyDown(for: .openHome) { [weak self] in
-            MainActor.assumeIsolated { self?.openHomeShortcut() }
-        }
-        KeyboardShortcuts.onKeyDown(for: .quickActions) { [weak self] in
-            MainActor.assumeIsolated { self?.quickActionsShortcut() }
-        }
-    }
-
-    /// ⌥Space: straight to Home, where the capture field takes the keyboard, or close if open.
-    private func openHomeShortcut() {
-        if model.isOpen {
-            close()
-        } else {
-            open(on: .home)
-        }
-    }
-
     private func installOpenMonitors() {
         let outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            MainActor.assumeIsolated { self?.close() }
+            MainActor.assumeIsolated { self?.clickedOutside() }
         }
         let keys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             MainActor.assumeIsolated { self?.handlePanelKey(event) ?? false } ? nil : event
@@ -330,6 +317,9 @@ final class PanelController {
     /// redo; ⌘N makes a list, or a note on Notes; ⌘F searches the notes on Notes; ⌘1 ⌘2 ⌘3 ⌘F ⌘,
     /// move around the nav row. Returns true when handled.
     private func handlePanelKey(_ event: NSEvent) -> Bool {
+        if feedback.isChoosingFile {
+            return false
+        }
         if ShortcutStore.shared.record(event) {
             return true
         }
@@ -337,7 +327,7 @@ final class PanelController {
             handleEscape()
             return true
         }
-        if handleMenuKey(event) || handleCaptureKey(event) || handleNoteLineKey(event) {
+        if handleMenuKey(event) || handleCaptureKey(event) || handleNoteLineKey(event) || handleFeedbackKey(event) {
             return true
         }
         if case .list = model.router.current, lists.editor.handle(event, in: panel.firstResponder as? NSTextView) {
@@ -367,6 +357,28 @@ final class PanelController {
         }
         model.router.go(to: PanelRoute(section))
         return true
+    }
+}
+
+// MARK: - Hotkeys
+
+extension PanelController {
+    private func registerHotkeys() {
+        KeyboardShortcuts.onKeyDown(for: .openHome) { [weak self] in
+            MainActor.assumeIsolated { self?.openHomeShortcut() }
+        }
+        KeyboardShortcuts.onKeyDown(for: .quickActions) { [weak self] in
+            MainActor.assumeIsolated { self?.quickActionsShortcut() }
+        }
+    }
+
+    /// ⌥Space: straight to Home, where the capture field takes the keyboard, or close if open.
+    private func openHomeShortcut() {
+        if model.isOpen {
+            close()
+        } else {
+            open(on: .home)
+        }
     }
 }
 
@@ -451,6 +463,7 @@ extension PanelController {
             notes: notes,
             connections: connections,
             search: search,
+            feedback: feedback,
             onTapNotch: { [weak self] in self?.toggle() },
             onPick: { [weak self] section in self?.open(on: PanelRoute(section)) },
             onUndo: { [weak self] entry in self?.undo(entry) },

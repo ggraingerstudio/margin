@@ -214,6 +214,12 @@ Press ⌘, or the right-hand nav button.
 | Help & feedback | Send feedback, this manual, the Margin site | — |
 | About | Version, check for updates (direct download only), GitHub, privacy policy, open-source licenses, Quit | — |
 
+## Sending feedback
+
+Settings → Help & feedback → **Write**, or **Send Feedback…** in the menu bar item. Say whether it's a bug, an idea or a question, and write what happened. You can paste or choose a screenshot, and add your email if you want a reply. **⌘↵** sends it.
+
+It goes privately to the person who builds Margin. The form shows everything that is sent: your lists and notes never are. If you're offline, it waits on your Mac and sends later; Settings shows it with a **Cancel** button until then.
+
 ## Connecting an AI app
 
 Margin runs a small server on your Mac (127.0.0.1, port 7337), only while Margin is running. Nothing leaves your computer, and web pages can't reach it.

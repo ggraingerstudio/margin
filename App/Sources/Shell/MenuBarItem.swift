@@ -1,24 +1,27 @@
 import AppKit
 import MarginKit
 
-/// The fallback menu bar item: Open Margin, Settings…, Quit.
+/// The fallback menu bar item: Open Margin, Settings…, Send Feedback…, Quit.
 /// The glyph is a placeholder SF Symbol until the "Menu Bar Template" asset from Figma lands (GGS-88).
 @MainActor
 final class MenuBarItem: NSObject {
     private let statusItem: NSStatusItem
     private let onOpen: () -> Void
     private let onSettings: () -> Void
+    private let onFeedback: () -> Void
     /// Debug builds: plays one of the dots' motion frames.
     private let onPlayFrame: ((DotFrame) -> Void)?
 
     init(
         onOpen: @escaping () -> Void,
         onSettings: @escaping () -> Void,
+        onFeedback: @escaping () -> Void,
         onPlayFrame: ((DotFrame) -> Void)? = nil
     ) {
         self.onPlayFrame = onPlayFrame
         self.onOpen = onOpen
         self.onSettings = onSettings
+        self.onFeedback = onFeedback
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         super.init()
 
@@ -44,6 +47,10 @@ final class MenuBarItem: NSObject {
         let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
         settings.target = self
         menu.addItem(settings)
+
+        let feedback = NSMenuItem(title: "Send Feedback…", action: #selector(sendFeedback), keyEquivalent: "")
+        feedback.target = self
+        menu.addItem(feedback)
 
         #if DEBUG
             if onPlayFrame != nil {
@@ -87,5 +94,9 @@ final class MenuBarItem: NSObject {
 
     @objc private func openSettings() {
         onSettings()
+    }
+
+    @objc private func sendFeedback() {
+        onFeedback()
     }
 }

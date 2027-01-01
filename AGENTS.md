@@ -86,7 +86,7 @@ Keep PRs to the issue's scope. Note follow-ups in the PR description instead of 
 - Commit secrets, `.env` files, signing certificates, provisioning profiles, notarization keys or `Config/Local.xcconfig`.
 - Commit `Margin.xcodeproj`, `build/` or `.build/`.
 - Copy code from GPL projects.
-- Add telemetry or any network call that leaves the Mac. The MCP server binds to `127.0.0.1` only.
+- Add telemetry or any network call that leaves the Mac. The one exception is Send feedback, only after the person presses Send ([0009](docs/decisions/0009-feedback.md)). The MCP server binds to `127.0.0.1` only.
 - Add a required field or a main window. See the four opinions in the spec.
 
 ## Figma

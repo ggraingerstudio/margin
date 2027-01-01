@@ -8,5 +8,11 @@
 	<!-- The local MCP server listens on 127.0.0.1 for AI apps (GGS-126). -->
 	<key>com.apple.security.network.server</key>
 	<true/>
+	<!-- Send feedback, only when the person presses Send (GGS-236). -->
+	<key>com.apple.security.network.client</key>
+	<true/>
+	<!-- The screenshot someone chooses for it. -->
+	<key>com.apple.security.files.user-selected.read-only</key>
+	<true/>
 </dict>
 </plist>
