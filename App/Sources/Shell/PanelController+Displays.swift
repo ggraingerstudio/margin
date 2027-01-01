@@ -90,17 +90,25 @@ extension PanelController {
         ) else { return nil }
         let screen = screens[index]
         var safeAreaTop = screen.safeAreaInsets.top
+        var leftWidth = screen.auxiliaryTopLeftArea?.width
+        var rightWidth = screen.auxiliaryTopRightArea?.width
         #if DEBUG
             // `-MarginNoNotch YES` shows the no-notch pill on a Mac that has a notch.
             if UserDefaults.standard.bool(forKey: "MarginNoNotch") {
                 safeAreaTop = 0
             }
+            // App Store screenshots look the same from a Mac without a notch.
+            if UserDefaults.standard.string(forKey: screenshotsKey) != nil, safeAreaTop == 0 {
+                safeAreaTop = 32
+                leftWidth = (screen.frame.width - 185) / 2
+                rightWidth = leftWidth
+            }
         #endif
         return NotchGeometry(
             screenFrame: screen.frame,
             safeAreaTop: safeAreaTop,
-            auxiliaryTopLeftWidth: screen.auxiliaryTopLeftArea?.width,
-            auxiliaryTopRightWidth: screen.auxiliaryTopRightArea?.width,
+            auxiliaryTopLeftWidth: leftWidth,
+            auxiliaryTopRightWidth: rightWidth,
             metrics: NotchMetrics.geometryMetrics
         )
     }

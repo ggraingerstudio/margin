@@ -152,7 +152,7 @@
                     true
                 ),
                 SampleNote(
-                    "Standup — Dec 1",
+                    "Standup — \(now.formatted(.dateTime.month(.abbreviated).day()))",
                     """
                     ## Yesterday
                     Notarized the macOS build. Changelog is up. Tag pushed.

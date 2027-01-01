@@ -77,6 +77,20 @@ Then in App Store Connect → TestFlight: add yourself as an internal tester and
 TestFlight app on another Mac. Smoke test there: ⌥Space opens Home, add a to-do, write a note,
 connect Claude in Settings → Connections.
 
+## App Store screenshots
+
+```sh
+make screenshots
+```
+
+Opens a throwaway copy of Margin on made-up data, saves the five screens in the Mac layouts
+(Figma, App Store content) to `build/screenshots/`, and quits. It never opens your own to-dos,
+notes or settings. Leave the Mac alone for the half minute it takes. Without a Mac, run the
+Screenshots workflow on GitHub and download its `screenshots` artifact.
+
+The pictures are of the panel only, with clear corners: put each one in its layout in Figma,
+then export the layouts for App Store Connect.
+
 ## App Store review notes
 
 - **Privacy**: "Data Not Collected". `PrivacyInfo.xcprivacy` declares no tracking and one
