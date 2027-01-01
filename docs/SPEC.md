@@ -285,7 +285,7 @@ Settings is one scrolling panel screen behind the right-hand nav button (⌘,). 
 | Shortcuts | Every command, with its keys. Click a shortcut, press the new keys; Esc cancels, ⌫ clears it. A combination already in use says by what and isn't taken. "Reset all" puts back the defaults. Open Margin and Quick actions work from anywhere; the rest work in the panel. | See Keyboard |
 | Connections | Claude, ChatGPT, any MCP client: Connect / Connected | Not connected |
 | Permissions | The three switches of each connected app (see MCP server), also on its Connect screen | On / On / Off |
-| Help & feedback | Send feedback (opens the feedback form, GGS-236; until then a new GitHub issue), User manual, Product site | — |
+| Help & feedback | Send feedback (see below), User manual, Product site | — |
 | About | Version and build, Check for updates (not in the App Store build), GitHub, Privacy policy, Open-source licenses, License (MIT), Quit Margin | — |
 
 Fixed keys that can't be rebound: the arrows, ↵, Esc, Tab and ⇧Tab, ⌫, and typing itself.
@@ -297,7 +297,13 @@ Fixed keys that can't be rebound: the arrows, ↵, Esc, Tab and ⇧Tab, ⌫, and
 - Each client gets its own token and three switches: Add to-dos (on), Read lists and notes (on), Complete or delete to-dos (off by default).
 - Tools: `add_todo`, `add_note`, `list_lists`, `get_list`, `search`, `complete_todo`, `get_up_next`. Writes are refused when the switch is off, with a clear error.
 - Everything an AI adds carries `source = mcp:<client>` and shows a small "from ChatGPT" label on the row.
-- Nothing leaves the Mac. No telemetry.
+- Nothing an AI app does here leaves the Mac. No telemetry.
+
+**Send feedback**
+
+- Opens from Settings or the menu bar item. Bug, idea or question; a message, which is the only thing required; an optional screenshot and email. ⌘↵ sends, ⌘V adds a picture.
+- The form shows everything that will be sent. Nothing is sent before Send is pressed, and lists and notes never are. This is the only network call that leaves the Mac ([0009](decisions/0009-feedback.md)).
+- A report that can't be sent waits on the Mac, across launches. Settings shows "1 waiting to send" with Cancel, and it is filed once when the server can be reached.
 
 ## Keyboard, motion & states
 

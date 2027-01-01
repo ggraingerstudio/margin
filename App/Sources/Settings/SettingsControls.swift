@@ -145,6 +145,8 @@ struct SegmentedChoice<Value: Hashable>: View {
     var name: String
     /// What each option does, shown when the pointer rests on it.
     var tip: ((Value) -> OptionTip?)?
+    /// Equal parts across the whole width, for a control on its own line.
+    var fills = false
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
@@ -156,6 +158,7 @@ struct SegmentedChoice<Value: Hashable>: View {
                         .marginText(isPicked ? .pillStrong : .pill)
                         .foregroundStyle(isPicked ? Color.Margin.bgInk : Color.Margin.textMuted)
                         .padding(.horizontal, 10)
+                        .frame(maxWidth: fills ? .infinity : nil)
                         .frame(height: 24)
                         .background(
                             isPicked ? Color.Margin.textPrimary : .clear,

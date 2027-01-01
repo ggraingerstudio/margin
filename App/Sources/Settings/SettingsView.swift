@@ -8,7 +8,10 @@ import SwiftUI
 struct SettingsView: View {
     /// Opens Connect for an AI app (H3.2).
     let onConnect: (AIClient) -> Void
+    /// Opens the Send feedback form.
+    let onFeedback: () -> Void
     let connections: ConnectionsModel
+    let feedback: FeedbackModel
 
     @AppStorage(ShellPreferences.showQuickActionsOnHoverKey) private var quickActionsOnHover = true
     @AppStorage(ShellPreferences.displayChoiceKey) private var display = DisplayChoice.main
@@ -168,11 +171,16 @@ struct SettingsView: View {
 
     private var help: some View {
         SettingsGroup(title: "Help & feedback", searches: SettingsSearchIndex.help) {
-            SettingsRow(
-                title: "Send feedback",
-                detail: "Ideas, bugs, anything. It goes to the person who makes Margin."
-            ) {
-                SettingsButton(title: "Send", target: .setting("feedback"), leavesApp: true) { open(AppInfo.feedback) }
+            SettingsRow(title: "Send feedback", detail: feedback.status ?? "A bug, an idea or a question") {
+                HStack(spacing: 8) {
+                    if feedback.canCancel {
+                        SettingsButton(
+                            title: feedback.waiting.count == 1 ? "Cancel" : "Cancel all",
+                            target: .setting("feedback.cancel")
+                        ) { feedback.cancelWaiting() }
+                    }
+                    SettingsButton(title: "Write", target: .setting("feedback"), action: onFeedback)
+                }
             }
             RowDivider()
             SettingsRow(title: "User manual", also: ["help", "docs", "guide"]) {
@@ -270,8 +278,8 @@ enum AppInfo {
     static let privacy = URL(string: "https://marginapp.studio/privacy")!
     /// The licenses of the libraries and fonts inside the app, which ask to be shipped with it.
     static let licenses = Bundle.main.url(forResource: "Acknowledgements", withExtension: "txt")
-    /// Until the feedback form (GGS-236), a new GitHub issue.
-    static let feedback = URL(string: "https://github.com/ggraingerstudio/Margin/issues/new")!
+    /// Where Send feedback goes (services/feedback).
+    static let feedback = URL(string: "https://feedback.marginapp.studio/v1/reports")!
 
     static var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"

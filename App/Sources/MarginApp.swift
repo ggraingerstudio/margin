@@ -82,6 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menuBarItem = MenuBarItem(
             onOpen: { [weak panel] in panel?.open() },
             onSettings: { [weak panel] in panel?.openSettings() },
+            onFeedback: { [weak panel] in panel?.open(on: .feedback) },
             onPlayFrame: { [weak panel] in panel?.home.play([$0]) }
         )
     }
